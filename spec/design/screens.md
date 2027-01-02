@@ -136,7 +136,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-game Game
 - **Purpose:** what happened in this game, and was it usual for me?
 - **Reached from:** a game in the list of the last games on SCR-overview, SCR-champion or SCR-profile, with a click anywhere on its row, in a tab of its own; closing the tab leads there (GAME-001)
-- **Requirements:** GAME-001 to GAME-009, ASK-011, ASK-012
+- **Requirements:** GAME-001 to GAME-013, ASK-011, ASK-012
 - **States:**
   - **default:** the head has the two champions of the lane, such as "Ahri against Zed", then won or lost, my score, queue, role, length and day. Below it the switch "Both teams", "One value" and "Over time", and at the right "Ask AI", "Older" and "Newer". At the left of every view, and it stays while the page scrolls: won or lost on green or red, and all ten champions by lane with score and gold; below 1100 px this is one row above the view (GAME-009)
   - **with chats:** below the ten a box with the dashed edge of the AI, "Chats about this game", the newest first; each opens in a tab
@@ -144,7 +144,10 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **One value:** at the left the values in five groups, each with my place among the ten; at the right the sums of both teams and ten lines, at first with a bar only for me and my lane opponent, a white line on mine for my usual value, and one line below that says it in words
   - **by lane:** the two opponents of a lane stand together with the difference at the right
   - **a player not shown:** paler and without a bar, in the same place; "Show all" brings everybody, "Only my lane" the two of the beginning
-  - **Over time:** the lead as one line around zero in the colour of the side that leads, the highest lead of each side named at its point, above it a line that says the minute pointed at, below it a table of every fifth minute. At the right of the head: gold, XP or CS, and both teams or my lane
+  - **Over time:** the lead as one line around zero in the colour of the side that leads, the highest lead of each side named at its point, above it a line that says the minute pointed at, below it the moments and then a table of every fifth minute. At the right of the head: gold, XP or CS, and both teams or my lane
+  - **the moments that decided it:** numbers on the line of the graph; below it one or two sentences (since when the winner was ahead, what was thrown) and a table with a row for each moment: its number, from when to when, kills against kills with the place and the objectives taken, the gold, the lead after it, and the chance to win before and after as a small bar. A row opens the list of its kills and objectives with their times. Pointing at a row or a number marks both. One line says what the chance knows, with a link to Maths
+  - **moments without kills:** a line says that Riot is asked, or why there are none, with "Try again" when that failed; gold and chance are there all the same
+  - **no moment:** one sentence
   - **no minutes stored:** they are loaded by themselves once the game was open for half a second, with a line that says so; "Try again" when that failed; without a key, or when Riot has them no longer, only a sentence
   - **fewer numbers:** a copy from the shared database: a line beside the switch says so, values nobody has cannot be chosen, names are missing
   - **cannot be read:** one sentence; "Older" and "Newer" work, and the tab can be closed

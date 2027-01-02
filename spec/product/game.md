@@ -105,5 +105,5 @@ What happened in this game, for all ten players, without leaving the app.
 ## Out of scope
 
 - Arena games, items, runes and summoner spells, pings by kind.
-- Curves of single players, and marks for kills, towers and dragons on the graph.
+- Curves of single players. Marks on the graph only for the moments that decided the game (GAME-010, CR-0119).
 - "Analyse this match with AI": comes with the AI section.

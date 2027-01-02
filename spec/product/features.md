@@ -200,7 +200,7 @@ Specified on 2027-01-02, to be built after the other features (boss): `from-the-
 
 Other people's accounts next to the own ones (boss, 2026-12-28). It can come very late, because OP.GG and League of Graphs already offer a lookup. What this one adds: the same numbers and the same look as for the own accounts, and friends stay stored.
 
-- A page of its own: enter a Riot ID and region, see rank, most played champions, champion pages and recent games of this player — in work (CR-0118)
+- A page of its own: enter a Riot ID and region, see rank, most played champions, champion pages and recent games of this player — built (CR-0118)
 - **Links to OP.GG and League of Graphs** for every player, to open or to copy (boss, 2026-12-28). Wherever there is a link to OP.GG, the live game page of Porofessor stands beside it (boss, 2026-12-31: "whenever adding op.gg link add the porofessor live game too"). The app only opens these pages, it never reads them. They work without any loaded data, so they are the way out when an account is not loaded yet; also useful on the pages Teams and Comparison — built (CR-0047): in the menu of every account box, on the card of a player, and "All at OP.GG" at the open team
 - **All accounts of a player** (boss, 2026-12-28): search one name and see the other accounts of the same person. Riot offers no such lookup, and no site was found that has it for ordinary players. What works: anybody in the team adds a further account to a player by hand, with where it is known from, and everybody sees it — built for teams; for a guest it stays on this PC (CR-0118)
   - The app does not guess such links. A guess would be weak (many false hits) and slow (hours per name with one key), and comes close to what Riot's rules forbid: revealing players who cannot be recognised from what is visible ([rules](https://developer.riotgames.com/policies/general))
@@ -231,7 +231,7 @@ The lead over the minutes in gold, XP and CS is the third view. Those of this se
 
 - Review one finished game from its timeline, with the cost shown first — later
 - Explain a draft suggestion in words; the AI explains the numbers and never makes them up — later
-- **The moments that decided a game** (boss, 2027-01-02): a table of where the gold swung most and where the snowball began, with the fight or objective behind each. Made from the minutes and kills that the page of one game has already — later
+- **The moments that decided a game** (boss, 2027-01-02): a table of where the gold swung most and where the snowball began, with the fight or objective behind each. Made from the minutes and kills that the page of one game has already — in work (CR-0119)
 - **Drop a replay file** (boss, 2027-01-02): a `.rofl` file opens its game with that table. The file says only how the game ended; the number in its name leads to the minutes at Riot, for a year. Worth it if it brings in scrims, which has to be tried with a real file first: `notes/2027-01-02-replay-files.md` — later
 
 ## REAL — Reality check
