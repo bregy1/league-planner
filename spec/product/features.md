@@ -18,7 +18,7 @@
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | approved |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
-| IMP | From the leagues | Matches and teams from the Alpine League by themselves, from the Prime League by a pasted page | after the release | later | draft |
+| IMP | From the leagues | Matches and teams from the Alpine League by themselves, from the Prime League by a pasted page | after the release | later | approved |
 | MODE | Normals, ARAM and Arena | How do I do outside of ranked, and how much time goes there | after the release | low | draft |
 
 "Implemented" covers the requirements written so far. Of slice 7, the language (CR-0068), the saved file (CR-0069) and the installer (CR-0065) are built; the first release is open.

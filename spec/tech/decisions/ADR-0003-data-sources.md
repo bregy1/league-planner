@@ -38,6 +38,7 @@ By the boss on 2026-12-27: OP.GG and, scraped, other sites. After the test this 
 | New versions of the app (added on 2026-12-31 with CR-0065) | The releases of the public repository on GitHub, only in the installed app | The app goes on with the version it has |
 | An AI, only with a key of the player (added on 2026-12-31 with CR-0060) | The address the player enters, only on a click | Copy and paste |
 | Lead at 15 minutes in the lane (added on 2026-12-31 with ADR-0011) | metabot.gg, read from its pages | The lane part says that it is missing |
+| Our coming matches (added on 2027-01-02 with ADR-0016) | The public pages of the Alpine League, once a day, only with the link of the own team | Matches are entered by hand |
 | Names, pictures | Riot Data Dragon | Stored copy |
 | What a champion can do (added on 2026-12-29 with CR-0019, A-121) | Community Dragon, a public copy of the files of Riot's client: no key, one champion per second, once for each patch that is newer than the list that comes with the app (A-138) | Last stored values; without any, no plan and no "what a team brings", and the page says so |
 
