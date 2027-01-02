@@ -14,6 +14,8 @@ import type { PastPeak, PastSeasons, PastState, RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { Asked, AskPage, ReadResult } from './ask'
 import type { ChatAbout, ChatChoices, ChatList, ChatPage, ChatText } from './chat'
+import type { DeveloperPage, PublishResult, Rated } from './feedback'
+import type { PromptKind } from './prompts'
 import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
 import type { BlindRow } from './blind'
 import type { LaneCounters } from './laneCounters'
@@ -924,6 +926,18 @@ export interface Api {
   removeChat(id: string): Promise<void>
   /** As long as the app runs. */
   restoreChat(id: string): Promise<void>
+
+  /** What the player says about an answer in a chat or an analysis. False: it is not there any more. spec: ASK-016 */
+  rateAnswer(id: string, rated: Rated, german: boolean): Promise<boolean>
+  /** The part "Developer" of the settings. spec: SET-035 */
+  getDeveloper(): Promise<DeveloperPage>
+  /** Null: the place for the file was not chosen. */
+  saveFeedback(): Promise<'saved' | 'failed' | null>
+  copyFeedback(): Promise<void>
+  /** For this PC only. Null drops it. */
+  savePromptDraft(kind: PromptKind, draft: string | null): Promise<void>
+  /** For everybody, with the login of the owner of the shared database, which is not kept. */
+  publishPrompt(kind: PromptKind, text: string, login: string): Promise<PublishResult>
   /** Null: none is connected. The key is never given back. spec: ASK-007 */
   getOwnAi(): Promise<OwnAi | null>
   /** Asks the address with this key, and stores both only when it takes the key. */

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { LANGUAGES, type AppState, type Language, type SourceStatus, type UpdateState } from '../../core/types'
 import { Backup } from '../Backup'
 import { DataPlace } from '../DataPlace'
+import { Developer } from '../Developer'
 import { WhyKey } from '../docs/WhyKey'
 import { KeyForm } from '../KeyForm'
 import { Maker } from '../Maker'
@@ -44,7 +45,7 @@ interface Props {
   restored: string | null
 }
 
-/** SCR-settings. spec: SET-002, SET-003, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007, SET-032.S6, TEAM-001 */
+/** SCR-settings. spec: SET-002, SET-003, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007, SET-032.S6, SET-035, TEAM-001 */
 export function Settings({ keyEnd, keyRejected, alwaysAskKey, sharing, at, onArrived, why, onWhy, sources, storage, update, aiWriting, locale, backup, restored }: Props) {
   const { t, i18n } = useTranslation()
   const [copied, copy] = useCopied()
@@ -220,6 +221,7 @@ export function Settings({ keyEnd, keyRejected, alwaysAskKey, sharing, at, onArr
           <h2>{t('settings.notice.title')}</h2>
           <p className="notice">{t('settings.notice.text')}</p>
         </section>
+        <Developer changes={[sharing]} locale={locale} />
         <Maker />
       </Activity>
     </>

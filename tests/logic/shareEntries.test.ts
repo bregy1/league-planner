@@ -826,7 +826,7 @@ it('@spec TEAM-007.S5 TEAM-007.S6 an app that has an own team already gets the s
   const foe = await enter(friend, 'enemy', 'Murmel', [member('Mole')])
   const match = await friend.store.fixtures.add({ teamId: foe, date: '2027-01-16', league: 'alpine', withDraft: true, fearless: false }, 'us', friend.now())
   await friend.store.fixtures.setLineup(match, [players.get('Linus')!, players.get('Zoe')!], friend.now())
-  await friend.store.ask.keep({ id: 'analysis', ownTeamId: own, teamId: foe, createdAt: 1, gamesUs: 1, gamesThem: 1, stored: 1, asked: '[]', question: '', answer: '{}', model: null, updatedAt: 1 }, 5)
+  await friend.store.ask.keep({ id: 'analysis', ownTeamId: own, teamId: foe, createdAt: 1, gamesUs: 1, gamesThem: 1, stored: 1, asked: '[]', question: '', answer: '{}', model: null, prompt: null, updatedAt: 1 }, 5)
   await together()
 
   const shared = (await ownTeam(boss))!

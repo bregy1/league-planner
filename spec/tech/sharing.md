@@ -26,6 +26,8 @@
 | `request` | account | asked when and by whom, taken by whom and until when, done when | read, add, change the values but not the key |
 | `history` | counter | earlier versions, with who and when | read |
 | `entry` | kind, key | everything entered by hand, one row for each thing that is changed as a whole: value, when it was made, deleted since; version | read, add, change the values but not the key; a pool only its own player |
+| `prompt` | kind, version | how the own AI of everybody is told to answer (CR-0112). Each version stays | read |
+| `rating` | random ID | what one of us said about an answer of the AI, never the answer: good or not, two texts, what it was about, the version of the prompt, the model, the language, what the AI wanted to look up | read, add, change rating and texts of the own ones |
 | `writer` | ID of the match | who writes it, since when they were last heard of, and who was overtaken since | read, and say what it wants: take, take over, still here, leave |
 
 - **Who, when and `changed` are set by a trigger,** from `session_user`, the clock of the database and the number of the running transaction. Codes have no right to write these columns. What a look at Riot finds (level, icon, ranks, mastery, how far back the matches are listed, or that nobody has this name) changes together and only with a newer look. The Riot ID has a time of its own, so that a new name is known to all before the next whole look; one that somebody typed never takes the place of one that Riot said. "Last looked at" is sent as an age and counted back from the clock of the database, never later than now and never earlier than what is there, because a PC with a wrong clock could mark an account as fresh for ever.
@@ -36,12 +38,16 @@
 - **A part that cannot be read** counts as missing. An app with a key loads the match again and adds the part with the next free copy number. The lowest readable copy counts, so that nobody can replace what is there.
 - **An account that is added later** was perhaps in a match that is there already. Without its row in `match_account` the match counts as missing for this account; it is loaded once more, and only the link is added.
 
+**One step behind:** an app goes on with a database that lacks only its newest tables, leaves out what needs them and says so in the settings (TEAM-001.S8). `NEEDED_STEPS` in `tables.ts` is the lowest number it goes on with. The owner brings the tables up to date once; apps of before do not mind the new ones.
+
 ## The exchange
 
 First the app looks whether an account has another name at Riot since, here or there, so that a team that names it by the new one means the same account. Then comes what was entered by hand, and then the matches:
 
 1. Take the matches that were added there since the last time, page by page, and then the looks at the accounts: a look says that all matches up to it are here.
 2. Give the matches that are new here, and then the looks.
+
+At the end come the ratings of AI answers and the prompts, by a place of their own. They wait for the next whole exchange, because nobody needs them within seconds. A rating that is taken back stays as a row that says so, because a code deletes nothing.
 
 Before a step that asks Riot, the app takes what the others have, if the last exchange is ten minutes old or somebody was added. So nothing is loaded twice (TEAM-004.S2).
 

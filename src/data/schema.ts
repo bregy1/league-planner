@@ -3,6 +3,8 @@ import { blob, check, index, integer, primaryKey, real, sqliteTable, text, uniqu
 import type { Entry, EntryKind } from '../core/entry'
 import type { FixtureLeague, Result, Side } from '../core/fixture'
 import type { Outcome, RankQueue, Role } from '../core/match'
+import type { Rating } from '../core/feedback'
+import type { PromptKind, PromptVersion } from '../core/prompts'
 import type { RegionId } from '../core/regions'
 import type { EarlyDeath } from '../core/strengths'
 import type { TeamKind } from '../core/team'
@@ -759,6 +761,8 @@ export const aiAnalysis = sqliteTable(
     answer: text('answer').notNull(),
     /** spec: ASK-008.S3 — the model that was asked by the app. Empty when the answer was pasted. */
     model: text('model'),
+    /** spec: ASK-016.S4 — the version of the prompt it was asked with. */
+    prompt: text('prompt').$type<PromptVersion>(),
   },
   (t) => [index('ai_analysis_teams').on(t.ownTeamId, t.teamId)],
 )
@@ -784,6 +788,8 @@ export const aiChat = sqliteTable(
     subject: text('subject').notNull(),
     /** What was sent before the first question. */
     text: text('text').notNull(),
+    /** spec: ASK-016.S4 — the version of the prompt in it. Empty in a chat of before CR-0112, like the next one. */
+    prompt: text('prompt').$type<PromptVersion>(),
   },
   (t) => [index('ai_chat_asked').on(t.askedAt)],
 )
@@ -807,6 +813,58 @@ export const aiMessage = sqliteTable(
   },
   (t) => [uniqueIndex('ai_message_number').on(t.chatId, t.number)],
 )
+
+/** How the AI is told to answer, one row for each kind that is not only the one of the app. spec: ASK-017, SET-035.S4 */
+export const aiPrompt = sqliteTable('ai_prompt', {
+  /** The ID is the kind. */
+  ...base,
+  /** The newest one of the shared database, with its number. Both are empty before one was taken. */
+  version: integer('version'),
+  text: text('text'),
+  /** When that one came. */
+  takenAt: integer('taken_at'),
+  /** Used on this PC only. */
+  draft: text('draft'),
+})
+
+/**
+ * spec: ASK-016 — what players say about answers of an AI, those of the others as well. Never what was asked or answered.
+ * It stays when the answer is deleted.
+ */
+export const aiFeedback = sqliteTable(
+  'ai_feedback',
+  {
+    /** The same one as in the shared database. */
+    ...base,
+    /** The message or the analysis. Empty for one of somebody else. */
+    answerId: text('answer_id').unique(),
+    /** Who said it. Empty: on this PC. */
+    by: text('rated_by'),
+    kind: text('kind').$type<PromptKind>().notNull(),
+    version: text('version').$type<PromptVersion>().notNull(),
+    /** Empty: it was taken back. */
+    rating: text('rating').$type<Rating>(),
+    missing: text('missing').notNull(),
+    wanted: text('wanted').notNull(),
+    model: text('model'),
+    language: text('language', { enum: ['en', 'de'] }).notNull(),
+    app: text('app').notNull(),
+    /** JSON, a list of words. */
+    lookUps: text('look_ups', { mode: 'json' }).$type<string[]>().notNull(),
+    at: integer('rated_at').notNull(),
+    /** The shared database has it as it is here. */
+    isSent: yesNo('is_sent').default(false),
+  },
+  (t) => [index('ai_feedback_at').on(t.at)],
+)
+
+/** How far the two tables above and the shared database are. One row at most, with the ID `ai`. */
+export const sharedAiPlace = sqliteTable('shared_ai_place', {
+  ...base,
+  databaseId: text('database_id').notNull(),
+  /** The number of the transaction there from which on nothing was taken yet. */
+  place: text('place').notNull(),
+})
 
 /**
  * spec: TEAM-004 — how far this app and the shared database are. One row at most, with the ID `shared`. This table and the

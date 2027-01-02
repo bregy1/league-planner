@@ -10,6 +10,7 @@ import { RoleDrawing } from '../RoleSymbol'
 import { count, date, wholeNumber } from '../time'
 import { show } from '../values'
 import { AiSign } from './AiSign'
+import { Rate } from './Rate'
 
 interface Props {
   analysis: StoredAnalysis
@@ -233,6 +234,7 @@ export function Analysis({ analysis, page, teams, appBans, onOpen, onNew, attemp
           </div>
         </section>
       )}
+      <Rate id={analysis.id} feedback={analysis.feedback} />
     </>
   )
 }

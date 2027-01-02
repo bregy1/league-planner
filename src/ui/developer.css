@@ -1,0 +1,92 @@
+/* The part "Developer" of SCR-settings. Its names begin with "dev". spec: SET-035 */
+.dev > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  cursor: pointer;
+}
+.dev > summary::before {
+  content: '▸';
+  color: var(--ink-dim);
+}
+.dev[open] > summary::before {
+  content: '▾';
+}
+.dev small {
+  color: var(--ink-dim);
+}
+.dev > section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-strong);
+}
+.dev > section > * + * {
+  margin-top: 8px;
+}
+.dev > section > p:empty {
+  display: none;
+}
+.dev h3 {
+  margin-bottom: 0;
+  padding: 0;
+}
+.dev section > h3:not(:first-child) {
+  margin-top: 14px;
+}
+.dev table {
+  width: auto;
+}
+.dev table :is(th, td) {
+  padding-block: 4px;
+}
+.dev table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.dev ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.dev li {
+  max-width: 100ch;
+  padding: 7px 12px;
+  background: var(--ground);
+  border-inline-start: 3px solid var(--bad);
+  overflow-wrap: anywhere;
+}
+.dev li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--ink-dim);
+}
+.dev li b {
+  color: var(--ink);
+}
+.dev li p {
+  margin-top: 4px;
+  white-space: pre-line;
+}
+.dev li p > span {
+  color: var(--ink-dim);
+}
+.dev section > textarea {
+  width: 100%;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.dev-draft {
+  padding: 1px 7px;
+  font-size: 12px;
+  color: var(--ground);
+  background: var(--mine);
+  border-radius: 3px;
+}
+.dev dialog input {
+  display: block;
+  width: 100%;
+  max-width: none;
+}

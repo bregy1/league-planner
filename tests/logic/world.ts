@@ -8,6 +8,7 @@ import { openStore } from '../../src/data/store'
 import { createCounterLoad, PAUSE } from '../../src/main/counterLoad'
 import { createCodeStore } from '../../src/main/codeStore'
 import { createExchange } from '../../src/main/exchange'
+import { createFeedback, type RatedAnswer } from '../../src/main/feedback'
 import { createFixtures } from '../../src/main/fixtures'
 import { createGaps, wantedGaps } from '../../src/main/gaps'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
@@ -20,6 +21,7 @@ import { createPastLoad } from '../../src/main/pastLoad'
 import { createRankLook } from '../../src/main/rankLook'
 import { createRefresh } from '../../src/main/refresh'
 import { allPartners, createService, wantedCounters, wantedLanes } from '../../src/main/service'
+import { createShareAi } from '../../src/main/shareAi'
 import { createShareEntries } from '../../src/main/shareEntries'
 import { createShareMatches } from '../../src/main/shareMatches'
 import { createShareRequests } from '../../src/main/shareRequests'
@@ -213,8 +215,9 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const fixtures = createFixtures({ store, teamLoad: { start: () => {} }, writers, clock, changed })
     const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
     const shareMatches = createShareMatches({ store, clock, requests, changed })
-    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed: () => (idle() ?? Infinity) < AWAY, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
-    return { store, sharing, requests, entries, writers, shortLook, fixtures, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches, createShareAi({ store, clock })], clock, isUsed: () => (idle() ?? Infinity) < AWAY, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
+    const feedback = createFeedback({ store, clock, version: '1.2.3', sharing, answers: [async (id) => world.answers.get(id) ?? null], hasNews: () => {}, changed })
+    return { store, sharing, feedback, requests, entries, writers, shortLook, fixtures, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
   }
 
   const world = {
@@ -231,6 +234,8 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       throw new Error('There is no shared database in this test')
     }) as Connect,
     offline: false,
+    /** Answers of an AI that can be rated, by their IDs. */
+    answers: new Map<string, RatedAnswer>(),
     /** The app is in front. */
     used: true,
     /** So long ago somebody used mouse or keyboard, in milliseconds. */

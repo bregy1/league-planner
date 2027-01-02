@@ -1,6 +1,8 @@
 // The prompt for any AI, and what is read of its answer. Plain data in, plain text out. spec: ASK-001 to ASK-005
 import { ROLES, type Role } from './match'
+import type { Feedback } from './feedback'
 import type { AiProblem } from './ownAi'
+import { builtIn } from './prompts'
 import type { Champion } from './types'
 
 export const ASK_QUESTIONS = ['bans', 'firstPicks', 'winConditions', 'practise'] as const
@@ -177,9 +179,10 @@ export const unwantedRule = ({ role, champions }: NonNullable<PromptData['unwant
 
 /**
  * spec: ASK-001.S1 to S5, S7, ASK-002 — `data` holds no name of anybody and no number that is not from stored games.
- * What the player typed is cleared of `names`, also in own labels, and `keep` stays.
+ * What the player typed is cleared of `names`, also in own labels, and `keep` stays. `prompt`: how to answer, and nothing else;
+ * the rules, the language and the form stand here whatever it says. spec: ASK-017.S3
  */
-export function buildPrompt(data: PromptData, { asked, question, german }: Wish, names: KnownName[], keep: string[] = []): string {
+export function buildPrompt(data: PromptData, { asked, question, german }: Wish, names: KnownName[], keep: string[] = [], prompt = builtIn('faceoff').text): string {
   const clear = (text: string) => hideNames(text, names, keep)
   const own = clear(question.trim().replace(/\s+/g, ' '))
   const picked = ASK_QUESTIONS.filter((each) => asked[each])
@@ -202,13 +205,14 @@ export function buildPrompt(data: PromptData, { asked, question, german }: Wish,
     ...picked.map((each) => `- ${QUESTION_TEXTS[each].task}`),
     ...(own ? [`- Our own question: ${own}`] : []),
     '',
+    'HOW TO ANSWER',
+    clear(prompt),
+    '',
     'RULES',
-    '- Each list has 2 or 3 options, each with its reason, best first. Options, never one order: we decide.',
     ...(data.unwanted ? [unwantedRule(data.unwanted)] : []),
     '- Do not make up numbers. A number that is not in this text must not appear.',
     '- Champions by their official English name.',
     '- Players only as roles, written exactly "our Top", "our Jungle", "our Mid", "our Bot", "our Support", "their Top" and so on.',
-    '- Short, high-elo terms, no basics. Each "why" and "how" at most 25 words.',
     german ? '- Write the texts in German. Game terms, champion names, roles ("our Mid") and JSON keys stay English.' : '- Answer in English.',
     '',
     'ANSWER',
@@ -352,6 +356,8 @@ export interface StoredAnalysis {
   asked: Asked
   question: string
   answer: AskAnswer
+  /** spec: ASK-016 */
+  feedback: Feedback | null
 }
 
 /** How it stands with the own AI about these two teams. Nothing of it is stored but the analysis at the end. spec: ASK-008 */

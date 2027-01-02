@@ -430,7 +430,7 @@ describe('what is sent', () => {
 
   it('@spec ASK-010.S7 sends about nothing only the rules and the question', async () => {
     await start('Is Zed strong?')
-    expect(sent[0]![0]!.content).toMatch(/^You help a League of Legends player \(Diamond\+\)\.\nThe patch now is 16\.24\.\n\nRULES\n[^]*\nQUESTION\nIs Zed strong\?$/)
+    expect(sent[0]![0]!.content).toMatch(/^You help a League of Legends player \(Diamond\+\)\.\nThe patch now is 16\.24\.\n\nHOW TO ANSWER\n[^]*\nRULES\n[^]*\nQUESTION\nIs Zed strong\?$/)
     expect(sent[0]![0]!.content).not.toContain('DATA')
   })
 

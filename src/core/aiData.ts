@@ -6,6 +6,7 @@ import { opponentOf, valueOf, type GameDetail, type GameForm, type GamePlayer, t
 import { LOOK_UPS_OF_PLAYER, LOOK_UPS_OF_TEAM, lookUpLines } from './lookUps'
 import type { Mode, QueueName, Role } from './match'
 import { highest, leadOver, minuteOf, readings, type Minutes, type Moment } from './minutes'
+import { builtIn } from './prompts'
 import { STRENGTHS, type StrengthMeasure, type StrengthRow } from './strengths'
 import type { ChampionPage, Group, Measure, Period, Rank, RecentGame } from './types'
 
@@ -269,19 +270,6 @@ function linesOf(about: ChatData, clear: (text: string) => string): string[] {
 /** What an answer may look like. The page shows nothing else. spec: ASK-009.S2, A-423 */
 const FORM = '- Write short paragraphs, lists with "- " and **bold** words. No headings, tables, links or code.'
 
-/** How the first answer about a game is built. spec: ASK-015 */
-const reviewLines = (whose: Whose): string[] => [
-  'REVIEW OF THE GAME (when the question asks for a review; when it asks for something else, answer only that)',
-  'Use very simple words. For each point its name in bold, then one or two short sentences with the number that shows it. When the data says nothing about a point, say that in a few words and do not guess.',
-  '1. Result: why it was won or lost, in one sentence. The lanes, one fight, the objectives or the draft?',
-  '2. Lanes: who won and who lost which lane, and whether that decided the game.',
-  '3. Turning point: the fight or moment after which one team got a lot of gold in a short time, and where it was, such as at Baron or drake.',
-  mineOr(whose, '4. My pick: how well it fit into our team and into theirs.', "4. The pick: how well the player's champion fit into the own team and into the other one."),
-  '5. Best pick: a pick of the ten that was exceptionally good in this game, and why. If there was none, say so.',
-  mineOr(whose, '6. Roaming and tempo: were my roams good or bad? Look at kills away from my lane and at my CS and XP at that time.', '6. Roaming and tempo: were the roams of the player good or bad? Look at kills away from the lane and at CS and XP at that time.'),
-  '7. Work on: one thing for the next game.',
-]
-
 /** spec: ASK-015.S3 */
 const nextRule = (lookUps: boolean) => `- End each answer with up to 3 lines of the form "NEXT: <question>": short questions that go deeper and that this data${lookUps ? ' or a look-up' : ''} can answer.`
 
@@ -291,9 +279,10 @@ const lookUpsOf = (about: ChatData): string[] =>
 
 /**
  * Everything that stands before the first question. `about` null: nothing is given. `clear` takes known names out of own
- * labels. `lookUps`: somebody answers them. spec: ASK-010, ASK-013.S2
+ * labels and of the prompt. `lookUps`: somebody answers them. `prompt`: how to answer, and nothing else; the rest stands here
+ * whatever it says. spec: ASK-010, ASK-013.S2, ASK-017.S3
  */
-export function chatText(about: ChatData | null, { patch, german, lookUps = false }: { patch: string | null; german: boolean; lookUps?: boolean }, clear: (text: string) => string): string {
+export function chatText(about: ChatData | null, { patch, german, lookUps = false, prompt = builtIn(about?.kind ?? 'nothing').text }: { patch: string | null; german: boolean; lookUps?: boolean; prompt?: string }, clear: (text: string) => string): string {
   const other = about !== null && 'whose' in about && about.whose === 'player'
   const unwanted = about !== null && 'data' in about ? about.data.unwanted : null
   return [
@@ -302,13 +291,15 @@ export function chatText(about: ChatData | null, { patch, german, lookUps = fals
     '',
     ...(about ? ['DATA (Riot match results stored on our PC; small samples are weak)', ...linesOf(about, clear), ''] : []),
     ...(about && lookUps ? [...lookUpsOf(about), ''] : []),
-    ...(about?.kind === 'game' ? [...reviewLines(about.whose), ''] : []),
+    'HOW TO ANSWER',
+    ...(about?.kind === 'game' && about.whose === 'me' ? ['"The player" is me, who asks.'] : []),
+    clear(prompt),
+    '',
     'RULES',
     ...(about
       ? ['- Do not make up numbers: only those in this chat, or worked out from them.', '- What is not in the data you do not know. Say so, or ask back.', callRule(about)]
       : ['- Do not make up numbers, and say when you are not sure or when the patch matters.']),
     ...(unwanted ? [unwantedRule(unwanted)] : []),
-    about?.kind === 'game' ? '- Short and simple sentences. Game terms are fine, no basics. The most important thing first.' : '- Short, high-elo terms, no basics. The most important thing first.',
     FORM,
     ...(about ? [nextRule(lookUps)] : []),
     german ? '- Answer in German. Game terms, champion names and roles ("our Mid") stay English.' : '- Answer in English.',

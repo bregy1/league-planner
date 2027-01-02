@@ -51,6 +51,8 @@ export interface Sharing {
   progress: SharingProgress | null
   /** How many bytes the shared database has. Null before the first exchange since the start. spec: TEAM-009 */
   storage: number | null
+  /** The shared database lacks the newest tables, and what needs them waits. spec: TEAM-001.S8 */
+  isBehind: boolean
   /** Since when an own account waits for somebody with a Riot key. spec: TEAM-005.S5 */
   waitsSince: number | null
   forOthers: ForOthersPage

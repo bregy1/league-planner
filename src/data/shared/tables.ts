@@ -2,6 +2,7 @@
 // A step that has reached a real database is never changed; what comes later is a new step at the end.
 // To undo the first one: `drop schema ltp cascade`, then drop the logins and the group.
 // spec: TEAM-012, TEAM-013
+import { aiTables } from './aiTables'
 import { entryTable } from './entryTables'
 
 /** The group that holds all rights of the activation codes. */
@@ -369,4 +370,10 @@ export const STEPS: Step[] = [
   { oldestApp: 1, statements: FIRST },
   // An app that only knows the matches can still give and take those.
   { oldestApp: 1, statements: entryTable() },
+  // An app of before gives and takes all the rest.
+  { oldestApp: 1, statements: aiTables() },
 ]
+/** With fewer steps this app exchanges nothing at all. spec: TEAM-001.S8 */
+export const NEEDED_STEPS = 2
+/** With the prompts and the ratings. */
+export const AI_STEP = 3

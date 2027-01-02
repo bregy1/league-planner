@@ -8,6 +8,8 @@ import { ANSWER_LENGTH, NOTES_LENGTH, TOGETHER } from '../core/preparation'
 import { QUEUES, ROLES } from '../core/match'
 import { ASK_LIMITS } from '../core/ask'
 import { CHAT_LIMITS } from '../core/chat'
+import { FEEDBACK_LIMITS } from '../core/feedback'
+import { PROMPT_KINDS, PROMPT_LENGTH } from '../core/prompts'
 import { AI_LIMITS } from '../core/ownAi'
 import { REGION_IDS } from '../core/regions'
 import { DUO_QUEUES, LANE_IDS, type LaneId } from '../core/synergy'
@@ -199,6 +201,15 @@ export const chatInputs = {
   getChatText: z.tuple([chatAbout, z.boolean()]),
   newChat: z.tuple([shownText, question]),
   askInChat: z.tuple([id, question]),
+}
+
+/** Longer ones are cut, or refused, by the core. spec: ASK-016, SET-035 */
+const ratedText = z.string().max(5 * FEEDBACK_LIMITS.text)
+const promptText = z.string().max(5 * PROMPT_LENGTH)
+export const feedbackInputs = {
+  rateAnswer: z.tuple([id, z.strictObject({ rating: z.enum(['good', 'bad']).nullable(), missing: ratedText, wanted: ratedText }), z.boolean()]),
+  savePromptDraft: z.tuple([z.enum(PROMPT_KINDS), promptText.nullable()]),
+  publishPrompt: z.tuple([z.enum(PROMPT_KINDS), promptText, z.string().max(4_000)]),
 }
 
 /** What two wrote together may be longer than what one can type. spec: TEAM-007.S10 */

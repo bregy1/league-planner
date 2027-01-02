@@ -24,6 +24,7 @@ import { Overview } from './pages/Overview'
 import { Pool } from './pages/Pool'
 import { Reality } from './pages/Reality'
 import { LiveContext, LiveEntry, useLiveMatch } from './matches/live'
+import { SharesRatings } from './ask/Rate'
 import { WindowsLocale } from './Smurf'
 import { Settings, type SettingsPlace } from './pages/Settings'
 import { Setup } from './pages/Setup'
@@ -213,6 +214,7 @@ export function App() {
   return (
     <LiveContext value={live}>
     <WindowsLocale value={locale}>
+    <SharesRatings value={sharing !== null}>
     <Shell
       page={page}
       inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null) || (isSolo && soloView.tab !== null)}
@@ -341,6 +343,7 @@ export function App() {
         />
       )}
     </Shell>
+    </SharesRatings>
     </WindowsLocale>
     </LiveContext>
   )

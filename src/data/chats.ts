@@ -17,6 +17,8 @@ export interface ChatStore {
   /** The one asked last first. `title`: the first question. */
   list(): Promise<(Omit<StoredChat, 'text'> & { title: string })[]>
   get(id: string): Promise<WholeChat | null>
+  /** The one with this message. */
+  ofMessage(id: string): Promise<WholeChat | null>
   /** A new one, or one that was deleted. */
   add(whole: WholeChat): Promise<void>
   /** Of one chat, all or none. False: the chat is not there any more. */
@@ -36,9 +38,9 @@ export function createChatStore(db: Db, write: (change: () => void) => void): Ch
 
   return {
     async list() {
-      const { id, updatedAt, createdAt, askedAt, about, subject } = aiChat
+      const { id, updatedAt, createdAt, askedAt, about, subject, prompt } = aiChat
       return db
-        .select({ id, updatedAt, createdAt, askedAt, about, subject, title: aiMessage.text })
+        .select({ id, updatedAt, createdAt, askedAt, about, subject, prompt, title: aiMessage.text })
         .from(aiChat)
         .innerJoin(aiMessage, sql`${aiMessage.chatId} = ${aiChat.id} and ${aiMessage.number} = 1`)
         .orderBy(desc(askedAt), desc(sql`${aiChat}.rowid`))
@@ -47,6 +49,11 @@ export function createChatStore(db: Db, write: (change: () => void) => void): Ch
 
     async get(id) {
       return whole(id)
+    },
+
+    async ofMessage(id) {
+      const found = db.select({ chatId: aiMessage.chatId }).from(aiMessage).where(eq(aiMessage.id, id)).get()
+      return found ? whole(found.chatId) : null
     },
 
     async add({ chat, messages }) {

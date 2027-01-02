@@ -383,13 +383,14 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-ai Ask AI
 - **Purpose:** ask the own AI anything, with the numbers of the app already in the question.
 - **Reached from:** the sidebar of both areas, without leaving the area; "Ask AI" on SCR-game, SCR-overview, SCR-profile, SCR-teams, SCR-match and SCR-facts, each in a tab
-- **Requirements:** ASK-009 to ASK-015
+- **Requirements:** ASK-009 to ASK-017
 - **States:**
   - **default:** on the left "New chat" and all chats by day, each with its first question, what it is about and the time; the chats about one game in a box under its head, with both champions, the score, won or lost and the day of the game; on the right the open chat: questions on a lighter ground, answers with a dashed edge in the colour of the AI, its sign, the model and the time; the field at the bottom stays, with the tokens of the chat and "Send"; the model in the head, and "Delete chat"
   - **new chat:** in "Solo" the sidebar shows the accounts, because "My profile" counts the ticked ones (SCOUT-021.S4); "What is it about?" with five buttons and a choice of the game or the team, the text that goes along as a document that unfolds, with its length, and three questions; "Copy text" beside "Send"
   - **in a tab:** one chat over the whole width without the list, the text unfolded and the first question written; "New chat" in the head once it was sent
   - **the AI looked something up:** one dashed line "Looked up" with what it was, which unfolds to exactly what was sent (ASK-014)
   - **answered:** below the last answer up to three dashed buttons with questions to go on with; a click sends one (ASK-009.S8)
+  - **rated:** below each answer two small buttons with a thumb, "Good" and "Not good"; the chosen one is green or red. "Not good" unfolds two fields and a line that says who reads them; once saved, both texts stand there with "Change". The same below an analysis on SCR-facts (ASK-016)
   - **writing:** the sign of the AI, the model, the time that has passed and "Cancel"; a small sign at its row in the list
   - **no answer:** which reason in plain words, "Try again" and "Change the question"
   - **deleted:** "Deleted: …" with "Undo" above the list until the page is left
@@ -443,7 +444,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-settings Settings
 - **Purpose:** choose the language, change the key and the storage folder, save everything as one file and bring it back, see the sources in detail, read the Riot notice.
-- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007, TEAM-001, TEAM-003, TEAM-012
+- **Requirements:** SET-002, SET-005, SET-006, SET-009, SET-014, SET-017, SET-022, SET-024, SET-025, SET-026, SET-027, SET-029, SET-030, ASK-007, SET-035, TEAM-001, TEAM-003, TEAM-012
 - **States:**
   - **default:** "Language" as the first box, "English" and "Deutsch"; last four characters of the key with "Replace", or, when it has ended, a sentence and the field; "Always ask me for the Riot key", off at first; where the data is, with a button that opens the folder, what a saved file holds, "Save as a file" and "Bring a saved file back"; the own AI; list of sources with last success, and the last error of those that fail; the buttons to the log file and "Copy for an AI"; "Updates" with the version, the last check and "Check now" (SET-024); notice; below everything one small line that says who made the app (SET-029)
   - **sharing, no code:** the box "Sharing" below the Riot key: what it is for in one sentence, one field "Activation code", "Check and save"; what all of us would see and what never leaves this PC; at the end the quiet entry "I look after the database"
@@ -458,6 +459,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **own AI, none connected:** who pays and that nothing is sent without a click; Claude, OpenAI, a program on this PC or "Other", which fills in the address; address, key, "Check and save"; an address without a list of models: a field for the name of the model and "Save without a check"
   - **own AI connected:** whose it is, address, last four characters of the key, "Replace", "Remove", and the choice of the model, which has no default; the form for a new key begins with the stored address
   - **own AI, other address:** a sentence that some makers show their models without a key, so that the first question tests it
+  - **developer:** the last box, folded: how often each prompt and version was good or not, "Save as a file" and "Copy", the ones that were not good with both texts and whose they are, and one prompt at a time as a text field with "Use on this PC" and "Publish for all", which asks for the login of the owner in a dialog (SET-035)
+  - **sharing, one step behind:** a line in the box "Sharing" and in "Developer" that says what waits and who has to do what once (TEAM-001.S8)
   - **error:** as in SCR-setup; for the own AI in plain words what was refused, and that nothing was stored; a model that was not stored and a removal that did not work are said as well
 
 ### SCR-storage Change storage folder

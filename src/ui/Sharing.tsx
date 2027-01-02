@@ -160,6 +160,8 @@ export function SharingSettings({ sharing, locale }: { sharing: Sharing | null; 
               {sharing.storage >= FREE_STORAGE * NEARLY_FULL && ` ${t('sharing.storage.room')}`}
             </p>
           )}
+          {/* spec: TEAM-001.S8 */}
+          {sharing.isBehind && !sharing.problem && <p className="error">{t('sharing.behind')}</p>}
           {/* spec: TEAM-001.S5, TEAM-001.S6, TEAM-009.S2 */}
           {sharing.problem && (
             <div className="row" role="alert">

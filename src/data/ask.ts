@@ -15,6 +15,7 @@ export interface AskStore {
   saveWish(asked: string, question: string, at: number): Promise<void>
   /** Of these two teams, the newest first. */
   analyses(ownTeamId: string, teamId: string): Promise<AnalysisRow[]>
+  get(id: string): Promise<AnalysisRow | null>
   /** In one step with the oldest ones that are more than `most` going. */
   keep(row: AnalysisRow, most: number): Promise<void>
   /** Returns what it was, to bring it back. Null: there is none. */
@@ -45,6 +46,10 @@ export function createAskStore(db: Db, write: (change: () => void) => void): Ask
 
     async analyses(ownTeamId, teamId) {
       return db.select().from(aiAnalysis).where(pair(ownTeamId, teamId)).orderBy(...newestFirst).all()
+    },
+
+    async get(id) {
+      return db.select().from(aiAnalysis).where(eq(aiAnalysis.id, id)).get() ?? null
     },
 
     async keep(row, most) {

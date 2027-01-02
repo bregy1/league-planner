@@ -1,4 +1,5 @@
 // The chats with the own AI, as SCR-ai shows them. spec: ASK-009 to ASK-013
+import type { Feedback } from './feedback'
 import type { LookUp } from './lookUps'
 import type { AiProblem } from './ownAi'
 import type { Champion, Filters, ProfileChoice } from './types'
@@ -74,6 +75,8 @@ export interface ChatMessage {
   next: string[]
   /** Of a look-up: what was asked for. Null for one that the app does not understand. */
   lookUps: (LookUp | null)[]
+  /** Of an answer: what the player says about it. spec: ASK-016 */
+  feedback: Feedback | null
 }
 
 /** How it stands with the last question. Null: it has its answer. */

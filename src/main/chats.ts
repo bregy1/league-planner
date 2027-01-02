@@ -5,7 +5,9 @@ import { chatText, firstMessage, inGame, type ChatData, type GameData, type Prof
 import { hideNames } from '../core/ask'
 import { CHAT_LIMITS, type ChatAbout, type ChatChoices, type ChatList, type ChatMessage, type ChatNow, type ChatPage, type ChatRow, type ChatSubject, type ChatText, type Tokens } from '../core/chat'
 import { opponentOf, type GameDetail } from '../core/game'
-import { LOOK_UP_RULE, lookedUp, splitAnswer } from '../core/lookUps'
+import { LOOK_UP_RULE, lookedUp, splitAnswer, wantedIn } from '../core/lookUps'
+import { FEEDBACK_LIMITS, type Feedback } from '../core/feedback'
+import type { PromptVersion } from '../core/prompts'
 import { rankValue } from '../core/rank'
 import type { ProfileChoice, Rank } from '../core/types'
 import type { StoredChat, StoredMessage, WholeChat } from '../data/chats'
@@ -18,6 +20,8 @@ import { isPair, type AskData, type Sides, type Somebody } from './askData'
 import { chatAbout } from './inputs'
 import { logError, logStep } from './log'
 import { createLookUps } from './lookUps'
+import type { RatedAnswer } from './feedback'
+import { promptOf } from './prompts'
 import type { Service } from './service'
 import type { StrengthService } from './strengths'
 
@@ -61,8 +65,8 @@ function readAs<T>(form: z.ZodType<T>, text: string, otherwise: T): T {
 const subjectOf = ({ subject }: Pick<StoredChat, 'subject'>): ChatSubject => readAs<ChatSubject>(storedSubject, subject, { kind: 'nothing' })
 const aboutOf = ({ about }: Pick<StoredChat, 'about'>): ChatAbout => readAs<ChatAbout>(chatAbout, about, { kind: 'nothing' })
 
-function toMessage({ id, whose, text, createdAt, model, isCut }: StoredMessage, i: number, all: StoredMessage[]): ChatMessage {
-  const given = { id, whose, text, at: createdAt, model, isCut, next: [], lookUps: [] }
+function toMessage({ id, whose, text, createdAt, model, isCut }: StoredMessage, i: number, all: StoredMessage[], rated: Map<string, Feedback>): ChatMessage {
+  const given = { id, whose, text, at: createdAt, model, isCut, next: [], lookUps: [], feedback: rated.get(id) ?? null }
   if (whose === 'ai') return { ...given, text: splitAnswer(text).text, next: splitAnswer(text).next }
   return whose === 'app' ? { ...given, lookUps: splitAnswer(all[i - 1]?.text ?? '').lookUps } : given
 }
@@ -82,7 +86,7 @@ export function createChats({ store, data, service, strengths, ai, clock, change
   /** Deleted while the app runs, so that the page can bring one back. */
   const removed = new Map<string, WholeChat>()
   /** By their text. */
-  const texts = new Map<string, { about: ChatAbout; subject: ChatSubject; copied: string }>()
+  const texts = new Map<string, { about: ChatAbout; subject: ChatSubject; copied: string; prompt: PromptVersion }>()
   /** What the own AI does, by chat. */
   const running = new Map<string, { now: Exclude<ChatNow, { kind: 'open' }>; stop: AbortController; done: Promise<void> }>()
   /** Chats with a question on its way into them. */
@@ -300,9 +304,10 @@ export function createChats({ store, data, service, strengths, ai, clock, change
       if (!whole) return null
       const { chat, messages } = whole
       const now = running.get(id)?.now ?? null
+      const rated = await store.feedback.of(messages.map((message) => message.id))
       return {
         ...{ id, title: messages[0]?.text ?? '', ...(await ofGame(chat)), at: chat.askedAt, isWriting: now?.kind === 'writing' },
-        ...{ text: chat.text, messages: messages.map(toMessage), tokens: tokensOf(messages) },
+        ...{ text: chat.text, messages: messages.map((each, i) => toMessage(each, i, messages, rated)), tokens: tokensOf(messages) },
         now: isOpen(whole) ? (now ?? { kind: 'open' }) : null,
       }
     },
@@ -322,11 +327,12 @@ export function createChats({ store, data, service, strengths, ai, clock, change
       if ('reason' in found) return found
       const clear = await cleaner(about)
       const patch = await data.patchNow([])
-      const written = (lookUps: boolean) => chatText(found.data, { patch, german, lookUps }, clear).slice(0, CHAT_LIMITS.text)
+      const prompt = await promptOf(store, about.kind)
+      const written = (lookUps: boolean) => chatText(found.data, { patch, german, lookUps, prompt: prompt.text }, clear).slice(0, CHAT_LIMITS.text)
       const copied = written(false)
       const text = ai.connected() ? written(true) : copied
       texts.delete(text)
-      texts.set(text, { about, subject: found.subject, copied })
+      texts.set(text, { about, subject: found.subject, copied, prompt: prompt.version })
       for (const oldest of [...texts.keys()].slice(0, -KNOWN_TEXTS)) texts.delete(oldest)
       return { kind: 'text', text, subject: found.subject }
     },
@@ -345,7 +351,7 @@ export function createChats({ store, data, service, strengths, ai, clock, change
       if (first === '') return null
       const id = randomUUID()
       const at = clock.now()
-      const chat = { id, updatedAt: at, createdAt: at, askedAt: at, about: JSON.stringify(shown.about), subject: JSON.stringify(shown.subject), text }
+      const chat = { id, updatedAt: at, createdAt: at, askedAt: at, about: JSON.stringify(shown.about), subject: JSON.stringify(shown.subject), text, prompt: shown.prompt }
       await store.chats.add({ chat, messages: [stored(id, 1, 'player', first)] })
       await send(id)
       return id
@@ -389,6 +395,19 @@ export function createChats({ store, data, service, strengths, ai, clock, change
       return { question: last.text, isGone }
     },
 
+    /** What a rating keeps of an answer. Null: it is in no chat. spec: ASK-016.S4 */
+    async answerInChat(id: string): Promise<RatedAnswer | null> {
+      const whole = await store.chats.ofMessage(id)
+      const at = whole?.messages.findIndex((message) => message.id === id && message.whose === 'ai') ?? -1
+      if (!whole || at < 0) return null
+      const { chat, messages } = whole
+      const about = aboutOf(chat)
+      // From its question on.
+      const since = messages.slice(0, at).findLastIndex(({ whose }) => whose === 'player')
+      const lookUps = messages.slice(since + 1, at + 1).flatMap(({ whose, text }) => (whose === 'ai' ? wantedIn(text) : []))
+      return { kind: about.kind, version: chat.prompt ?? 'old', model: messages[at]!.model, lookUps: [...new Set(lookUps)].slice(0, FEEDBACK_LIMITS.lookUps), clear: await cleaner(about) }
+    },
+
     /** spec: ASK-012.S3 */
     async removeChat(id: string): Promise<void> {
       forget(id)
@@ -416,4 +435,4 @@ export function createChats({ store, data, service, strengths, ai, clock, change
   }
 }
 
-export type ChatService = Omit<ReturnType<typeof createChats>, 'isChatWriting' | 'stopChats'>
+export type ChatService = Omit<ReturnType<typeof createChats>, 'isChatWriting' | 'stopChats' | 'answerInChat'>

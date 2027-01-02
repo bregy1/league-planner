@@ -245,7 +245,7 @@ test('@spec ASK-015.S3 ASK-009.S8 ASK-014.S2 ASK-012.S1 ASK-012.S6 a review of a
   await expect(chatsOfGame).toHaveCount(0)
   await button(page, 'nav.ai').click()
   await expect(field(page)).toHaveValue(idea('game.1'))
-  await expect(text(page)).toContainText('REVIEW OF THE GAME')
+  await expect(text(page)).toContainText('HOW TO ANSWER')
   await expect(text(page)).toContainText('LOOK-UPS')
   await button(page, 'chat.send').click()
 

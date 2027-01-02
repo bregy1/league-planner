@@ -1,5 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, powerMonitor, protocol, safeStorage, session, shell } from 'electron'
 import { existsSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 import { release } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -29,6 +30,8 @@ import { createLooks, numbersOf, openTidied, restoreData, saveData, savedName, u
 import { createAsk, type AskService } from './ask'
 import { createAskData } from './askData'
 import { createChats, type ChatService } from './chats'
+import { createFeedback, type FeedbackService } from './feedback'
+import { createShareAi } from './shareAi'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
 import { createRankLook } from './rankLook'
@@ -40,7 +43,7 @@ import { createWriters } from './writers'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
-import { askInputs, chatInputs, counterInputs, entryInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { askInputs, chatInputs, counterInputs, entryInputs, feedbackInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
 import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
@@ -187,7 +190,7 @@ const ENTERS = new Set<keyof Api>([
 ])
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & ChatService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -375,12 +378,13 @@ function start() {
     // spec: TEAM-004
     const shareMatches = createShareMatches({ store, clock, requests, changed: changedOften })
     // The teams first: they say whose matches are wanted.
-    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
+    const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches, createShareAi({ store, clock })], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
     const labels = createLabels({ store, clock, shipped: KITS })
     const askData = createAskData({ store, labels, clock })
-    const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, data: askData, clock, ai, changed })
+    const { stop: stopAsking, isWriting, answerOnFacts, ...ask } = createAsk({ store, data: askData, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
-    const { stopChats, isChatWriting, ...chats } = createChats({ store, data: askData, service: own, strengths, ai, clock, changed })
+    const { stopChats, isChatWriting, answerInChat, ...chats } = createChats({ store, data: askData, service: own, strengths, ai, clock, changed })
+    const feedback = createFeedback({ store, clock, version: app.getVersion(), sharing, answers: [answerInChat, answerOnFacts], hasNews: () => exchange.hasNews(), changed })
     const rankLook = createRankLook({ store, riot, sync, clock, changed })
     const refresh = createRefresh({ store, sync, teamLoad, exchange, rankLook, clock })
     const showing: Core['showing'] = (teamIds, playerIds, open) => {
@@ -421,7 +425,7 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...chats, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -952,6 +956,29 @@ function start() {
   handleData('takeBack', chatInputs.chat, (service, ...input) => service.takeBack(...input))
   handleData('removeChat', chatInputs.chat, (service, ...input) => service.removeChat(...input))
   handleData('restoreChat', chatInputs.chat, (service, ...input) => service.restoreChat(...input))
+
+  // spec: ASK-016, SET-035
+  handleData('rateAnswer', feedbackInputs.rateAnswer, (service, ...input) => service.rateAnswer(...input))
+  handleData('getDeveloper', nothing, (service) => service.getDeveloper())
+  handleData('savePromptDraft', feedbackInputs.savePromptDraft, (service, ...input) => service.savePromptDraft(...input))
+  handleData('publishPrompt', feedbackInputs.publishPrompt, (service, ...input) => service.publishPrompt(...input))
+  handleData('copyFeedback', nothing, async (service) => clipboard.writeText(await service.feedbackText()))
+  handleData('saveFeedback', nothing, async (service) => {
+    if (choosingPlace) return null
+    choosingPlace = true
+    try {
+      const day = new Date().toISOString().slice(0, 10)
+      const { canceled, filePath } = await dialog.showSaveDialog(window!, { defaultPath: join(app.getPath('documents'), `AI feedback ${day}.json`), filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['dontAddToRecent'] })
+      if (canceled || !filePath) return null
+      await writeFile(filePath, await service.feedbackText(), 'utf8')
+      return 'saved'
+    } catch (error) {
+      logError('storage', error)
+      return 'failed'
+    } finally {
+      choosingPlace = false
+    }
+  })
   // spec: ASK-007 — the key comes in here and never goes out again.
   handleData('isFriend', nothing, (service) => service.isFriend(testFriends))
   handle('getOwnAi', nothing, () => ai.getOwnAi())

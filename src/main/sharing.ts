@@ -9,7 +9,7 @@ import { blockLogin, makeLogin, newPassword, unblockLogin } from '../data/shared
 import { isOwner, noteSeen, people, whoAmI, type CodeAccount, type Me } from '../data/shared/people'
 import { sizeOf } from '../data/shared/accounts'
 import { codeOf, SharedError, USED_UP, type Connect, type Connection } from '../data/shared/sql'
-import { STEPS } from '../data/shared/tables'
+import { NEEDED_STEPS, STEPS } from '../data/shared/tables'
 import { tryCode } from '../data/shared/trial'
 import { migrate, NewerDatabase, readMeta } from '../data/shared/versions'
 import type { Store } from '../data/store'
@@ -71,6 +71,8 @@ export interface SharedSession {
   db: Connection
   /** A new one means that nothing of what was given and taken before counts any more. */
   databaseId: string
+  /** So many steps of the tables it has. It may be one or two fewer than this app knows. */
+  version: number
   /** For whom the code of this app was made. */
   me: Me
 }
@@ -81,6 +83,8 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
   let problem: SharingProblem | null = null
   let lastAt: number | null = null
   let storage: number | null = null
+  /** spec: TEAM-001.S8 */
+  let isBehind = false
   let checking: Promise<void> | undefined
   /** Counts up with each code, so that an answer for the one before is not taken for this one. */
   let round = 0
@@ -114,14 +118,14 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
     const meta = await readMeta(db)
     if (meta === null) return { ok: false, reason: 'noTables' } as const
     if (meta.oldestApp > STEPS.length) return { ok: false, reason: 'newerDatabase' } as const
-    if (meta.version < STEPS.length) return { ok: false, reason: 'olderDatabase' } as const
+    if (meta.version < NEEDED_STEPS) return { ok: false, reason: 'olderDatabase' } as const
     const me = await whoAmI(db)
     if (me === null) return { ok: false, reason: 'refused' } as const
     // A full database can still be read.
     await noteSeen(db, version).catch((error: unknown) => {
       if (codeOf(error) !== FULL) throw error
     })
-    return { ok: true, session: { db, databaseId: meta.databaseId, me } } as const
+    return { ok: true, session: { db, databaseId: meta.databaseId, version: meta.version, me } } as const
   }
 
   async function note(next: SharingProblem | null): Promise<void> {
@@ -154,6 +158,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
           const answer = await greet(db)
           if (answer.ok && goOn()) {
             storage = await sizeOf(db)
+            isBehind = answer.session.version < STEPS.length
             await exchange?.(answer.session, goOn)
           }
           return answer
@@ -341,7 +346,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
       const kept = codes.load()
       if (kept === null) return null
       const { end, name, since } = kept
-      return { end, name, since, lastAt, problem: kept.blocked && !checking ? 'blocked' : problem, checking: checking !== undefined, storage }
+      return { end, name, since, lastAt, problem: kept.blocked && !checking ? 'blocked' : problem, checking: checking !== undefined, storage, isBehind }
     },
 
     /** spec: TEAM-001.S1, TEAM-001.S2, TEAM-003 — nothing is kept of a code that does not work. */
@@ -378,6 +383,7 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
         problem = null
         lastAt = null
         storage = null
+        isBehind = false
       }
       changed()
       return removed
@@ -410,6 +416,17 @@ export function createSharing({ store, codes, connect, clock, version, adopt, ch
 
     /** spec: TEAM-012.S6 */
     closeOwner,
+
+    /** One thing with the login of the owner, which is not kept. `work` gets how many steps the tables have. spec: SET-035.S5 */
+    async onceAsOwner<T>(input: string, work: (db: Connection, version: number) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; reason: OwnerProblem }> {
+      const access = readOwnerLogin(input)
+      if (!access) return { ok: false, reason: 'notALogin' }
+      try {
+        return await use(access, async (db) => ((await isOwner(db)) ? { ok: true, value: await work(db, (await readMeta(db))?.version ?? 0) } : { ok: false, reason: 'notTheOwner' }))
+      } catch (error) {
+        return { ok: false, reason: ownerFault(error) }
+      }
+    },
 
     /** spec: TEAM-012.S2 */
     setUpTables: () => asOwner((db) => migrate(db)),

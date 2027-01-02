@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CHAT_LIMITS, type ChatAbout, type ChatMessage, type ChatPage } from '../../core/chat'
 import { AiSign } from '../ask/AiSign'
 import { Writing } from '../ask/AskMyAi'
+import { Rate } from '../ask/Rate'
 import { sinceWhen, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 import { useNow } from '../useNow'
@@ -232,7 +233,7 @@ function Missing({ reason, onNothing }: { reason: 'gone' | 'noGames' | 'noTeam';
 function Messages({ page: { messages, subject, text }, locale }: { page: ChatPage; locale: string }) {
   const { t, i18n } = useTranslation()
   const now = useNow()
-  return messages.map(({ id, whose, text: words, model, at, isCut, lookUps }, i) =>
+  return messages.map(({ id, whose, text: words, model, at, isCut, lookUps, feedback }, i) =>
     whose === 'app' ? (
       <LookedUp key={id} {...{ text: words, lookUps, locale }} />
     ) : whose === 'ai' && words === '' && messages[i + 1]?.whose === 'app' ? null : whose === 'player' ? (
@@ -250,6 +251,8 @@ function Messages({ page: { messages, subject, text }, locale }: { page: ChatPag
         </div>
         {words === '' ? <p>{t('chat.empty')}</p> : <Words text={words} />}
         {isCut && <p className="hint">{t('chat.cut')}</p>}
+        {/* One before a look-up is not the answer yet. */}
+        {messages[i + 1]?.whose !== 'app' && <Rate id={id} feedback={feedback} />}
       </div>
     ),
   )

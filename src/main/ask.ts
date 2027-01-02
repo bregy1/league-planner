@@ -7,6 +7,7 @@ import {
   ASK_QUESTIONS,
   buildPrompt,
   canAsk,
+  hideNames,
   type AskAnswer,
   type Asked,
   type Asking,
@@ -17,14 +18,18 @@ import {
   type ReadResult,
   type StoredAnalysis,
 } from '../core/ask'
+import type { Feedback } from '../core/feedback'
 import { ROLES } from '../core/match'
+import type { PromptVersion } from '../core/prompts'
 import type { AnalysisRow } from '../data/ask'
 import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import { failureOf, type AiStore } from './aiStore'
 import { readAnalysis, storedAnswer } from './askAnswer'
 import { inRole, isPair, type AskData, type Pair } from './askData'
+import type { RatedAnswer } from './feedback'
 import { logStep } from './log'
+import { promptOf } from './prompts'
 
 interface Parts {
   store: Store
@@ -58,6 +63,7 @@ interface Shown {
   pair: Pair
   asked: Asked
   question: string
+  prompt: PromptVersion
 }
 
 const countOf = (pair: Pair, side: AskSide) => ROLES.reduce((sum, role, i) => sum + inRole(pair[side].five[i], role).length, 0)
@@ -85,17 +91,17 @@ export function createAsk({ store, data, clock, ai, changed, patience = PATIENCE
   }
 
   /** A row that cannot be read is left out. */
-  function toAnalysis(row: AnalysisRow, stored: number): StoredAnalysis[] {
+  function toAnalysis(row: AnalysisRow, stored: number, rated: Map<string, Feedback>): StoredAnalysis[] {
     const answer = storedAnswer.safeParse(json(row.answer))
     const asked = storedAsked.safeParse(json(row.asked))
     if (!answer.success || !asked.success) return []
     const { id, createdAt, gamesUs, gamesThem, question, model } = row
     const games = { us: gamesUs, them: gamesThem }
-    return [{ id, createdAt, games, fresh: Math.max(0, stored - row.stored), asked: asked.data, question, model, answer: answer.data }]
+    return [{ id, createdAt, games, fresh: Math.max(0, stored - row.stored), asked: asked.data, question, model, answer: answer.data, feedback: rated.get(id) ?? null }]
   }
 
   /** `model`: null for an answer that was pasted. */
-  async function keep({ pair, asked, question }: Shown, answer: AskAnswer, model: string | null): Promise<string> {
+  async function keep({ pair, asked, question, prompt }: Shown, answer: AskAnswer, model: string | null): Promise<string> {
     const id = randomUUID()
     const at = clock.now()
     await store.ask.keep(
@@ -105,6 +111,7 @@ export function createAsk({ store, data, clock, ai, changed, patience = PATIENCE
         ...{ asked: JSON.stringify(Object.fromEntries(ASK_QUESTIONS.map((each) => [each, asked[each]]))), question: question.trim() },
         answer: JSON.stringify(answer),
         model,
+        prompt,
       },
       ASK_LIMITS.analyses,
     )
@@ -144,12 +151,14 @@ export function createAsk({ store, data, clock, ai, changed, patience = PATIENCE
           return { id, name, role: member.place.role, playing: pair[side].five.includes(member), games: member.games.length, record }
         })
       const stored = storedOf(pair)
+      const rows = await store.ask.analyses(pair.us.team.id, pair.them.team.id)
+      const rated = await store.feedback.of(rows.map(({ id }) => id))
       return {
         ...(await wishNow()),
         games: { us: countOf(pair, 'us'), them: countOf(pair, 'them') },
         champions: await store.champions(),
         players: { us: players('us'), them: players('them') },
-        analyses: (await store.ask.analyses(pair.us.team.id, pair.them.team.id)).flatMap((row) => toAnalysis(row, stored)),
+        analyses: rows.flatMap((row) => toAnalysis(row, stored, rated)),
         model: ai.connected()?.model ?? null,
         asking: asking.get(keyOf(pair))?.now ?? null,
       }
@@ -165,9 +174,10 @@ export function createAsk({ store, data, clock, ai, changed, patience = PATIENCE
       const pair = await pairOf(teamId, lineup)
       const wish = await wishNow()
       if (!pair || !canAsk(wish)) return null
-      const text = buildPrompt(await data.promptData(pair, MOST_PLAYED), { ...wish, german }, await data.knownNames(pair), await data.keptWords())
+      const { text: how, version: prompt } = await promptOf(store, 'faceoff')
+      const text = buildPrompt(await data.promptData(pair, MOST_PLAYED), { ...wish, german }, await data.knownNames(pair), await data.keptWords(), how)
       prompts.delete(text)
-      prompts.set(text, { pair, ...wish })
+      prompts.set(text, { pair, ...wish, prompt })
       for (const oldest of [...prompts.keys()].slice(0, -KNOWN_PROMPTS)) prompts.delete(oldest)
       return text
     },
@@ -227,11 +237,20 @@ export function createAsk({ store, data, clock, ai, changed, patience = PATIENCE
       const wish = await wishNow()
       const read = readAnalysis(pasted, wish.asked, wish.question)
       if ('problems' in read) return { ok: false, problems: read.problems }
-      const id = await keep({ pair, ...wish }, read.answer, null)
+      const id = await keep({ pair, ...wish, prompt: (await promptOf(store, 'faceoff')).version }, read.answer, null)
       // What the own AI left behind is answered by this.
       if (asking.get(keyOf(pair))?.now.kind !== 'writing') asking.delete(keyOf(pair))
       logStep('ask', 'read', { length: pasted.length })
       return { ok: true, id }
+    },
+
+    /** What a rating keeps of an analysis. Null: there is none with this ID. spec: ASK-016.S4 */
+    async answerOnFacts(id: string): Promise<RatedAnswer | null> {
+      const row = await store.ask.get(id)
+      if (!row) return null
+      const sides = await data.sidesOf(row.teamId, [])
+      const [names, keep] = [await data.knownNames(sides), await data.keptWords()]
+      return { kind: 'faceoff', version: row.prompt ?? 'old', model: row.model, lookUps: [], clear: (text) => hideNames(text, names, keep) }
     },
 
     /** spec: ASK-005.S1 */
@@ -253,4 +272,4 @@ export function createAsk({ store, data, clock, ai, changed, patience = PATIENCE
   }
 }
 
-export type AskService = Omit<ReturnType<typeof createAsk>, 'stop' | 'isWriting'>
+export type AskService = Omit<ReturnType<typeof createAsk>, 'stop' | 'isWriting' | 'answerOnFacts'>

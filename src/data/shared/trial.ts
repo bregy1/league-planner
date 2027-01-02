@@ -24,6 +24,9 @@ const ALLOWED: [string, (id: string, match: string) => unknown[]][] = [
   [`update ltp.entry set value = '{"a":1}', deleted_at = now(), made_at = now() where kind = 'team' and key = $1`, (id) => [id]],
   [`insert into ltp.writer (match_id, wish) values ($1, 'take')`, (_id, match) => [match]],
   [`update ltp.writer set wish = 'leave' where match_id = $1`, (_id, match) => [match]],
+  ['select kind, version, text from ltp.prompt limit 1', () => []],
+  [`insert into ltp.rating (id, kind, version, rating, language, app) values ($1, 'game', '1', 'good', 'en', 'trial')`, (id) => [id]],
+  [`update ltp.rating set rating = 'bad', missing = 'x' where id = $1`, (id) => [id]],
 ]
 
 const FORBIDDEN = [
@@ -47,6 +50,11 @@ const FORBIDDEN = [
   `update ltp.entry set key = 'x' where false`,
   'delete from ltp.writer where false',
   `update ltp.writer set held_by = 'x' where false`,
+  `insert into ltp.prompt (kind, version, text) values ('game', 99999, 'x')`,
+  `update ltp.prompt set text = 'x' where false`,
+  'delete from ltp.prompt where false',
+  'delete from ltp.rating where false',
+  `update ltp.rating set written_by = 'x' where false`,
 ]
 
 /** What was wrong, for the log: a number in the lists above, never what the database said. Null when all is as it should be. */

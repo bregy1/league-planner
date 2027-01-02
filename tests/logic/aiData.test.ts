@@ -147,15 +147,17 @@ const profile = (more: Partial<ProfileData> = {}): ProfileData => ({
 describe('the review of a game', () => {
   it('@spec ASK-015.S1 ASK-015.S2 ASK-015.S4 asks for its points in their order, in simple words, and only when it is asked for', () => {
     const text = textOf(ofGame())
-    const points = ['1. Result:', '2. Lanes:', '3. Turning point:', '4. My pick:', '5. Best pick:', '6. Roaming and tempo:', '7. Work on:']
+    const points = ['1. Result:', '2. Lanes:', '3. Turning point:', '4. The pick:', '5. Best pick:', '6. Roaming and tempo:', '7. Work on:']
     const places = points.map((point) => text.indexOf(point))
     expect(places).toEqual(places.toSorted((a, b) => a - b))
-    expect(places[0]).toBeGreaterThan(text.indexOf('REVIEW OF THE GAME'))
-    expect(text).toContain('when it asks for something else, answer only that')
+    expect(places[0]).toBeGreaterThan(text.indexOf('HOW TO ANSWER'))
+    expect(text).toContain('When it asks for something else, answer only that')
     expect(text).toContain('do not guess')
     expect(text).toContain('very simple words')
+    expect(text).toContain('"The player" is me, who asks.')
     expect(textOf(ofGame({}, { whose: 'player' }))).toContain('4. The pick:')
-    for (const about of [null, profile(), team('us'), match()]) expect(textOf(about)).not.toContain('REVIEW')
+    expect(textOf(ofGame({}, { whose: 'player' }))).not.toContain('is me, who asks')
+    for (const about of [null, profile(), team('us'), match()]) expect(textOf(about)).not.toContain('review of the game')
   })
 
   it('@spec ASK-010.S1 has what no table has as JSON, with the words of both teams', () => {
@@ -296,9 +298,11 @@ describe('every text', () => {
         'You help a League of Legends player (Diamond+).',
         'The patch now is 16.24.',
         '',
+        'HOW TO ANSWER',
+        'Short, high-elo terms, no basics. The most important thing first.',
+        '',
         'RULES',
         '- Do not make up numbers, and say when you are not sure or when the patch matters.',
-        '- Short, high-elo terms, no basics. The most important thing first.',
         '- Write short paragraphs, lists with "- " and **bold** words. No headings, tables, links or code.',
         '- Answer in English.',
         '',

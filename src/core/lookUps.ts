@@ -79,6 +79,18 @@ const NEXT = /^[\s>*`-]*NEXT[*`]*\s*:[\s*`]*(.+?)[\s*`]*$/
 const FENCE = /^\s*```\w*\s*$/
 const MOST_NEXT = 3
 
+/** A word without anything in it that could be a name or a number of somebody. */
+const WHAT = /^[a-z]{1,30}$/i
+/** What an answer wanted to look up, by its name, also when the app does not know it. spec: ASK-016.S4 */
+export function wantedIn(answer: string): string[] {
+  return answer.split(/\r?\n/).flatMap((line) => {
+    const sent = LOOK_UP.exec(line)?.[1]
+    if (sent === undefined) return []
+    const what = /"what"\s*:\s*"([^"]*)"/.exec(sent)?.[1] ?? ''
+    return [WHAT.test(what) ? what : 'unreadable']
+  })
+}
+
 /** An AI writes the lines as it was told, in a list, in bold or in a block of code. */
 export function splitAnswer(answer: string): SplitAnswer {
   const lookUps: (LookUp | null)[] = []

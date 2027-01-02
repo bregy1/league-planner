@@ -371,3 +371,77 @@
 .ask-in > .ask-fold > .ask-doc {
   margin: 6px 0 10px;
 }
+/* Below an answer. spec: ASK-016 */
+.ask-rate {
+  display: grid;
+  gap: 8px;
+  max-width: 720px;
+}
+.ask-rate > .ask-row {
+  gap: 4px 6px;
+}
+.ask-rate button[data-rating] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: var(--ink-dim);
+  background: none;
+  border-color: var(--line-strong);
+}
+.ask-rate button[data-rating]:hover {
+  color: var(--ink);
+}
+.ask-rate button[data-rating] svg {
+  width: 13px;
+  fill: currentcolor;
+}
+.ask-rate button[data-rating='bad'] svg {
+  rotate: 180deg;
+}
+.ask-rate button[data-rating='good'][aria-pressed='true'] {
+  color: #8ce8ad;
+  background: #12331f;
+  border-color: currentcolor;
+}
+.ask-rate button[data-rating='bad'][aria-pressed='true'] {
+  color: #ffb3b6;
+  background: #3a1519;
+  border-color: currentcolor;
+}
+.ask-rate .textLink {
+  font-size: 12px;
+}
+.ask-rate form {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+.ask-rate label {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: 500;
+}
+.ask-rate textarea {
+  width: 100%;
+}
+.ask-rate small,
+.ask-rate dt {
+  color: var(--ink-dim);
+}
+.ask-rate dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.ask-rate dd {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
