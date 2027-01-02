@@ -244,6 +244,7 @@ const pageMatch = z.strictObject({ key: pageKey, startsAt: startsAtForm.nullable
 const pageOfTeam = z.strictObject({ key: pageKey, name: pageName, region: z.enum(REGION_IDS).nullable(), members: z.array(z.strictObject({ name: pageName, riotId: text.nullable() })).max(100) })
 const oursOf = z.union([z.literal(0), z.literal(1)])
 export const leagueInputs = {
+  getTeamOfPage: z.tuple([pageOfTeam]),
   previewMatchPage: z.tuple([pageMatch, oursOf.nullable()]),
   saveMatchPage: z.tuple([
     z.strictObject({ match: pageMatch, ours: oursOf, team: pageOfTeam.nullable(), date: text, startsAt: startsAtForm.nullable(), withDraft: z.boolean(), fearless: z.boolean() }),

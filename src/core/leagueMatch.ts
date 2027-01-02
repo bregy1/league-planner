@@ -249,6 +249,9 @@ export interface PageNews {
   missing: Side[]
 }
 
+/** So long after a look, "Update" asks the league nothing. spec: IMP-009.S6, A-466 */
+export const LOOK_AGAIN = 10 * 60_000
+
 /** How the look at the Alpine League is going. spec: IMP-009 */
 export interface LeagueStatus {
   /** The end of the address of our team. */

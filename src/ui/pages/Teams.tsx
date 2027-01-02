@@ -1,8 +1,10 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DeletedEntry } from '../../core/entry'
+import type { PageOfTeam } from '../../core/leaguePage'
 import type { Role } from '../../core/match'
 import type { ArchivedTeam, Team, TeamPlayer, TeamsPage } from '../../core/team'
+import type { Account } from '../../core/types'
 import { isFocusLost } from '../comparison/focus'
 import { OpensTabs } from '../comparison/PlayerName'
 import { Dialog } from '../Dialog'
@@ -11,7 +13,7 @@ import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { stays } from '../stays'
 import { comparedWith, profileOf, strengthsOf, type TeamProps } from '../teams'
-import { draftOf, editingOf, isChanged, newDraft, useEditing, type Draft } from '../teams/draft'
+import { draftOf, editingOf, isChanged, newDraft, useEditing, withPage, type Draft } from '../teams/draft'
 import { OpenTeam } from '../teams/OpenTeam'
 import { ownName } from '../teams/ownName'
 import { loadedPlayers, waitOf } from '../teams/progress'
@@ -21,7 +23,7 @@ import { useAnswer } from '../useAnswer'
 import { useShowing } from '../useShowing'
 
 /** SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-031, SCOUT-032, SCOUT-050 */
-export function Teams(props: TeamProps) {
+export function Teams(props: TeamProps & { accounts: Account[] }) {
   const { status, sync, view } = props
   const asked = view.open
   const answer = useAnswer(async () => ({ asked, page: await window.api.getTeams(asked) }), [status, sync, asked])
@@ -29,12 +31,13 @@ export function Teams(props: TeamProps) {
 }
 
 interface AllProps extends TeamProps {
+  accounts: Account[]
   /** The open team the page was asked for with. */
   asked: string | null
   page: TeamsPage
 }
 
-function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: AllProps) {
+function AllTeams({ accounts, status, sync, locale, view, onView, onPage, asked, page }: AllProps) {
   const { t } = useTranslation()
   const openPlayer = useContext(OpensTabs)
   const [editing, setEditing] = useEditing()
@@ -77,11 +80,28 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
     if (editing && isChanged(editing)) setLeaving({ then })
     else then()
   }
-  const enter = (draft: Draft) =>
+  /** `changed`: what stands in the form at once, in place of the stored team. */
+  const enter = (draft: Draft, changed = draft) =>
     leave(() => {
       byClick.current = true
-      setEditing(editingOf(draft))
+      setEditing({ ...editingOf(draft), now: changed })
     })
+  /** The page of a team that is in the app opens the form of that one. spec: IMP-001.S2 */
+  async function takePage(page: PageOfTeam): Promise<string | null> {
+    const found = await window.api.getTeamOfPage(page).catch(() => undefined)
+    if (found === undefined) return t('teams.failed')
+    const { now } = editing!
+    const mine = accounts.map(({ name, tag }) => `${name}#${tag}`)
+    if (found && found.id !== now.id) {
+      const draft = draftOf(found)
+      enter(draft, withPage(draft, page, mine))
+      return null
+    }
+    const other = now.pages?.prime
+    if (other !== undefined && page.key !== null && other !== page.key) return t('teams.page.other', { name: page.name })
+    setEditing({ ...editing!, now: withPage(now, page, mine) })
+    return null
+  }
   function close(focus: () => HTMLElement | null) {
     goOn.current = focus
     setEditing(null)
@@ -202,6 +222,7 @@ function AllTeams({ status, sync, locale, view, onView, onPage, asked, page }: A
             onDraft={(now) => setEditing({ ...editing, now })}
             stored={teams.find(({ id }) => id === editing.now.id)}
             opened={byClick.current}
+            onPage={takePage}
             onSaved={saved}
             onCancel={cancel}
             {...{ say, locale }}

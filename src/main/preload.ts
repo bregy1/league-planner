@@ -73,6 +73,7 @@ const api: Api = {
   getSharedPool: (player) => ipcRenderer.invoke('getSharedPool', player),
   getFixtures: () => ipcRenderer.invoke('getFixtures'),
   saveFixture: (input) => ipcRenderer.invoke('saveFixture', input),
+  getTeamOfPage: (page) => ipcRenderer.invoke('getTeamOfPage', page),
   previewMatchPage: (...input) => ipcRenderer.invoke('previewMatchPage', ...input),
   saveMatchPage: (entry) => ipcRenderer.invoke('saveMatchPage', entry),
   followMatchPage: (...input) => ipcRenderer.invoke('followMatchPage', ...input),

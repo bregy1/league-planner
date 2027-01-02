@@ -1,4 +1,6 @@
 // The calls behind SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-032
+import { teamOfPage } from '../core/leagueMatch'
+import type { PageOfTeam } from '../core/leaguePage'
 import { lineupAccounts, multiSearch } from '../core/links'
 import { ROLES, type Role } from '../core/match'
 import { rankValue } from '../core/rank'
@@ -25,7 +27,7 @@ import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
 import type { Riot } from '../sources/riot'
 import type { CounterLoad } from './counterLoad'
-import { endOf, enemiesInOrder, expectedOf, inRole, isAtWork, isOwnShown, membersOfTeam, outstanding, playerOfRole, seatedAs, toTeamAccount, waitsSince, type Member } from './roster'
+import { endOf, enemiesInOrder, expectedOf, inRole, isAtWork, isOwnShown, knownTeams, membersOfTeam, outstanding, playerOfRole, seatedAs, toTeamAccount, waitsSince, type Member } from './roster'
 import { createLookUp, whileStill } from './service'
 import type { Sync } from './sync'
 import type { TeamLoad, TeamLoadState } from './teamLoad'
@@ -101,7 +103,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
   }
 
   async function view(team: StoredTeam, load: TeamLoadState): Promise<Team> {
-    const { id, kind, name, lookedAt } = team
+    const { id, kind, name, lookedAt, pages } = team
     const players: TeamPlayer[] = []
     const members = await membersOfTeam(store, team)
     for (const member of members) players.push(await playerOf(member, load))
@@ -113,6 +115,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       name,
       match: nextOf(team),
       archived: inArchive(team),
+      ...(pages && { pages }),
       hasNotes: await store.preparation.has(id),
       loadedAt: lookedAt,
       renewing: lookedAt !== null && looking,
@@ -193,6 +196,12 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     async loadSeason(teamId: string): Promise<void> {
       await teamLoad.renew(teamId, true)
       changed()
+    },
+
+    /** The team of a copied page, also our own and one of the archive. spec: IMP-001.S2 */
+    async getTeamOfPage({ key, name, region, members }: PageOfTeam): Promise<Team | null> {
+      const found = teamOfPage(await knownTeams(store), 'prime', { key, name, region, riotIds: members.flatMap(({ riotId }) => riotId ?? []) })
+      return found ? view(found.stored, await teamLoad.state()) : null
     },
 
     /** spec: IMP-005 */

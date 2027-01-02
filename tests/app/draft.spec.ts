@@ -896,7 +896,7 @@ test('@spec MATCH-004.S1 without an own team the draft can be entered, and the p
   await stop()
 })
 
-test('@spec SCOUT-020.S3 a substitute is kept with the match', async () => {
+test('@spec SCOUT-020.S3 IMP-005.S2 a substitute is kept with the match', async () => {
   const { page, stop } = await withSeed(async (folder, riot) => {
     await seedTeams(folder, riot, [ENEMY, OWN])
     await seedPublic(folder, PUBLIC)
@@ -907,7 +907,10 @@ test('@spec SCOUT-020.S3 a substitute is kept with the match', async () => {
   const jungle = place(page, 'them', 'JUNGLE')
   await open(0)
   await expect(jungle).toContainText('Lawine')
-  await five(page, 'them').getByLabel(say('match.who.them', { role: 'Jungle' })).selectOption({ label: 'Murmel' })
+  const squad = five(page, 'them').locator('.whoPlays')
+  await squad.locator('summary').click()
+  await squad.getByRole('checkbox', { name: /Lawine/ }).click()
+  await squad.getByRole('checkbox', { name: /Murmel/ }).click()
   await expect(jungle).toContainText('Murmel')
   await expect(jungle).toContainText('Nunu & Willump')
   // The other match against the same team is as it was.

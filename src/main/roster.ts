@@ -1,6 +1,6 @@
 // The players of a team with their games and roles, for everything that shows or uses a team.
 import { isKnown } from '../core/advice'
-import { isWhole } from '../core/leagueMatch'
+import { isWhole, type KnownTeam } from '../core/leagueMatch'
 import { lineup, type LineupPlayer, type Place } from '../core/lineup'
 import { ROLES, type Role } from '../core/match'
 import { FEW, type Game } from '../core/stats'
@@ -81,6 +81,15 @@ export async function chosenIn(store: Store, teams: StoredTeam[], chosen: string
     const [here, there] = [of(chosen), of(lined)]
     return here.length > 0 || !isWhole(there.length) ? here : there
   })
+}
+
+/** Every team with all accounts of its players, to find it on the page of a league. spec: IMP-001.S2, IMP-008.S3 */
+export async function knownTeams(store: Store): Promise<(KnownTeam & { stored: StoredTeam })[]> {
+  const shown = (await store.allAccounts()).filter(isOwnShown)
+  return (await store.teams.list()).map((stored) => ({
+    ...{ id: stored.id, name: stored.name, pages: stored.pages ?? {}, stored },
+    players: stored.players.map(({ id, me, accounts }) => ({ id, accounts: me ? shown : accounts })),
+  }))
 }
 
 /** spec: SCOUT-001.S1 — the next match first, then those without one, the newest first; past ones at the end, the latest first. */

@@ -103,7 +103,7 @@ export async function paste(field: Locator, text: string) {
   }, text)
 }
 
-export const pasteField = (form: Locator) => form.getByRole('textbox', { name: /^OP\.GG multi-search link/ })
+export const pasteField = (form: Locator) => form.getByRole('textbox', { name: say('teams.form.paste'), exact: true })
 
 /** The list of enemy teams on the page Teams, without the archive. */
 export const enemyList = (page: Page) => page.getByRole('region', { name: say('teams.enemies'), exact: true })

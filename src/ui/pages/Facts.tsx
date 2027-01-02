@@ -1,12 +1,11 @@
 import { useContext, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { AnalysedTeam } from '../../core/analysis'
 import type { Role } from '../../core/match'
+import { isWhole } from '../../core/leagueMatch'
 import type { TeamMatch } from '../../core/team'
-
 import { Ask } from '../ask/Ask'
-
 import { AskAiButton } from '../chat/AskAiButton'
-
 import { Loading } from '../analysis/Loading'
 import { Pool } from '../analysis/Pool'
 import { Questions } from '../analysis/Questions'
@@ -18,15 +17,19 @@ import { NoOwn } from '../comparison/Missing'
 import { OpensTabs } from '../comparison/PlayerName'
 import { Ten } from '../comparison/Ten'
 import { Unplaced } from '../comparison/Unplaced'
+import { WhoPlays } from '../comparison/WhoPlays'
 import { useAnalysis, type Analysed } from '../comparison/useAnalysis'
+import { inTurn } from '../matches/keeper'
 import { LiveContext } from '../matches/live'
 import { gameToOpen } from '../matches/MatchList'
+import { matchDay } from '../matches/words'
 import { PlayerResults } from '../OwnResults'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { preparedFor, Preparation } from '../preparation/Preparation'
 import { Parts } from '../Parts'
 import { stays } from '../stays'
+import { ownName } from '../teams/ownName'
 import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } from '../teams'
 import { ago, count } from '../time'
 import { Tip } from '../Tip'
@@ -46,7 +49,7 @@ export function Facts(props: FactsProps) {
 }
 
 function Overview({ status, sync, locale, view, onView, onPage, onSettings, choices, page }: FactsProps & Analysed) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [said, say] = useState('')
   const attempt = pictureAttempt(status, sync)
   const words = useTeamWords(page?.teams ?? [])
@@ -87,13 +90,31 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
     openPlayer({ team: enemy, player, name, role, side: team.own ? 'us' : 'them', champion }, tab)
   }
 
+  /** Who of a team was chosen, on this page before the next match. spec: IMP-004.S1 */
+  const chosenOf = ({ id, lineup }: AnalysedTeam) => (view.lineups[id]?.length ? view.lineups[id] : lineup)
   /** spec: SCOUT-020 */
   function play(role: Role, side: Side, player: { id: string; name: string }) {
     const { choice } = page!.lanes.find((lane) => lane.role === role)!
-    const team = page!.teams.find((each) => each.side === side)!.id
-    const others = (view.lineups[team] ?? []).filter((id) => !choice[side].some((each) => each.id === id))
-    onView({ ...view, lineups: { ...view.lineups, [team]: [...others, player.id] } })
+    const team = page!.teams.find((each) => each.side === side)!
+    const others = chosenOf(team).filter((id) => !choice[side].some((each) => each.id === id))
+    onView({ ...view, lineups: { ...view.lineups, [team.id]: [...others, player.id] } })
     say(t('comparison.said.plays', { name: player.name, role: t(`role.${role}`) }))
+  }
+
+  /** What was chosen here stays here until it is kept for the match. spec: IMP-004.S1 */
+  async function keepFor(match: TeamMatch, team: string, players: string[], members: string[]) {
+    const { fixtures, writtenBy } = await window.api.getFixtures()
+    const fixture = fixtures.find(({ id }) => id === match.id)
+    if (!fixture) return say(t('matches.problem.gone'))
+    if (writtenBy[match.id]) return say(t('league.problem.written'))
+    try {
+      await inTurn(() => window.api.setFixtureLineup(match.id, [...fixture.lineup.filter((id) => !members.includes(id)), ...players]))
+    } catch {
+      return say(t('matches.problem.failed'))
+    }
+    const { [team]: _, ...lineups } = view.lineups
+    onView({ ...view, lineups })
+    say(t('five.kept'))
   }
 
   function mark(marked: Marked) {
@@ -132,7 +153,7 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   }
 
   const isAlone = page?.teams.length === 1
-  const lineup = Object.values(view.lineups).flat()
+  const lineup = page?.teams.flatMap(chosenOf) ?? []
   const us = page?.teams.find(({ own }) => own)
   const them = page?.teams.find(({ own }) => !own)
   /** As the teams are lined up here. spec: ASK-011.S5 */
@@ -188,6 +209,33 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
           <Parts label={t('ana.parts')} parts={PARTS} part={view.part} nameOf={nameOf} onPart={(part) => onView({ ...view, part })}>
             {hasValues && <PlayerResults view={view} onView={onView} />}
           </Parts>
+          <div className="squads">
+            {page.teams.map((team) => {
+              // Of our own team alone nobody knows which match is meant.
+              const match = page.teams.find(({ own }) => !own)?.match ?? null
+              return (
+                <WhoPlays
+                  key={team.id}
+                  id={team.id}
+                  name={team.own ? ownName(t, team.name) : team.name}
+                  lineup={chosenOf(team)}
+                  onLineup={(players) => onView({ ...view, lineups: { ...view.lineups, [team.id]: players } })}
+                  changes={[page]}
+                  after={(players, members) =>
+                    match &&
+                    match.daysLeft >= 0 &&
+                    isWhole(players.length) &&
+                    (view.lineups[team.id]?.length ?? 0) > 0 && (
+                      <button type="button" onClick={() => void keepFor(match, team.id, players, members)}>
+                        {t('five.keep', { day: matchDay(i18n.language, match.date) })}
+                      </button>
+                    )
+                  }
+                  locale={locale}
+                />
+              )
+            })}
+          </div>
           <Unplaced names={page.unplaced} teams={page.teams} />
           {view.part === 'tournament' && <Tournament {...{ page, status, sync, attempt, locale }} />}
           {view.part === 'pool' && (

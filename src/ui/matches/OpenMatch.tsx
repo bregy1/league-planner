@@ -7,6 +7,8 @@ import { EnemyOfMatch } from '../comparison/PlayerName'
 import { pictureAttempt } from '../PageBar'
 import { ChangedBy, Overtaken, useNews } from '../shared/News'
 import { comparedWith, type TeamProps } from '../teams'
+import { FromLeague } from '../leagues/FromLeague'
+import { ownName } from '../teams/ownName'
 import { useAnswer } from '../useAnswer'
 import { useShowing } from '../useShowing'
 import { Draft } from './Draft'
@@ -18,7 +20,7 @@ import { Results } from './Results'
 import { gameToOpen } from './MatchList'
 import { useMatch } from './useMatch'
 import { CanEnter, useWriter, WriterLine, YouWrite } from './writer'
-import { matchDay, matchName } from './words'
+import { matchName, matchTime } from './words'
 
 interface Props extends TeamProps {
   id: string
@@ -26,7 +28,7 @@ interface Props extends TeamProps {
   number: number
 }
 
-const inputOf = ({ id, team, date, league, withDraft, fearless }: Fixture): FixtureInput => ({ id, teamId: team.id ?? '', date, league, withDraft, fearless })
+const inputOf = ({ id, team, date, startsAt, league, withDraft, fearless }: Fixture): FixtureInput => ({ id, teamId: team.id ?? '', date, startsAt: startsAt ?? null, league, withDraft, fearless })
 async function saveSettings(fixture: Fixture) {
   const result = await window.api.saveFixture(inputOf(fixture))
   if (!result.ok) throw new Error(result.reason)
@@ -114,7 +116,7 @@ export function OpenMatch(props: Props) {
     changeGame(number, (now) => ({ ...now, result }))
     say(result ? t(`match.result.said.${result}`, { game: gameName(number) }) : t('match.result.said.none', { game: gameName(number) }))
   }
-  const settings = (changed: Partial<Pick<Fixture, 'withDraft' | 'fearless' | 'date' | 'league'>>) => change('settings', (now) => ({ ...now, ...changed }), saveSettings)
+  const settings = (changed: Partial<Pick<Fixture, 'withDraft' | 'fearless' | 'date' | 'league' | 'startsAt'>>) => change('settings', (now) => ({ ...now, ...changed }), saveSettings)
   function remove() {
     void inTurn(() => window.api.removeFixture(id)).then(
       () => {
@@ -152,7 +154,7 @@ export function OpenMatch(props: Props) {
           onRemove={(which) => void removeGame(which)}
           onWhen={(changed) => {
             settings(changed)
-            say(t('match.when.said', { league: t(`match.league.${changed.league}`), date: matchDay(i18n.language, changed.date) }))
+            say(t('match.when.said', { league: t(`match.league.${changed.league}`), date: matchTime(i18n.language, changed.date, changed.startsAt) }))
           }}
           onFearless={(fearless) => settings({ fearless })}
           onDelete={remove}
@@ -167,6 +169,7 @@ export function OpenMatch(props: Props) {
           {gone}
         </p>
         <Overtaken by={news?.overtakenBy} what="match" onRead={read} />
+        <FromLeague fixture={fixture} own={ownName(t, page?.own?.name)} changes={[sync, status, page]} />
         <FromRiot id={id} changes={[sync, status, fixture.date]} locale={locale} />
         <p className="said" role="status">
           <span key={said.times}>{said.text}</span>

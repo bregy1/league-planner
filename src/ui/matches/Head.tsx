@@ -9,7 +9,7 @@ import { Tip } from '../Tip'
 import { count, wholeNumber } from '../time'
 import { AskOnce } from './AskOnce'
 import { RemoveGame } from './RemoveGame'
-import { When } from './When'
+import { When, type WhenChange } from './When'
 import { useCanEnter } from './writer'
 import { ownName } from '../teams/ownName'
 import { matchName } from './words'
@@ -24,7 +24,7 @@ interface Props {
   canMove: boolean
   onAdd(): void
   onRemove(number: number): void
-  onWhen(changed: Pick<Fixture, 'date' | 'league'>): void
+  onWhen(changed: WhenChange): void
   onFearless(on: boolean): void
   onDelete(): void
   isLive: boolean

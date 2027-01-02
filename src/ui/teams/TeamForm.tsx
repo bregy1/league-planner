@@ -1,15 +1,18 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isSource, readCopied, type PageOfTeam } from '../../core/leaguePage'
 import { REGIONS, type RegionId } from '../../core/regions'
 import { readRiotIds } from '../../core/riotIds'
 import { limitsOf, TEAM_LIMITS, type Team } from '../../core/team'
-import { count } from '../time'
+import { HowToCopy } from '../leagues/PageField'
+import { count, wholeNumber } from '../time'
 import {
   inputOf,
   mePlayer,
   problemOf,
   together,
   withCaptain,
+  withoutGone,
   withoutPlayer,
   withPlayer,
   withPlayers,
@@ -33,6 +36,8 @@ interface Props {
   stored: Team | undefined
   /** Whether the form was just opened, and not only shown again with its page. */
   opened: boolean
+  /** The page of a team was pasted. Resolves to what is wrong with it here. spec: IMP-001 */
+  onPage(page: PageOfTeam): Promise<string | null>
   onSaved(id: string): void
   onCancel(): void
   say(text: string): void
@@ -44,9 +49,11 @@ interface Problem {
   key?: number
 }
 const RIGHT_AWAY: DraftProblem[] = ['format', 'existed', 'accounts']
+/** Nobody types so much into the field. */
+const LONG = 1_000
 
 /** For a new team and for changing one, the own team as well. spec: SCOUT-001 to SCOUT-004 */
-export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCancel, say, locale }: Props) {
+export function TeamForm({ draft, first, onDraft, stored, opened, onPage, onSaved, onCancel, say, locale }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const section = useRef<HTMLElement>(null)
@@ -56,6 +63,8 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
   /** What the app could not read in the field for pasted Riot IDs. */
   const [unread, setUnread] = useState<string[]>([])
   const [filled, setFilled] = useState('')
+  /** What is wrong with a pasted page. `how`: it is none, so the field says how to copy one. spec: IMP-007 */
+  const [pageProblem, setPageProblem] = useState<{ how: true } | { how: false; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const { kind, name, region, players, typed } = draft
@@ -67,7 +76,7 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
   const playerId = (key: number) => `${id}-player-${key}`
   const accountId = (key: number) => `${id}-account-${key}`
   function fieldOf({ reason, key }: Problem): string {
-    if (reason === 'name') return `${id}-name`
+    if (reason === 'name' || reason === 'alpine') return `${id}-${reason}`
     if (key === undefined) return typedId
     return reason === 'playerName' ? playerId(key) : accountId(key)
   }
@@ -123,9 +132,27 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
     say(t('teams.problem.players'))
     document.getElementById(typedId)?.focus()
   }
+  /** spec: IMP-001, IMP-006, IMP-007 — true: it was a page, or tried to be one, and the field stays as it is. */
+  function pastePage(html: string, text: string): boolean {
+    const { team, match, isLeague } = readCopied(html, text)
+    setPageProblem(null)
+    if (team) {
+      setUnread([])
+      setFilled('')
+      void onPage(team).then((wrong) => setPageProblem(wrong === null ? null : { how: false, text: wrong }))
+      return true
+    }
+    // Everything else is a list of Riot IDs or a link, as long as there is one in it.
+    const isPage = match !== null || isSource(text) || ((isLeague || text.length > LONG) && readRiotIds(text).riotIds.length === 0)
+    if (!isPage) return false
+    setPageProblem(match ? { how: false, text: t('league.isMatch') } : isLeague ? { how: false, text: t('league.nothing') } : { how: true })
+    return true
+  }
   function paste(event: ClipboardEvent<HTMLTextAreaElement>) {
     const { value, selectionStart, selectionEnd } = event.currentTarget
-    const parts = [value.slice(0, selectionStart), event.clipboardData.getData('text'), value.slice(selectionEnd)]
+    const pasted = event.clipboardData.getData('text')
+    if (pastePage(event.clipboardData.getData('text/html'), pasted)) return event.preventDefault()
+    const parts = [value.slice(0, selectionStart), pasted, value.slice(selectionEnd)]
     // Only a piece of a Riot ID is still being put together.
     if (readRiotIds(parts[1]!).riotIds.length === 0 && (parts[0] || parts[2])) return
     event.preventDefault()
@@ -193,6 +220,8 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
     else setFailed(true)
   }
 
+  const { page } = draft
+  const gone = players.filter(({ mark }) => mark === 'gone')
   const title = enemy ? (draft.id === null ? t('teams.new') : t('teams.form.change', { name })) : ownName(t, name)
   return (
     <section ref={section} className={`panel flush teams-box teams-form${enemy ? '' : ' champs'}`} aria-label={title}>
@@ -248,6 +277,22 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
               </select>
             </div>
           )}
+          {/* spec: IMP-008.S1, IMP-008.S4 */}
+          {!enemy && (
+            <div className="teams-alpine">
+              <label htmlFor={`${id}-alpine`}>{t('teams.form.alpine')}</label>
+              <input
+                {...field(`${id}-alpine`)}
+                className="mine mono"
+                spellCheck={false}
+                title={t('teams.form.alpine.meaning')}
+                placeholder={t('teams.form.alpine.example')}
+                value={draft.alpine}
+                onChange={(event) => onDraft({ ...draft, alpine: event.target.value })}
+              />
+              {error(`${id}-alpine`)}
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor={typedId}>{t('teams.form.paste')}</label>
@@ -262,6 +307,7 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
             onChange={(event) => {
               setUnread([])
               setFilled('')
+              setPageProblem(null)
               onDraft({ ...draft, typed: event.target.value })
             }}
           />
@@ -275,12 +321,45 @@ export function TeamForm({ draft, first, onDraft, stored, opened, onSaved, onCan
                 {t('teams.form.addMe')}
               </button>
             )}
-            <span className="dim">{filled || (enemy && t('teams.form.paste.hint'))}</span>
+            <span className="dim">{filled || (!page && t(enemy ? 'teams.form.paste.hint' : 'teams.form.paste.hint.own'))}</span>
+          </div>
+          <div className="teams-page" role="status">
+            {pageProblem && <p className="error">{pageProblem.how ? <HowToCopy page="team" /> : pageProblem.text}</p>}
+            {page && !pageProblem && (
+              <>
+                <p>
+                  {page.added + page.known + page.over.length === 0
+                    ? t('league.noPlayers', { name: page.name })
+                    : draft.id === null && page.known === 0
+                      ? t('teams.page.first', { name: page.name, ...count(locale, page.added) })
+                      : t('teams.page.read', { name: page.name, added: wholeNumber(locale, page.added), known: wholeNumber(locale, page.known) })}
+                </p>
+                {page.without.length > 0 && <p>{t('teams.page.without', { names: page.without.join(', ') })}</p>}
+                {page.over.length > 0 && <p>{t('teams.page.over', { names: page.over.join(', '), n: wholeNumber(locale, TEAM_LIMITS.players) })}</p>}
+                {gone.length > 0 && (
+                  <p>
+                    {t('teams.page.gone', { names: gone.map(({ name }) => name).join(', ') })}{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDraft(withoutGone(draft))
+                        goTo.current = typedId
+                        say(t('teams.form.removed', { name: gone.map(({ name }) => name).join(', ') }))
+                      }}
+                    >
+                      {t('teams.page.gone.remove')}
+                    </button>
+                  </p>
+                )}
+              </>
+            )}
           </div>
         </div>
         {players.length > 0 && (
           <PlayerTable
             players={players}
+            // In a new team everybody is new.
+            marks={draft.id !== null}
             isUnknown={isUnknown}
             nameField={(key) => field(playerId(key))}
             accountField={(key) => field(accountId(key))}

@@ -1,5 +1,5 @@
 // Looks at the Alpine League once a day for the coming matches of our team, for all of us together. spec: IMP-008, IMP-009, ADR-0016
-import type { LeagueStatus } from '../core/leagueMatch'
+import { LOOK_AGAIN as AGAIN, type LeagueStatus } from '../core/leagueMatch'
 import { CLOCK_SLACK } from '../core/refresh'
 import { dayOf } from '../core/team'
 import type { Store } from '../data/store'
@@ -12,8 +12,6 @@ import { logError, logStep } from './log'
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
-/** spec: A-466 */
-const AGAIN = 10 * MINUTE
 /** After a fault that can be over soon. Nobody else of us asks in the meantime because of that, so it is not too often. */
 const AFTER_FAULT = 60 * MINUTE
 /** More coming matches than any league plans at once. */

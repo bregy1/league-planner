@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { LIKELY, type Damage, type Place } from '../../core/advice'
 import type { Fixture } from '../../core/fixture'
+import { clockOf } from '../../core/leagueMatch'
 import type { Role } from '../../core/match'
 import type { Champion } from '../../core/types'
 import { count, decimal } from '../time'
@@ -61,3 +62,7 @@ export function matchDay(language: string, date: string, now = Date.now()): stri
   const year = Math.abs(at.getTime() - now) < 183 * 24 * 3_600_000 ? undefined : 'numeric'
   return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { weekday: 'short', day: 'numeric', month: 'short', year }).format(at).replaceAll(',', '')
 }
+
+/** "Sat 16 Jan, 20:00", and only the day as long as the time is not known. spec: IMP-003 */
+export const matchTime = (language: string, date: string, startsAt: number | null | undefined) =>
+  startsAt == null ? matchDay(language, date) : `${matchDay(language, date)}, ${clockOf(startsAt)}`

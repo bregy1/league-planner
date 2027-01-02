@@ -34,6 +34,7 @@ import './sharing.css'
 import './shared/shared.css'
 import './gaps.css'
 import './game/game.css'
+import './leagues/leagues.css'
 
 // spec: SET-014
 const report = (error: unknown, fatal = false) => {

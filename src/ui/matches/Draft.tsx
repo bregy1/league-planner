@@ -8,8 +8,10 @@ import type { Champion, Status } from '../../core/types'
 import { JunglePlan, WinBoxes } from '../lanes/GamePlan'
 import { LaneMap } from '../lanes/LaneMap'
 import { isFocusLost } from '../comparison/focus'
+import { WhoPlays } from '../comparison/WhoPlays'
 import { PlayerResults } from '../OwnResults'
 import type { TeamProps } from '../teams'
+import { ownName } from '../teams/ownName'
 import { wholeNumber } from '../time'
 import { Advice } from './Advice'
 import { Chooser } from './Chooser'
@@ -120,13 +122,16 @@ export function Draft(props: Props) {
     change((now) => ({ ...now, blind }))
     say(t('advice.blind.said', { role: t(`role.${blind}`) }))
   }
-  function setPlayer(choice: { id: string }[], player: string) {
+  /** `instead`: whose place they take. */
+  const setLineup = (players: string[], instead: string[]) =>
     match.change(
       'lineup',
-      (now) => ({ ...now, lineup: [...now.lineup.filter((id) => !choice.some((each) => each.id === id)), player] }),
+      (now) => ({ ...now, lineup: [...now.lineup.filter((id) => !instead.includes(id)), ...players] }),
       ({ id, lineup }) => window.api.setFixtureLineup(id, lineup),
     )
-  }
+  const setPlayer = (choice: { id: string }[], player: string) => setLineup([player], choice.map(({ id }) => id))
+  /** spec: IMP-005.S2 */
+  const setFive = (players: string[], members: string[]) => setLineup(players, members)
   const bans = (side: Side) => <Bans {...{ side, game, turn, slot, championOf, attempt }} onSlot={choose} onRemove={(at) => takeBack(at, slotOf(at))} />
   const five = (side: Side) => (
     <Five
@@ -140,7 +145,19 @@ export function Draft(props: Props) {
       }}
       onRole={(champion, role) => setRole(side, champion, role)}
     >
-      {page.comparison && <Substitutes side={side} lanes={page.comparison.lanes} lineup={fixture.lineup} onPlayer={setPlayer} />}
+      {page.comparison && page.own && fixture.team.id !== null && (
+        <WhoPlays
+          id={side === 'us' ? page.own.id : fixture.team.id}
+          name={side === 'us' ? ownName(t, page.own.name) : fixture.team.name}
+          lineup={fixture.lineup}
+          onLineup={setFive}
+          changes={[page]}
+          disabled={!canEnter}
+          locale={locale}
+        >
+          <Substitutes side={side} lanes={page.comparison.lanes} lineup={fixture.lineup} onPlayer={setPlayer} />
+        </WhoPlays>
+      )}
     </Five>
   )
   const { after, gone } = advice

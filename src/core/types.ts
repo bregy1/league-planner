@@ -8,7 +8,7 @@ import type { TeamCheck } from './teamCheck'
 import type { GapsAnswer } from './gaps'
 import type { Labelled, NameProblem } from './labels'
 import type { LeagueStatus, PageEntry, PageNews, PagePart, PagePreview, PageResult } from './leagueMatch'
-import type { PageMatch } from './leaguePage'
+import type { PageMatch, PageOfTeam } from './leaguePage'
 import type { LpOfGame } from './lp'
 import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
@@ -29,7 +29,7 @@ import type { GameDetail } from './game'
 import type { Minutes } from './minutes'
 import type { RealityCheck } from './reality'
 import type { CodeFor, CodeResult, MadeCode, ForOthersAnswer, OwnerResult, Sharing, SharingProgress } from './sharing'
-import type { SaveTeamResult, Squad, TeamInput, TeamsPage } from './team'
+import type { SaveTeamResult, Squad, Team, TeamInput, TeamsPage } from './team'
 
 export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon', 'metabot', 'alpineLeague', 'shared'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
@@ -976,6 +976,8 @@ export interface Api {
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */
   saveFixture(input: FixtureInput): Promise<SaveFixtureResult>
+  /** The team of a pasted page, as it is in the app. Null: it is not there. spec: IMP-001.S2 */
+  getTeamOfPage(page: PageOfTeam): Promise<Team | null>
   /** What the app knows about a pasted page of a match. `ours`: which team is ours, as the player answered. spec: IMP-002 */
   previewMatchPage(match: PageMatch, ours: 0 | 1 | null): Promise<PagePreview>
   saveMatchPage(entry: PageEntry): Promise<PageResult>

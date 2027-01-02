@@ -309,7 +309,7 @@ export function App() {
       {shownTeam && (
         <Activity mode={teamPage ? 'visible' : 'hidden'}>
           <TeamTabs {...forTeams} page={shownTeam} accounts={accounts} sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)} onOwnAi={toOwnAi}>
-            {shownTeam === 'teams' && <Teams {...forTeams} />}
+            {shownTeam === 'teams' && <Teams {...forTeams} accounts={accounts} />}
             {shownTeam === 'facts' && <Facts {...forTeams} onSettings={() => go('settings')} />}
             {shownTeam === 'matches' && <Matches {...forTeams} />}
             {shownTeam === 'labels' && <Labels {...forTeams} />}

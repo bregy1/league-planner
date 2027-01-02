@@ -4,6 +4,7 @@ import type { DeletedEntry } from '../../core/entry'
 import type { Fixture } from '../../core/fixture'
 import { dayOf } from '../../core/team'
 import { isFocusLost } from '../comparison/focus'
+import { AlpineLine } from '../leagues/AlpineLine'
 import { pictureAttempt } from '../PageBar'
 import { PageName } from '../PageName'
 import { Deleted } from '../shared/Deleted'
@@ -116,7 +117,15 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
           </p>
         ))}
       {fixtures.length === 0 && <p>{t('matches.none')}</p>}
-      <NewMatch {...{ page, view, onPage }} onCreated={(id) => show(id, 1)} />
+      <NewMatch
+        {...{ page, view, onPage, locale }}
+        onCreated={(id) => {
+          // The page of a match that was there already opens it where it was left. spec: IMP-002.S4
+          const known = fixtures.find((fixture) => fixture.id === id)
+          show(id, known ? gameToOpen(known) : 1)
+        }}
+      />
+      {page.own && <AlpineLine changes={[page]} onTeams={() => onPage('teams')} />}
       {page.together.games > 0 && <Together together={page.together} attempt={attempt} locale={locale} />}
       {fixtures.length > 0 && (
         <section className="history" aria-label={t('matches.all')}>
@@ -127,6 +136,7 @@ export function MatchList({ status, sync, locale, view, onView, onPage }: TeamPr
               older={i >= WHOLE}
               onOpen={(game = gameToOpen(fixture)) => show(fixture.id, game)}
               onDelete={() => void remove(fixture)}
+              isFresh={page.fresh.includes(fixture.id)}
               isLive={live.fixture?.id === fixture.id}
               onLive={() => void setLive(fixture.id)}
               writer={page.writtenBy[fixture.id]}

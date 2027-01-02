@@ -7,6 +7,8 @@ import type { PlayerDraft } from './draft'
 
 interface Props {
   players: PlayerDraft[]
+  /** Whether what a pasted page says about each one is shown. spec: IMP-001.S2 */
+  marks: boolean
   /** Whether Riot does not know this Riot ID. */
   isUnknown(riotId: string): boolean
   /** The names by which the form finds the fields again, and what is wrong with them. */
@@ -48,9 +50,9 @@ export function PlayerTable({ players, ...actions }: Props) {
 }
 
 function Row({ player, index, others, ...props }: Omit<Props, 'players'> & { player: PlayerDraft; index: number; others: PlayerDraft[] }) {
-  const { isUnknown, nameField, accountField, error, onChange, onDrop, onType, onAdd, onMerge, onRemove } = props
+  const { marks, isUnknown, nameField, accountField, error, onChange, onDrop, onType, onAdd, onMerge, onRemove } = props
   const { t } = useTranslation()
-  const { key, name, me, role, substitute, riotIds, typed } = player
+  const { key, name, me, role, substitute, riotIds, typed, mark } = player
   const number = index + 1
   const who = name.trim() || t('teams.form.player', { n: number })
   const [nameAt, accountAt] = [nameField(key), accountField(key)]
@@ -74,6 +76,7 @@ function Row({ player, index, others, ...props }: Omit<Props, 'players'> & { pla
           value={name}
           onChange={(event) => onChange(player, { name: event.target.value })}
         />
+        {marks && mark && <small className={mark === 'new' ? 'freshTag' : 'teams-gone'}>{t(`teams.page.mark.${mark}`)}</small>}
         {error(nameAt.id)}
       </td>
       <td>

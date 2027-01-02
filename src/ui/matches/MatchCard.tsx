@@ -6,7 +6,7 @@ import { count, wholeNumber } from '../time'
 import { AskOnce } from './AskOnce'
 import { Face } from './Face'
 import { RemoveGame } from './RemoveGame'
-import { matchDay, matchName } from './words'
+import { matchName, matchTime } from './words'
 
 interface Props {
   fixture: Fixture
@@ -18,6 +18,8 @@ interface Props {
   /** Without a number it opens where it was left. */
   onOpen(game?: number): void
   onDelete(): void
+  /** The app found it at its league, and nobody has opened it on this PC yet. spec: IMP-008.S1 */
+  isFresh: boolean
   isLive: boolean
   onLive(): void
   /** Somebody else writes it right now: their name. spec: TEAM-008.S2 */
@@ -30,11 +32,11 @@ interface Props {
 }
 
 /** One match with its games. spec: MATCH-006 */
-export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete, isLive, onLive, writer, canMove, onRemove, attempt, locale }: Props) {
+export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete, isFresh, isLive, onLive, writer, canMove, onRemove, attempt, locale }: Props) {
   const { t, i18n } = useTranslation()
   const id = useId()
   const [unfolded, setUnfolded] = useState(false)
-  const { team, date, league, withDraft, games } = fixture
+  const { team, date, startsAt, league, withDraft, games } = fixture
   const outcome = outcomeOf(fixture)
   const { won, lost } = scoreOf(fixture)
   const state = outcome ?? (date > today && won + lost === 0 ? 'toCome' : 'running')
@@ -52,7 +54,7 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
   }
   const head = (
     <>
-      <span>{matchDay(i18n.language, date)}</span> <b>{t('matches.against', { name: team.name })}</b>{' '}
+      <span>{matchTime(i18n.language, date, startsAt)}</span> <b>{t('matches.against', { name: team.name })}</b>{' '}
       {open && <span className="dim">{withDraft ? t(`match.league.${league}`) : t('matches.withoutDraft', { league: t(`match.league.${league}`) })}</span>}
     </>
   )
@@ -69,6 +71,7 @@ export function MatchCard({ fixture, today, older, championOf, onOpen, onDelete,
           )}
         </h3>
         <span className="end">
+          {isFresh && <span className="freshTag">{t('league.fresh', { league: t(`match.league.${league}`) })}</span>}
           {writer && <span className="writesTag">{t('entries.writes.list', { name: writer })}</span>}
           <span className="state">{t(`match.state.${state}`)}</span>
           <b className="mono">{t('match.score', { won: wholeNumber(locale, won), lost: wholeNumber(locale, lost) })}</b>

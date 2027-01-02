@@ -937,6 +937,7 @@ function start() {
   handleData('addGame', fixtureInputs.fixture, (service, ...input) => service.addGame(...input))
   handleData('removeGame', fixtureInputs.game, (service, ...input) => service.removeGame(...input))
   handleData('saveGame', fixtureInputs.saveGame, (service, ...input) => service.saveGame(...input))
+  handleData('getTeamOfPage', leagueInputs.getTeamOfPage, (service, page) => service.getTeamOfPage(page))
   handleData('previewMatchPage', leagueInputs.previewMatchPage, (service, ...input) => service.previewMatchPage(...input))
   handleData('saveMatchPage', leagueInputs.saveMatchPage, (service, entry) => service.saveMatchPage(entry))
   handleData('followMatchPage', leagueInputs.followMatchPage, (service, ...input) => service.followMatchPage(...input))

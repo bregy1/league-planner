@@ -27,7 +27,7 @@ import { dayOf, isDay, TEAM_LIMITS, type PlayerInput, type TeamInput } from '../
 import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
-import { isOwnShown } from './roster'
+import { knownTeams } from './roster'
 import { whileStill } from './service'
 import type { TeamLoad } from './teamLoad'
 import type { Writers } from './writers'
@@ -77,11 +77,7 @@ const isSame = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b)
 
 export function createLeagues({ store, teamLoad, writers, clock, arrived, changed }: Parts) {
   async function teamsNow(): Promise<{ own: Known | undefined; enemies: Known[] }> {
-    const shown = (await store.allAccounts()).filter(isOwnShown)
-    const all = (await store.teams.list()).map((stored): Known => ({
-      ...{ id: stored.id, name: stored.name, pages: stored.pages ?? {}, stored },
-      players: stored.players.map(({ id, me, accounts }) => ({ id, accounts: me ? shown : accounts })),
-    }))
+    const all = await knownTeams(store)
     return { own: all.find(({ stored }) => stored.kind === 'own'), enemies: all.filter(({ stored }) => stored.kind === 'enemy') }
   }
   /** The names that the match still has, when its enemy was deleted. */

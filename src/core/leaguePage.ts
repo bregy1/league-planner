@@ -137,8 +137,18 @@ function readMatch(html: string): PageMatch | null {
   }
 }
 
-/** `text`: what was pasted, as the source of a page. Both pages can be in it. */
+/** `text`: the source of a page, or what a browser puts into the clipboard of it. Both pages can be in it. */
 export function readLeaguePages(text: string): ReadPages {
   const html = withoutScripts(text)
   return { match: readMatch(html), team: readTeam(html), isLeague: /\bprimeleague\.gg\b/i.test(html) }
 }
+
+/** Copied from the page, its source stands in the HTML of the clipboard; copied from the source, in the text. spec: IMP-001, IMP-002 */
+export function readCopied(html: string, text: string): ReadPages {
+  const [page, source] = [readLeaguePages(html), readLeaguePages(text)]
+  const found = page.match || page.team ? page : source
+  return { ...found, isLeague: page.isLeague || source.isLeague }
+}
+
+/** The source of some page: nothing that could be typed into a field. */
+export const isSource = (text: string) => /<(?:!doctype|html|head|body|div|section|ul|table)\b/i.test(text)

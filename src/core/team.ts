@@ -254,6 +254,8 @@ export interface Team {
   match: TeamMatch | null
   /** spec: SCOUT-009 */
   archived: boolean
+  /** What the leagues call it. Missing: nothing is known about that. spec: IMP-001, IMP-008 */
+  pages?: TeamPages
   /** Something is written down about it in the draft preparation, which goes with it. spec: DRAFT-024.S5 */
   hasNotes: boolean
   /** When every player was looked at the last time. Null before that. Their matches may still be loading. */
