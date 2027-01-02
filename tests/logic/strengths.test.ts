@@ -229,18 +229,23 @@ describe('the objectives of the own team', () => {
 
 describe('the last 30 games against those before', () => {
   /** The newest first: 30 games with the first distance, then the others, all swinging a little. */
-  const turned = (last: number, before: number, n = 90) => games(n, (i) => cs10((i < 30 ? last : before) + (i % 6 < 3 ? 0.3 : -0.3)))
+  const turned = (last: number, before: number, n = 90) => games(n, (i) => ({ controlWards: LEVEL.controlWards! + 0.58 * ((i < 30 ? last : before) + (i % 6 < 3 ? 0.3 : -0.3)) }))
 
-  it('@spec STAT-040.S8 a weakness is better, worse or has no clear change', () => {
-    expect(rowOf(turned(-0.2, -0.6), 'cs10').change).toEqual({ word: 'better', last: -3.3, before: -9.9 })
-    expect(rowOf(turned(-0.6, -0.2), 'cs10').change).toEqual({ word: 'worse', last: -9.9, before: -3.3 })
-    expect(rowOf(turned(-0.4, -0.45), 'cs10').change).toMatchObject({ word: 'none' })
+  it('@spec STAT-040.S8 control wards are better when they clearly are, and nothing else is said', () => {
+    expect(rowOf(turned(-0.5, -1.5), 'controlWards').change).toEqual({ last: -0.3, before: -0.9 })
+    expect(rowOf(turned(-1.5, -0.5), 'controlWards').change).toBeNull()
+    expect(rowOf(turned(-1, -1.05), 'controlWards').change).toBeNull()
+  })
+
+  it('@spec STAT-040.S8 of other measures a change was too often gone in the next games, so there is none', () => {
+    const row = rowOf(games(90, (i) => cs10((i < 30 ? -0.2 : -0.6) + (i % 6 < 3 ? 0.3 : -0.3))), 'cs10')
+    expect(row).toMatchObject({ verdict: 'weakness', change: null })
   })
 
   it('@spec STAT-040.S8 only with 30 games before them, and only of a weakness', () => {
-    expect(rowOf(turned(-0.2, -0.6, 59), 'cs10').change).toBeNull()
-    expect(rowOf(turned(-0.2, -0.6, 60), 'cs10').change).not.toBeNull()
-    expect(rowOf(turned(0.2, 0.6), 'cs10').change).toBeNull()
+    expect(rowOf(turned(-0.5, -1.5, 59), 'controlWards').change).toBeNull()
+    expect(rowOf(turned(-0.5, -1.5, 60), 'controlWards').change).not.toBeNull()
+    expect(rowOf(turned(1.5, 0.5), 'controlWards').change).toBeNull()
   })
 })
 

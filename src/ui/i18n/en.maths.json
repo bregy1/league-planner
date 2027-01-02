@@ -604,7 +604,7 @@
   "maths.n.strPoints.note": "About 4,000 matches.",
   "maths.n.strMost": "More does not count: deaths and CS after 10 are partly the result of losing.",
   "maths.n.strMost.value": "{{a}} points",
-  "maths.n.strLately": "“Last {{a}}” against all games before. Better or worse from so many times the uncertainty on.",
+  "maths.n.strLately": "“Last {{a}}” against all games before, only of control wards. Better from so many times the uncertainty on.",
   "maths.n.strLately.value": "{{a}} games · × {{b}}",
   "maths.n.strMet": "Opponents: games until one is listed · average games added · gold at 15 that weighs as much as 1 WR point.",
   "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} gold",

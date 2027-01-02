@@ -604,7 +604,7 @@
   "maths.n.strPoints.note": "Rund 4’000 Matches.",
   "maths.n.strMost": "Mehr zählt nicht: Tode und CS nach 10 sind zum Teil die Folge der Niederlage.",
   "maths.n.strMost.value": "{{a}} Punkte",
-  "maths.n.strLately": "„Letzte {{a}}“ gegen alle Spiele davor. Besser oder schlechter ab so viel Mal der Unsicherheit.",
+  "maths.n.strLately": "„Letzte {{a}}“ gegen alle Spiele davor, nur bei Control Wards. Besser ab so viel Mal der Unsicherheit.",
   "maths.n.strLately.value": "{{a}} Spiele · × {{b}}",
   "maths.n.strMet": "Gegner: Spiele, bis einer aufgeführt wird · Durchschnittsspiele dazu · Gold bei 15, das so viel wiegt wie 1 WR-Punkt.",
   "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} Gold",

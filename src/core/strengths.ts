@@ -195,14 +195,13 @@ export const gamesFor = (measure: StrengthMeasure) => STRENGTHS[measure].games ?
 export const MOST_POINTS = 15
 /** spec: STAT-041 */
 const FIRST = 3
-/** The last games against all before. Twice the uncertainty: 19 of 20 players who did not change get no word. spec: STAT-040.S8 */
+/** The last games against all before. Twice the uncertainty: 19 of 20 players who did not change get no word. */
 export const LATELY = { games: 30, errors: 2 }
 
 export type StrengthVerdict = 'strength' | 'weakness' | 'even' | 'few'
 
-/** spec: STAT-040.S8 — what was last, against the games before it. Both like `gap`. */
+/** spec: STAT-040.S8 — clearly better last than in the games before. Both like `gap`. */
 export interface StrengthChange {
-  word: 'better' | 'worse' | 'none'
   last: number
   before: number
 }
@@ -327,13 +326,13 @@ function rowOf(measure: StrengthMeasure, role: Role, games: LaneGame[]): Strengt
   const verdict = judged === 'strength' && behindOnly ? 'even' : judged
   const likely = error === null ? null : STRENGTH_RULE.errors * error
 
-  /** spec: STAT-040.S8 */
+  /** Of every other measure a change was too often gone in the next games. spec: STAT-040.S8 */
   function changed(): StrengthChange | null {
     const [last, before] = [known.slice(0, LATELY.games), known.slice(LATELY.games)]
-    if (verdict !== 'weakness' || before.length < LATELY.games) return null
+    if (measure !== 'controlWards' || verdict !== 'weakness' || before.length < LATELY.games) return null
     const step = average(last.map((game) => game.distance)) - average(before.map((game) => game.distance))
-    const clear = Math.abs(step) > LATELY.errors * own! * Math.sqrt(1 / last.length + 1 / before.length)
-    return { word: !clear ? 'none' : step > 0 ? 'better' : 'worse', last: numbersOf(last).gap, before: numbersOf(before).gap }
+    const clear = step > LATELY.errors * own! * Math.sqrt(1 / last.length + 1 / before.length)
+    return clear ? { last: numbersOf(last).gap, before: numbersOf(before).gap } : null
   }
   return {
     ...row,

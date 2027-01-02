@@ -107,7 +107,7 @@ export function First({ page, words, mark, locale, onMeasure, onAll, onRole }: P
       {row.change && (
         <span>
           {t('strengths.last', { n: LATELY.games })} <b>{words.value(row.measure, turned(row, row.change.last), true)}</b>, {t('strengths.before')}{' '}
-          <b>{words.value(row.measure, turned(row, row.change.before), true)}</b>: <em className={{ better: 'good', worse: 'bad', none: '' }[row.change.word]}>{t(`strengths.change.${row.change.word}`)}</em>
+          <b>{words.value(row.measure, turned(row, row.change.before), true)}</b>: <em className="good">{t('strengths.change.better')}</em>
         </span>
       )}
     </p>

@@ -131,11 +131,11 @@ test('@spec STAT-040.S6 STAT-040.S7 STAT-040.S9 STAT-041.S1 STAT-041.S2 STAT-043
   const solo = first.getByRole('listitem').filter({ hasText: 'Solo kills' })
   if (await solo.count()) await expect(solo).toContainText(say('strengths.usual'))
 
-  // The large one has its number of games, and what changed: of deaths, more of them is a plus there as well.
+  // The large one has its number of games. What changed lately is only said of control wards. spec: STAT-040.S8
   const size = (call: Locator) => call.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))
   await expect(first.locator('.largest')).toContainText('142 games')
   for (const i of [1, 2]) expect(await size(calls.nth(i))).toBeLessThan(await size(calls.first()))
-  await expect(first.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Deaths: / }) })).toContainText(/Last 30 \+\d\.\d, before \+\d\.\d: no clear change/)
+  await expect(first.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Deaths: / }) })).not.toContainText('Last 30')
 
   // From the call to its row, by keyboard.
   await deaths.focus()
@@ -528,6 +528,8 @@ test('@spec STAT-046.S1 STAT-046.S7 STAT-046.S9 too few games for a sentence, an
   await role(page, 'Support').click()
   await expect(sentence(page, 'You die more than your opponent')).toContainText('No ward is worth a death')
   await expect(sentence(page, 'You place too few control wards')).toContainText('In won and lost games alike. More lately: 1.0 in the last 30 games, 0.0 before.')
+  // spec: STAT-040.S8
+  await expect(page.getByText(/^Last 30 .*, before .*: better$/)).toHaveCount(1)
   await stop()
 })
 

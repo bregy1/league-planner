@@ -291,7 +291,6 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...STRENGTH_GROUPS.map((group) => `strengths.group.${group}`),
     ...['strength', 'weakness', 'even', 'few'].map((verdict) => `strengths.verdict.${verdict}`),
     ...['ahead', 'behind', 'mixed', 'even'].map((side) => `strengths.side.${side}`),
-    ...['better', 'worse', 'none'].map((word) => `strengths.change.${word}`),
     ...['against', 'champions'].flatMap((title) => [`strengths.${title}`, `strengths.${title}_profile`]),
     ...DEATH_KINDS.map((kind) => `strengths.killed.${kind}`),
     ...['more', 'fewer', 'even', 'few'].map((verdict) => `strengths.killed.verdict.${verdict}`),

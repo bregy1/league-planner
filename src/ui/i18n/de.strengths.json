@@ -85,8 +85,6 @@
   "strengths.last": "Letzte {{n}}",
   "strengths.before": "davor",
   "strengths.change.better": "besser",
-  "strengths.change.worse": "schlechter",
-  "strengths.change.none": "keine klare Änderung",
   "strengths.call.laneWon": "{{name}} in {{mine}} der Spiele, {{them}} {{theirs}}",
   "strengths.call.earlyTakedowns": "Frühe Takedowns: {{gap}} weniger pro Spiel als {{them}}",
   "strengths.call.cs10": "CS bis 10: {{gap}} weniger als {{them}}",
