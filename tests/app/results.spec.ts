@@ -4,7 +4,7 @@ import { addDays, dayOf } from '../../src/core/team'
 import { openStore } from '../../src/data/store'
 import { TOURNAMENT, type FakePlayer, type FakeRiot, type GameOptions } from '../fakeRiot'
 import { dataFile, GOOD_KEY } from './helpers'
-import { cutOff, draftField, enterDraft, openTeamPage, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { closesTab, cutOff, draftField, enterDraft, openTeamPage, resize, say, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
 const OURS = ['Steinbock', 'Zimtstern', 'Halm', 'Arve', 'Moos']
@@ -82,6 +82,38 @@ test('@spec MATCH-009.S1 MATCH-012.S1 MATCH-012.S4 DRAFT-009.S9 the games of tod
   await expect(line(page)).toContainText(say('match.riot.found', { n: 3 }))
   await expect(look(page)).toBeFocused()
   await expect(gameButtons(page)).toHaveText([/won/, /lost/, /won/, /\+/])
+  await stop()
+})
+
+test('@spec MATCH-014.S1 MATCH-014.S2 MATCH-014.S4 MATCH-014.S6 a game from Riot opens in a tab, and the match stays as it was', async () => {
+  const { app, page, stop } = await matchDay(0, (play) => {
+    play({ win: true, startedAt: Date.now() - 60 * 60_000 })
+    play({ win: false })
+  })
+  await open(page)
+  await expect(line(page)).toContainText(say('match.riot.found', { n: 2 }))
+  const details = page.getByRole('button', { name: say('match.details'), exact: true })
+  await gameButtons(page).nth(0).click()
+  await shoot(app, page, 'riot-details')
+  for (const width of [960, 1366]) {
+    await resize(app, width, 768)
+    expect(await cutOff(page)).toEqual([])
+  }
+  await details.click()
+  const facts = page.locator('.gd-line').filter({ visible: true })
+  await expect(page.locator('.bar h1').filter({ visible: true })).toHaveText('Wukong against Darius')
+  await expect(facts).toContainText(say('stat.win'))
+  await expect(facts).toContainText('Steinbock')
+  await page.getByRole('button', { name: say('game.newer'), exact: true }).click()
+  await expect(facts).toContainText(say('stat.loss'))
+  await closesTab(page).click()
+  await expect(gameButtons(page).nth(0)).toHaveAttribute('aria-pressed', 'true')
+  await expect(details).toBeFocused()
+
+  // One that is entered by hand has nothing more to show.
+  await page.getByRole('button', { name: say('match.game.add'), exact: true }).click()
+  await expect(gameButtons(page)).toHaveCount(4)
+  await expect(details).toHaveCount(0)
   await stop()
 })
 

@@ -5,7 +5,7 @@ import { ROLES } from '../../src/core/match'
 import type { PlayerInput, TeamInput } from '../../src/core/team'
 import { addDays, dayOf } from '../../src/core/team'
 import type { Lane } from '../../src/core/laning'
-import { adviceFor, statsOf, summaryOf, type SideOfGame, type TournamentGame } from '../../src/core/tournament'
+import { adviceFor, entryOf, linesOf, statsOf, summaryOf, type Opener, type Seat, type SideOfGame, type TournamentGame } from '../../src/core/tournament'
 import { reduced } from '../../src/data/shared/forms'
 import { createTeamService } from '../../src/main/teamService'
 import { readMatch } from '../../src/sources/riot'
@@ -216,6 +216,35 @@ describe('what follows for us', () => {
   })
 })
 
+describe('the games one by one', () => {
+  const seat = (role: Seat['role'], championId: number, accountId: string | null = null): Seat => ({ ...{ id: `row ${championId}`, accountId, role, championId }, ...{ kills: championId, deaths: 2, assists: 3 } })
+  const player = (name: string, ...accountIds: string[]): Opener => ({ ...{ id: `id ${name}`, name, accountIds }, me: name === 'Me' })
+  const ours = [seat('UTILITY', 5, 'e'), seat('MIDDLE', 3, 'c'), seat('TOP', 1), seat('JUNGLE', 2, 'b'), seat('BOTTOM', 4, 'me')]
+  const theirs = ROLES.map((role, i) => seat(role, 11 + i))
+
+  it('@spec SCOUT-063.S4 opens from me, then from whoever played in my role, then from the first one of the team', () => {
+    const [b, c, e, me] = [player('B', 'b'), player('C', 'x', 'c'), player('E', 'e'), player('Me', 'me')]
+    expect(entryOf(ours, theirs, [e, c, me, b], 'MIDDLE')).toEqual({ id: 'row 4', championId: 4, enemyId: 14, score: { kills: 4, deaths: 2, assists: 3 }, player: null })
+    expect(entryOf(ours, theirs, [e, c, b], 'MIDDLE')).toMatchObject({ id: 'row 3', enemyId: 13, player: { id: 'id C', name: 'C' } })
+    expect(entryOf(ours, theirs, [e, c, b], 'TOP')).toMatchObject({ id: 'row 2', player: { name: 'B' } })
+    expect(entryOf(ours, theirs, [e, c, b], null)).toMatchObject({ player: { name: 'B' } })
+    expect(entryOf(ours, theirs, [player('Z', 'z')], null)).toBeNull()
+    // Without a role nobody knows the opponent.
+    expect(entryOf([seat(null, 9, 'e')], theirs, [e], 'TOP')).toMatchObject({ id: 'row 9', enemyId: null })
+  })
+
+  it('@spec SCOUT-063.S1 SCOUT-063.S6 SCOUT-063.S7 a line has the champions by lane, the kills, and the lead when it is known', () => {
+    const line = (roles: Seat['role'][], given: Given = {}) => {
+      const { us, them, ...rest } = game(given)
+      const seated = (side: SideOfGame) => ({ ...side, players: side.players.map((each, i) => ({ ...each, ...{ id: `${i}`, accountId: 'a', deaths: 0, assists: 0, role: roles[i]! } })) })
+      return linesOf([{ ...rest, us: seated(us), them: seated(them) }], [player('A', 'a')], null)[0]!
+    }
+    expect(line([...ROLES], { win: false, gold: [500, 0, -100, 0, 50], minutes: 31 })).toMatchObject({ win: false, seconds: 31 * 60, us: PICKS, kills: { us: 15, them: 10 }, lead: 450 })
+    expect(line([...ROLES], { gold: null }).lead).toBeNull()
+    expect(line([null, 'UTILITY', 'TOP', null, 'MIDDLE'])).toMatchObject({ us: [AHRI, THRESH, VI, AATROX, JINX], from: { championId: AHRI } })
+  })
+})
+
 describe('the games of a team', () => {
   async function open(setting: Parameters<typeof createWorld>[0] = {}) {
     const world = createWorld({ withTeams: true, shipped: KITS, ...setting })
@@ -306,6 +335,36 @@ describe('the games of a team', () => {
     // A team that is gone, and one without a game.
     const none = await save('enemy', membersOf(five(world, 'N')))
     expect((await world.tournament.getTournamentStats(['gone', none])).teams).toMatchObject([{ id: none, stats: { games: 0 }, summary: null }])
+    await world.close()
+  })
+
+  it('@spec SCOUT-063.S1 SCOUT-063.S4 SCOUT-063.S8 lists the games of both teams, each from its side, and mine as mine', async () => {
+    const { world, save } = await open()
+    const [us, them] = [five(world, 'U'), five(world, 'T')]
+    await world.add('U3#EUW')
+    // Against each other, and one without me.
+    const ofBoth = played(world, [...us, ...them], { win: false })
+    const sub = person(world, 'Sub')
+    played(world, [us[0]!, us[1]!, sub, us[3]!, us[4]!])
+    const mine = member('Me', { me: true, role: 'MIDDLE', riotIds: [] })
+    const own = await save('own', [...membersOf(us).slice(0, 2), mine, ...membersOf(us).slice(3)])
+    const enemy = await save('enemy', membersOf(them))
+    await world.update()
+    await world.idle()
+    const page = await world.tournament.getTournamentStats([own, enemy])
+    const [ours, theirs] = page.teams.map(({ games }) => games)
+    expect(ours).toMatchObject([
+      { win: false, us: PICKS, from: { championId: AHRI, player: null } },
+      // Top comes first, because nobody of the team played mid.
+      { win: true, us: PICKS, from: { championId: AATROX, player: { name: 'U1' } } },
+    ])
+    expect(theirs).toMatchObject([{ win: true, them: PICKS, startedAt: ours![0]!.startedAt, from: { player: { name: 'T3' } } }])
+    expect(theirs![0]!.us).toEqual(ours![0]!.them)
+    expect(theirs![0]!.kills).toEqual({ us: ours![0]!.kills.them, them: ours![0]!.kills.us })
+    for (const id of [...ours![0]!.us, ...ours![0]!.them]) expect(page.champions.map((each) => each.id)).toContain(id)
+    // What the line names is the game.
+    expect(await world.service.getGame(ours![0]!.from.id)).toMatchObject({ won: 200, me: 3 })
+    expect(world.riot.matchRequests()).toContain(ofBoth)
     await world.close()
   })
 

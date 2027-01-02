@@ -210,7 +210,7 @@ export const strengthInputs = {
 }
 
 /** spec: SCOUT-054 — the teams of SCR-facts, one or two. */
-export const tournamentInputs = { ofTeams: z.tuple([z.array(id).max(2)]) }
+export const tournamentInputs = { ofTeams: z.tuple([z.array(id).max(2)]), ofMatch: z.tuple([id]) }
 
 /** spec: ASK-009 to ASK-013 */
 export const chatAbout = z.discriminatedUnion('kind', [

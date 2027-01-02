@@ -67,3 +67,11 @@ export const opensPlayer = (open: (behind: boolean) => void) => ({
     if (event.button === 1) event.preventDefault()
   },
 })
+
+/** The same anywhere on a row, in which a button is there for the keyboard. What else can be clicked in it does its own. */
+export function opensRow({ onClick, onAuxClick, onMouseDown }: ReturnType<typeof opensPlayer>) {
+  const only = (handler: (event: MouseEvent) => void) => (event: MouseEvent) => {
+    if (!(event.target as Element).closest('button')) handler(event)
+  }
+  return { 'data-opens': true, onClick: only(onClick), onAuxClick: only(onAuxClick), onMouseDown: only(onMouseDown) }
+}

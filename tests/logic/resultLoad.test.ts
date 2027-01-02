@@ -117,6 +117,47 @@ it('@spec STAT-002.S4 tournament games count in the numbers of the players, and 
   expect(world.riot.matchRequests()).toEqual(stored)
 })
 
+it('@spec MATCH-014.S1 MATCH-014.S3 MATCH-014.S4 a game that was just found can be opened at once, and is not asked for a second time', async () => {
+  const id = await create()
+  const first = play({ win: true, startedAt: world.now() - 2 * HOUR })
+  // On the red side.
+  const second = play({ win: false }, [...theirs, ...ours])
+  const opens = () => world.tournament.getMatchGames(id)
+  expect(await opens()).toEqual({ games: [], champions: [] })
+  await look()
+  const { games, champions } = await opens()
+  expect(games).toMatchObject([
+    { number: 2, from: { championId: 122, enemyId: 266, player: { name: 'a' } } },
+    { number: 1, from: { championId: 266, enemyId: 122, player: { name: 'a' } } },
+  ])
+  expect(champions.map((each) => each.id).toSorted()).toEqual([122, 266])
+  expect(await world.service.getGame(games[1]!.from.id)).toMatchObject({ outcome: 'finished', queue: 'tournament' })
+  expect(world.riot.matchRequests().toSorted()).toEqual([first, second].toSorted())
+  // The games of the players come later, and these are there already.
+  world.pass(DAY)
+  await load()
+  expect(world.riot.matchRequests().toSorted()).toEqual([first, second].toSorted())
+  const accounts = (await world.store.teams.followed()).map((account) => account.id)
+  expect(await world.store.games(accounts)).toHaveLength(20)
+})
+
+it('@spec MATCH-014.S2 MATCH-014.S5 a game that was entered by hand, or that is not on this PC, cannot be opened', async () => {
+  const id = await create()
+  await matches().saveGame(id, { ...(await only()).games[0]!, result: 'won' })
+  expect(await world.tournament.getMatchGames(id)).toEqual({ games: [], champions: [] })
+  expect(await world.tournament.getMatchGames('gone')).toEqual({ games: [], champions: [] })
+  // Somebody else of the team found it.
+  const riotGame = play()
+  const { games } = await only()
+  await world.store.fixtures.finishLook(await only(), [riotGame], true, () => [{ ...games[0]!, riotGame }], world.now())
+  expect((await only()).games[0]!.riotGame).toBe(riotGame)
+  expect((await world.tournament.getMatchGames(id)).games).toEqual([])
+  await load()
+  world.pass(DAY)
+  await load()
+  expect((await world.tournament.getMatchGames(id)).games).toMatchObject([{ number: 1, from: { championId: 266 } }])
+})
+
 it('@spec MATCH-009.S2 MATCH-009.S5 leaves out other games of the day and other days', async () => {
   await create()
   const strangers = [0, 1, 2, 3, 4].map((i) => world.riot.player(`stranger${i}`))

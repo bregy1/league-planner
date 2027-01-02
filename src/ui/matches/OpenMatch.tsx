@@ -11,6 +11,7 @@ import { FromLeague } from '../leagues/FromLeague'
 import { ownName } from '../teams/ownName'
 import { useAnswer } from '../useAnswer'
 import { useShowing } from '../useShowing'
+import { Details } from './Details'
 import { Draft } from './Draft'
 import { FromRiot } from './FromRiot'
 import { Head } from './Head'
@@ -44,6 +45,7 @@ export function OpenMatch(props: Props) {
   // spec: TEAM-008
   const { isLocked, write, ...writing } = useWriter(id, [sync, status, page])
   const listed = useAnswer(() => window.api.getChampions(), [status])
+  const stored = useAnswer(() => window.api.getMatchGames(id), [id, sync, status, page])
   const title = useRef<HTMLHeadingElement>(null)
   /** `times`: the same sentence twice is read out twice. */
   const [said, setSaid] = useState({ text: '', times: 0 })
@@ -139,6 +141,7 @@ export function OpenMatch(props: Props) {
     <>
       <YouWrite writer={writing.writer} />
       <Results result={game.result} onResult={setResult} />
+      <Details found={stored} number={number} />
     </>
   )
   return (

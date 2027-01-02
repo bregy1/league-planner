@@ -75,6 +75,7 @@
   "match.game.remove.ask.nothing": "Remove game {{n}}? Nothing is entered in it yet.",
   "match.game.removed": "Game {{n}} is removed",
   "match.result": "Result of this game",
+  "match.details": "Details",
   "match.result.won": "We won",
   "match.result.lost": "We lost",
   "match.result.said.won": "{{game}}: won",

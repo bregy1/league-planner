@@ -946,6 +946,7 @@ function start() {
   handleData('getTeamChoices', teamInputs.getTeamChoices, (service) => service.getTeamChoices())
   handleData('getAnalysis', teamInputs.getAnalysis, (service, ...input) => service.getAnalysis(...input))
   handleData('getTournamentStats', tournamentInputs.ofTeams, (service, teamIds) => service.getTournamentStats(teamIds))
+  handleData('getMatchGames', tournamentInputs.ofMatch, (service, ...input) => service.getMatchGames(...input))
   handleData('loadTournamentMinutes', tournamentInputs.ofTeams, (service, teamIds) => service.loadTournamentMinutes(teamIds))
   handleData('stopTournamentMinutes', tournamentInputs.ofTeams, (service, teamIds) => service.stopTournamentMinutes(teamIds))
   handleData('getEntryNews', entryInputs.entry, (service, ...input) => service.getEntryNews(...input))

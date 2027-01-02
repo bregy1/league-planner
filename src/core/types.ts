@@ -14,7 +14,7 @@ import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
 import type { PastPeak, PastSeasons, PastState, RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
-import type { TournamentPage } from './tournament'
+import type { MatchGames, TournamentPage } from './tournament'
 import type { Asked, AskPage, ReadResult } from './ask'
 import type { ChatAbout, ChatChoices, ChatList, ChatPage, ChatText } from './chat'
 import type { DeveloperPage, PublishResult, Rated } from './feedback'
@@ -949,6 +949,8 @@ export interface Api {
   getAnalysis(teamIds: string[], lineup: string[], ownResults: boolean): Promise<AnalysisPage | null>
   /** The tournament games of one team or two, in this order. `OWN_TEAM` stands for the ID of the own team. spec: SCOUT-054 */
   getTournamentStats(teamIds: string[]): Promise<TournamentPage>
+  /** The games of a match that can be opened in detail. spec: MATCH-014 */
+  getMatchGames(fixtureId: string): Promise<MatchGames>
   /** Asks Riot for the minutes of these games that are still missing. spec: SCOUT-056.S6 */
   loadTournamentMinutes(teamIds: string[]): Promise<void>
   /** What is loaded stays. */

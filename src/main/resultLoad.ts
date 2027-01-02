@@ -9,6 +9,7 @@ import type { Clock } from '../sources/limiter'
 import { readBans, readMatch, type Riot } from '../sources/riot'
 import { createLoadLog, logError, logWord } from './log'
 import { isOwnShown } from './roster'
+import { linksTo } from './sync'
 
 /** spec: MATCH-011 */
 const EVERY = 10 * 60_000
@@ -133,8 +134,13 @@ export function createResultLoad({ store, riot, clock, isWrittenElsewhere, chang
     if (known) return known
     try {
       // One that was loaded for a player already is not asked for again. A refusal of a single game says nothing about the key.
-      const text = (await store.rawMatch(id)) ?? (await riot.match(regionOfMatch(id, account.region), id, { signal, once: true }))
+      const stored = await store.rawMatch(id)
+      const text = stored ?? (await riot.match(regionOfMatch(id, account.region), id, { signal, once: true }))
       const game = { match: readMatch(text), bans: readBans(text) }
+      // It is a game of the players as well, and can be opened at once. spec: MATCH-014.S3
+      const links = linksTo(game.match, await store.allAccounts())
+      if (stored !== null) await store.linkMatch(id, links, clock.now())
+      else if (game.match.id === id) await store.saveMatch(game.match, text, links, clock.now())
       read.set(id, game)
       return game
     } catch (error) {

@@ -1,10 +1,10 @@
-import { useContext, type MouseEvent, type ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QUEUES, RANK_QUEUES, ROLES } from '../core/match'
 import { shownName } from '../core/rules'
 import type { Account, Champion as ChampionData, RecentGame } from '../core/types'
 import { Champion } from './Champion'
-import { opensPlayer } from './comparison/openPlayers'
+import { opensPlayer, opensRow } from './comparison/openPlayers'
 import { OpensTabs } from './comparison/PlayerName'
 import type { OfProfile } from './PageBar'
 import { OnlyAccount } from './profile/Combined'
@@ -58,14 +58,6 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
   const list = games.filter(canOpen).map(({ id, champion, opponent, kills, deaths, assists }) => ({ id, champion: champion.name, enemy: opponent?.name ?? null, score: { kills, deaths, assists } }))
   /** spec: GAME-001.S1, GAME-001.S9 */
   const opens = (id: string) => opensPlayer((behind) => openTab({ id, list, of: profile ? { ...profile.of, name: profile.bar.name! } : null, from: null, nr: 0 }, behind))
-  /** Anywhere on the row. What else can be clicked in it does its own. */
-  const opensRow = (id: string) => {
-    const { onClick, onAuxClick, onMouseDown } = opens(id)
-    const only = (handler: (event: MouseEvent) => void) => (event: MouseEvent) => {
-      if (!(event.target as Element).closest('button')) handler(event)
-    }
-    return { 'data-opens': true, onClick: only(onClick), onAuxClick: only(onAuxClick), onMouseDown: only(onMouseDown) }
-  }
   const { sorted, by } = useSorting(
     {
       // The first place is like a win.
@@ -119,8 +111,7 @@ export function GameList({ title, mark, tools, note, games, all, onMore, onChamp
                   <tr
                     key={game.id}
                     className={`${isAside(game) ? 'uncounted' : game.win ? 'won' : 'lost'}${canOpen(game) ? ' gd-opens' : ''}`}
-                    // The button in it is for the keyboard.
-                    {...(canOpen(game) && opensRow(game.id))}
+                    {...(canOpen(game) && opensRow(opens(game.id)))}
                   >
                     <td data-column="result">
                       {canOpen(game) ? (

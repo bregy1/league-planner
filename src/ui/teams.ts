@@ -62,6 +62,8 @@ export interface ListedGame {
   champion: string
   enemy: string | null
   score: Score
+  /** Whose game it is, in a list where that is not the same for all. Else as the open one. spec: SCOUT-063.S5 */
+  of?: OpenGame['of']
 }
 /** A game that is open (GAME-001). */
 export interface OpenGame {

@@ -1,8 +1,8 @@
 // What a team does in its tournament games, out of Riot's stored answers. spec: SCOUT-054 to SCOUT-061
 import { leadIn } from './lanesOfGame'
 import { LANES, rolesOf, type Lane } from './laning'
-import type { Role } from './match'
-import type { Champion } from './types'
+import { ROLES, type Role } from './match'
+import type { Champion, Score } from './types'
 
 /** So many players of a team on one side make it a game of this team. spec: SCOUT-054.S2 */
 export const TOGETHER = 4
@@ -45,6 +45,14 @@ export const DECIDERS = ['tower', 'baron', 'dragon', 'champion'] as const
 export type Decider = (typeof DECIDERS)[number]
 type Counted = Objective | Decider
 
+/** A place in a stored game, with the account that is known to have played there. */
+export interface Seat extends Score {
+  /** Of this player in this game, as GAME-001 opens it. */
+  id: string
+  accountId: string | null
+  role: Role | null
+  championId: number
+}
 /** Null is always: Riot, or whoever passed the game on, did not say it. */
 export interface PlayerOfSide {
   role: Role | null
@@ -58,23 +66,60 @@ export interface PlayerOfSide {
   /** Turrets taken alone late in the game. */
   alone: number | null
 }
-export interface SideOfGame {
+export interface SideOfGame<Player extends PlayerOfSide = PlayerOfSide> {
   win: boolean
-  players: PlayerOfSide[]
+  players: Player[]
   objectives: Record<Counted, { taken: number; first: boolean }> | null
   /** Each champion once. Empty: nobody banned, or nobody knows. */
   bans: number[]
 }
 /** One tournament game of a team, seen from this team. */
-export interface TournamentGame {
+export interface TournamentGame<Player extends PlayerOfSide = PlayerOfSide> {
   riotId: string
   startedAt: number
   seconds: number
   side: 'blue' | 'red'
-  us: SideOfGame
-  them: SideOfGame
+  us: SideOfGame<Player>
+  them: SideOfGame<Player>
   /** `open`: Riot was not asked for the minutes so far. `gone`: it has none. */
   minutes: 'stored' | 'open' | 'gone'
+}
+
+/** A player of a team, by whom a game of it can be opened. */
+export interface Opener {
+  id: string
+  name: string
+  me: boolean
+  accountIds: string[]
+}
+/** From whom a game is opened. spec: SCOUT-063.S4 */
+export interface GameEntry {
+  /** Of the player in this game. */
+  id: string
+  championId: number
+  /** In the same role. Null: nobody, or nobody knows. */
+  enemyId: number | null
+  score: Score
+  /** Null: the player of the app, with the own accounts. */
+  player: { id: string; name: string } | null
+}
+/** One tournament game of a team in the list. spec: SCOUT-063 */
+export interface GameLine {
+  startedAt: number
+  seconds: number
+  win: boolean
+  /** Champions from top to support, those without a role at the end. */
+  us: number[]
+  them: number[]
+  kills: { us: number; them: number }
+  /** In gold at 15 minutes. Null: not known. */
+  lead: number | null
+  from: GameEntry
+}
+/** The games of a match that came from Riot and are stored here, the newest first. spec: MATCH-014 */
+export interface MatchGames {
+  games: { number: number; from: GameEntry }[]
+  champions: Champion[]
 }
 
 export interface Tally {
@@ -158,6 +203,8 @@ export interface Advice {
 }
 
 export interface TournamentTeam {
+  /** The newest first. spec: SCOUT-063 */
+  games: GameLine[]
   id: string
   stats: TournamentStats
   /** Null: too few games. */
@@ -211,6 +258,41 @@ function laneOf(games: TournamentGame[], lane: Lane): LaneRecord {
   const count = (...words: string[]) => calls.filter((call) => words.includes(call)).length
   return { lane, ahead: count('ahead', 'farAhead'), even: count('even'), behind: count('behind', 'farBehind'), gold: gold.length > 0 ? mean(gold, (each) => each) : null }
 }
+
+const byRole = <T extends Seat>(seats: readonly T[]) => {
+  const place = ({ role }: Seat) => (role === null ? ROLES.length : ROLES.indexOf(role))
+  return seats.toSorted((a, b) => place(a) - place(b))
+}
+
+/** `role`: the one of the player of the app. Null: nobody of the team is known to have played. spec: SCOUT-063.S4 */
+export function entryOf(ours: readonly Seat[], theirs: readonly Seat[], team: readonly Opener[], role: Role | null): GameEntry | null {
+  const known = byRole(ours).flatMap((seat) => {
+    const player = team.find(({ accountIds }) => seat.accountId !== null && accountIds.includes(seat.accountId))
+    return player ? [{ seat, player }] : []
+  })
+  const from = known.find(({ player }) => player.me) ?? known.find(({ seat }) => role !== null && seat.role === role) ?? known[0]
+  if (!from) return null
+  const { id, championId, role: played, kills, deaths, assists } = from.seat
+  const opponents = theirs.filter((seat) => played !== null && seat.role === played)
+  return {
+    ...{ id, championId, enemyId: opponents.length === 1 ? opponents[0]!.championId : null, score: { kills, deaths, assists } },
+    player: from.player.me ? null : { id: from.player.id, name: from.player.name },
+  }
+}
+
+/** spec: SCOUT-063 */
+export const linesOf = (games: readonly TournamentGame<PlayerOfSide & Seat>[], team: readonly Opener[], role: Role | null): GameLine[] =>
+  games.map((game) => {
+    const [us, them] = [game.us.players, game.them.players]
+    const champions = (players: Seat[]) => byRole(players).map(({ championId }) => championId)
+    return {
+      ...{ startedAt: game.startedAt, seconds: game.seconds, win: game.us.win, us: champions(us), them: champions(them) },
+      kills: { us: sum(us, ({ kills }) => kills), them: sum(them, ({ kills }) => kills) },
+      lead: teamGold(game),
+      // Without somebody of the team it is not a game of the team.
+      from: entryOf(us, them, team, role)!,
+    }
+  })
 
 /** By champion, the most games first. */
 function championsIn(found: { championId: number; win: boolean }[]): ChampionGames[] {

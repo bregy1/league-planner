@@ -75,6 +75,7 @@
   "match.game.remove.ask.nothing": "Spiel {{n}} entfernen? Es ist noch nichts eingetragen.",
   "match.game.removed": "Spiel {{n}} ist entfernt",
   "match.result": "Ergebnis dieses Spiels",
+  "match.details": "Details",
   "match.result.won": "Gewonnen",
   "match.result.lost": "Verloren",
   "match.result.said.won": "{{game}}: gewonnen",

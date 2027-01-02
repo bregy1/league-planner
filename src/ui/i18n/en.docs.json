@@ -14,7 +14,7 @@
   "about.point.draft": "A draft helper, still experimental, that knows the champions of these ten players, and says nothing when nothing is clear",
   "about.point.scouting": "Scouting of every opponent: champions, habits, smurf accounts, and draft advice while a match is live",
   "about.point.synergies": "What goes together in our own pools, with our own results",
-  "about.point.history": "A history of our tournament matches with drafts and results, entered once for all of us",
+  "about.point.history": "A history of our tournament matches with drafts and results, entered once for all of us, and each tournament game in detail",
   "about.sources": "The numbers come from Riot Games, Data Dragon, Community Dragon, OP.GG, Lolalytics and metabot.gg. Matches come from the Alpine League, and from pages of the Prime League that you paste yourself.",
   "docs.tutorials": "Tutorials",
   "docs.maths": "Maths",

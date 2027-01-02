@@ -333,6 +333,67 @@
   border-radius: 3px;
 }
 
+/* The games one by one. The ground says how each went, as in the lists of last games. */
+.tn-games :is(td, th):not(.number) {
+  text-align: start;
+}
+.tn-games td {
+  height: 32px;
+}
+.tn-games tbody tr {
+  cursor: pointer;
+}
+.tn-games .won {
+  background: #12331f;
+}
+.tn-games .lost {
+  background: #3a1519;
+}
+.tn-games .won > * {
+  border-color: #1f5232;
+}
+.tn-games .lost > * {
+  border-color: #5c2328;
+}
+.tn-games .won > :first-child {
+  box-shadow: inset 3px 0 #6fe39a;
+}
+.tn-games .lost > :first-child {
+  box-shadow: inset 3px 0 #ff9497;
+}
+.tn-games tbody tr:hover {
+  outline: 1px solid #3ecf74;
+  outline-offset: -1px;
+}
+.tn-games tbody .lost:hover {
+  outline-color: #ff5a5f;
+}
+.tn-result {
+  font-weight: 600;
+  text-decoration: none;
+  color: #6fe39a;
+}
+.lost .tn-result {
+  color: #ff9497;
+}
+.tn-five {
+  display: flex;
+  gap: 2px;
+}
+.tn-five .portrait {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.tn-more {
+  margin: 8px 14px 10px;
+}
+@media (max-width: 1500px) {
+  .tn-last {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 1250px) {
   .tn-pair {
     grid-template-columns: minmax(0, 1fr);

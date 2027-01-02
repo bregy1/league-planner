@@ -16,7 +16,7 @@ import { isMissing, Values } from '../game/Values'
 import { PageName } from '../PageName'
 import { pictureAttempt } from '../PageBar'
 import { stays } from '../stays'
-import type { OpenGame } from '../teams'
+import type { ListedGame, OpenGame } from '../teams'
 import { day } from '../time'
 import { useAnswer } from '../useAnswer'
 import { useNow } from '../useNow'
@@ -53,9 +53,9 @@ export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props
   const me = game?.players.find(({ number }) => number === game.me)
   const enemy = game && me ? opponentOf(game, me) : null
   const at = list.findIndex((each) => each.id === id)
-  const step = (to: { id: string } | undefined, text: string) => (
+  const step = (to: ListedGame | undefined, text: string) => (
     // It keeps the keyboard at the end of the list.
-    <button type="button" aria-disabled={to === undefined} onClick={() => to !== undefined && onOpen({ ...open, id: to.id })}>
+    <button type="button" aria-disabled={to === undefined} onClick={() => to !== undefined && onOpen({ ...open, id: to.id, of: to.of === undefined ? of : to.of })}>
       {text}
     </button>
   )

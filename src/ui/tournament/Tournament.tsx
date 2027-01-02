@@ -5,6 +5,7 @@ import type { Champion, Status, SyncState } from '../../core/types'
 import { lookOf, useTeamWords } from '../analysis/words'
 import { useAnswer } from '../useAnswer'
 import { Hypercarry, Lists, Splitpush } from './Champions'
+import { Games } from './Games'
 import { Decides, Fights, Lanes, Objectives, Records } from './Duel'
 import { InShort } from './InShort'
 import { Minutes } from './Minutes'
@@ -46,6 +47,7 @@ export function Tournament({ page, status, sync, attempt, locale }: Props) {
       </div>
       {teams.some(({ stats }) => stats.games > 0) && (
         <>
+          <Games {...pictures} />
           <Lanes {...numbers} advice={advice}>
             <Minutes
               {...{ ...numbers, ...found, teams }}

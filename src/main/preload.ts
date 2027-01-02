@@ -77,6 +77,7 @@ const api: Api = {
   getTeamChoices: () => ipcRenderer.invoke('getTeamChoices'),
   getAnalysis: (...input) => ipcRenderer.invoke('getAnalysis', ...input),
   getTournamentStats: (teamIds) => ipcRenderer.invoke('getTournamentStats', teamIds),
+  getMatchGames: (fixtureId) => ipcRenderer.invoke('getMatchGames', fixtureId),
   loadTournamentMinutes: (teamIds) => ipcRenderer.invoke('loadTournamentMinutes', teamIds),
   stopTournamentMinutes: (teamIds) => ipcRenderer.invoke('stopTournamentMinutes', teamIds),
   getEntryNews: (...input) => ipcRenderer.invoke('getEntryNews', ...input),

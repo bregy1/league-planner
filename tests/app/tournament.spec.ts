@@ -1,9 +1,9 @@
 // The part "Tournament stats" of Face-off: how a team plays in its tournament games.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ROLES } from '../../src/core/match'
 import type { GameOptions } from '../fakeRiot'
 import { lowContrast } from './contrast'
-import { cutOff, openAnalysis, openPart, openTeamPage, resize, say, seedKits, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
+import { closesTab, cutOff, openAnalysis, openPart, openTeamPage, resize, say, seedKits, seedTeams, shoot, showGerman, TEXTS, withSeed, type SeedTeam } from './teamSeed'
 
 const [AATROX, AHRI, DARIUS, WUKONG, JARVAN, LEBLANC, NUNU, JINX, LEE, LEONA, THRESH] = [266, 103, 122, 62, 59, 7, 20, 222, 64, 89, 412] as const
 const [SYNDRA, LUX, SYLAS, VIKTOR, YASUO] = [134, 99, 517, 112, 157] as const
@@ -239,6 +239,57 @@ test('@spec SCOUT-054.S3 SCOUT-055.S2 SCOUT-056.S1 few games, none, many, and on
   await hideOurs()
   await expect(page.locator('.tn-team')).toHaveCount(1)
   await expect(page.locator('.tn-box')).toHaveCount(0)
+  await stop()
+})
+
+test('@spec SCOUT-063.S1 SCOUT-063.S2 SCOUT-063.S3 SCOUT-063.S4 SCOUT-063.S5 SCOUT-063.S6 the games one by one, each in a tab', async () => {
+  const { app, page, stop } = await start([THEM, US])
+  await openAnalysis(page, 'tournament', 'Nordwind')
+  const list = (name: string) => page.getByRole('region', { name: say('tn.list', { name }), exact: true })
+  const lines = (name: string) => list(name).locator('tbody tr')
+  const [ours, theirs] = [lines(say('teams.own')), lines('Nordwind')]
+  await expect(ours).toHaveCount(5)
+  await expect(theirs).toHaveCount(5)
+  const names = (line: Locator, side: number) => line.locator('.tn-five').nth(side).getByRole('listitem')
+  await expect(names(theirs.first(), 0)).toHaveText([/^(Yasuo|Darius)$/, 'Lee Sin', 'Viktor', /^(Jinx|Lux)$/, 'Thresh'])
+  await expect(names(ours.first(), 1)).toHaveText(['Darius', 'Lee Sin', 'Viktor', 'Lux', 'Thresh'])
+  // Won or lost, as seen from the team.
+  for (const line of await theirs.all()) await expect(line.locator('.tn-result')).toHaveText((await line.getAttribute('class'))!.includes('won') ? 'W' : 'L')
+  expect((await lowContrast(page)).low).toEqual([])
+  await shoot(app, page, 'tn-games')
+
+  const all = list(say('teams.own')).getByRole('button', { name: say('tn.list.all', { n: 12 }), exact: true })
+  await all.click()
+  await expect(ours).toHaveCount(12)
+  await expect(theirs).toHaveCount(5)
+  await expect(ours.locator('.won')).toHaveCount(0)
+  await expect(list(say('teams.own')).locator('tr.won')).toHaveCount(8)
+  // Nobody knows the gold of one of them.
+  await expect(ours.locator('td:nth-child(5)').filter({ hasText: new RegExp(`^${say('source.none')}$`) })).toHaveCount(1)
+  await fits(app, page, 'games')
+
+  // Anywhere on the row. Nobody here is the player of the app, so it opens from top.
+  await theirs.nth(1).locator('td').nth(3).click()
+  const title = page.locator('.bar h1').filter({ visible: true })
+  const facts = page.locator('.gd-line').filter({ visible: true })
+  await expect(title).toHaveText(/^(Yasuo|Darius) against Darius$/)
+  await expect(facts).toContainText('Granitkopf')
+  const before = await facts.textContent()
+  await page.getByRole('button', { name: say('game.newer'), exact: true }).click()
+  await expect(facts).not.toHaveText(before!)
+  await page.getByRole('button', { name: say('game.newer'), exact: true }).filter({ visible: true }).and(page.locator('[aria-disabled=true]')).waitFor()
+  await closesTab(page).click()
+  await expect(ours).toHaveCount(12)
+
+  // With the keyboard, and with Ctrl behind the page.
+  const button = ours.first().getByRole('button', { name: new RegExp(say('game.open')) })
+  await button.press('Enter')
+  await expect(facts).toContainText('Steinbock')
+  await closesTab(page).click()
+  await expect(button).toBeFocused()
+  await ours.nth(2).locator('td').nth(1).click({ modifiers: ['Control'] })
+  await expect(page.locator('.tabRow > span')).toHaveCount(1)
+  await expect(ours).toHaveCount(12)
   await stop()
 })
 

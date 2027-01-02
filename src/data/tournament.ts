@@ -4,15 +4,20 @@ import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { gunzipSync } from 'node:zlib'
 import { z } from 'zod'
 import { COUNTED_QUEUES } from '../core/match'
-import { TOGETHER, type PlayerOfSide, type SideOfGame, type TournamentGame } from '../core/tournament'
+import { TOGETHER, type PlayerOfSide, type Seat, type SideOfGame, type TournamentGame } from '../core/tournament'
 import { counted } from './counted'
 import { match, matchCourse, matchPlayer, matchRaw } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 
+type Player = PlayerOfSide & Seat
+export type StoredGame = TournamentGame<Player>
+
 export interface TournamentStore {
   /** `players`: for each player of a team the IDs of all accounts. The newest game first. spec: SCOUT-054.S2 */
-  games(players: string[][], failed: (error: unknown) => void): Promise<TournamentGame[]>
+  games(players: string[][], failed: (error: unknown) => void): Promise<StoredGame[]>
+  /** Everybody in these games, by Riot's name of the game. One that is not stored is not there. spec: MATCH-014 */
+  seats(riotIds: string[]): Promise<Map<string, (Seat & { side: number })[]>>
 }
 
 const RANKED = Object.keys(COUNTED_QUEUES).map(Number)
@@ -79,6 +84,11 @@ function toldIn(body: Buffer): Told {
 }
 const NOTHING: Told = { players: new Map(), sides: new Map() }
 
+const SEAT = {
+  ...{ id: matchPlayer.id, accountId: matchPlayer.accountId, side: matchPlayer.side, role: matchPlayer.role, championId: matchPlayer.championId },
+  ...{ kills: matchPlayer.kills, deaths: matchPlayer.deaths, assists: matchPlayer.assists },
+}
+
 /** So many IDs at once, whatever their number. */
 const among = (ids: string[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`
 
@@ -124,8 +134,8 @@ export function createTournamentStore(db: Db, mostTries: number): TournamentStor
       if (ids.length === 0) return []
       readMore(ids, failed)
       const columns = {
-        ...{ matchId: matchPlayer.matchId, number: matchPlayer.number, side: matchPlayer.side, role: matchPlayer.role, championId: matchPlayer.championId },
-        ...{ win: matchPlayer.win, kills: matchPlayer.kills, vision: matchPlayer.vision, gold: matchPlayer.gold },
+        ...SEAT,
+        ...{ matchId: matchPlayer.matchId, number: matchPlayer.number, win: matchPlayer.win, vision: matchPlayer.vision, gold: matchPlayer.gold },
       }
       const all = db.select(columns).from(matchPlayer).where(inArray(matchPlayer.matchId, among(ids))).orderBy(matchPlayer.number).all()
       const seats = new Map<string, typeof all>()
@@ -141,15 +151,15 @@ export function createTournamentStore(db: Db, mostTries: number): TournamentStor
         .where(inArray(match.id, among(ids)))
         .orderBy(desc(match.startedAt))
         .all()
-        .map(({ id, riotId, startedAt, seconds, hasMinutes, tries }): TournamentGame => {
+        .map(({ id, riotId, startedAt, seconds, hasMinutes, tries }): StoredGame => {
           const told = known.get(id) ?? NOTHING
           const own = sides.get(id)!
-          const sideOf = (side: number): SideOfGame => {
+          const sideOf = (side: number): SideOfGame<Player> => {
             const here = seats.get(id)!.filter((seat) => seat.side === side)
             return {
               win: here[0]?.win ?? false,
-              players: here.map(({ number, role, championId, kills, vision, gold }) => ({
-                ...{ role, championId, kills, vision, gold },
+              players: here.map(({ number, id, accountId, role, championId, kills, deaths, assists, vision, gold }) => ({
+                ...{ id, accountId, role, championId, kills, deaths, assists, vision, gold },
                 ...(told.players.get(number) ?? { damage: null, turrets: null, alone: null }),
               })),
               ...(told.sides.get(side) ?? { objectives: null, bans: [] }),
@@ -163,6 +173,13 @@ export function createTournamentStore(db: Db, mostTries: number): TournamentStor
             minutes: hasMinutes ? 'stored' : (tries ?? 0) < mostTries ? 'open' : 'gone',
           }
         })
+    },
+
+    async seats(riotIds) {
+      const found = new Map<string, (Seat & { side: number })[]>()
+      const rows = db.select({ ...SEAT, riotId: match.riotId }).from(matchPlayer).innerJoin(match, eq(match.id, matchPlayer.matchId)).where(inArray(match.riotId, riotIds)).orderBy(matchPlayer.number).all()
+      for (const { riotId, ...seat } of rows) found.set(riotId, [...(found.get(riotId) ?? []), seat])
+      return found
     },
   }
 }

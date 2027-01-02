@@ -64,7 +64,7 @@ interface Parts {
   loaded?(): void
 }
 
-function linksTo(match: Match, accounts: AccountRow[]): Link[] {
+export function linksTo(match: Match, accounts: AccountRow[]): Link[] {
   return accounts.flatMap((account) => {
     const player = findPlayer(match, account)
     return player ? [{ accountId: account.id, number: player.number }] : []
