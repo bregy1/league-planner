@@ -19,10 +19,11 @@ import { STATEMENT_RULE } from './statements'
 import { AGAINST, compareWithOpponents, gamesFor, LATELY, MOST_POINTS, opponentsMet, rounded, STRENGTH_RULE, STRENGTHS, USUAL_PART, workOnFirst, type LaneGame, type Measured } from './strengths'
 import { answerTo, DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, sureness, SYNERGY_HALF, workOut, type PairRecord } from './synergy'
 import { FEW_IN_ROLE } from './team'
+import { CARRY, DECIDES, ENOUGH as GAMES_ENOUGH, HABIT, LENGTH, PALE, percent as percentOf, SPLIT, statsOf, TEAM_LEAD, TOGETHER, USUAL as USUAL_SHARES, WINS_BY, type SideOfGame, type Tally, type TournamentGame } from './tournament'
 import { ENOUGH, FEW, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'tournament'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
@@ -503,7 +504,60 @@ function oneGame(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame }
+/** Nine games of an invented team, from five of its players to what it is known for. */
+function tournamentGames(): Example {
+  const roles = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const
+  const usual = roles.map((role) => USUAL_SHARES.damage[role])
+  const game = (i: number): TournamentGame => {
+    const [win, lead, baron, alone] = [i < 6, i < 7, i < 5, i < 6]
+    const half = (ours: boolean): SideOfGame => ({
+      win: ours === win,
+      players: roles.map((role, at) => ({
+        ...{ role, championId: ours && role === 'BOTTOM' ? JINX.id : 0, kills: 3, vision: 30 },
+        gold: 5_000 + (ours && lead && at > 2 ? 620 : 0),
+        damage: 1_000 * (ours ? [20, 13, 24, 35, 8] : usual)[at]!,
+        turrets: 100 * (ours ? [44, 8, 18, 25, 5] : [33, 10, 23, 29, 5])[at]!,
+        alone: Number(ours && alone && role === 'TOP'),
+      })),
+      objectives: {
+        dragon: { taken: ours ? 1 : 2, first: !ours },
+        horde: { taken: 3, first: ours },
+        riftHerald: { taken: Number(ours), first: ours },
+        tower: { taken: 6, first: ours },
+        baron: { taken: Number(ours === baron), first: ours === baron },
+        champion: { taken: 15, first: ours },
+      },
+      bans: [],
+    })
+    return { riotId: `${i}`, startedAt: i, seconds: 1_900, side: 'blue', us: half(true), them: half(false), minutes: 'stored' }
+  }
+  const games = Array.from({ length: 9 }, (_, i) => game(i))
+  const stats = statsOf(games, (champion) => champion === JINX.id)
+  const bot = (side: SideOfGame) => side.players.slice(3).reduce((all, { gold }) => all + gold!, 0)
+  const five = (side: SideOfGame) => side.players.reduce((all, { gold }) => all + gold!, 0)
+  const { us, them } = games[0]!
+  const lane = stats.lanes.find(({ lane }) => lane === 'BOTTOM')!
+  const drakes = stats.objectives.find(({ objective }) => objective === 'dragon')!
+  const baron = stats.decides.find(({ what }) => what === 'baron')!
+  const top = stats.split.rows.find(({ role }) => role === 'TOP')!
+  const carry = stats.carry.rows.find(({ role }) => role === 'BOTTOM')!
+  const rate = ({ won, games }: Tally) => chance(won / games)
+  return {
+    champion: JINX,
+    steps: [
+      step('lane', { mine: int(bot(us)), theirs: int(bot(them)), from: int(LEAD.BOTTOM.ahead) }, num('laneLead')(leadIn('BOTTOM', bot(us) - bot(them)))),
+      step('lanes', { ahead: int(lane.ahead), even: int(lane.even), behind: int(lane.behind) }, chance(lane.ahead / stats.known)),
+      step('objective', { taken: int(drakes.taken), all: int(drakes.all) }, chance(drakes.taken / drakes.all)),
+      step('gold', { ours: int(five(us)), theirs: int(five(them)), from: int(TEAM_LEAD) }, gold(five(us) - five(them))),
+      step('baron', { won: int(baron.with.won), games: int(baron.with.games), otherWon: int(baron.without.won), otherGames: int(baron.without.games) }, rate(baron.with), rate(baron.without)),
+      step('alone', { games: int(top.games), all: int(stats.split.of), usual: int(USUAL_SHARES.alone.TOP) }, points(percentOf(top.games, stats.split.of) - USUAL_SHARES.alone.TOP)),
+      step('turrets', { share: int(Math.round(top.turrets!)), usual: int(USUAL_SHARES.turrets.TOP) }, points(top.turrets! - USUAL_SHARES.turrets.TOP)),
+      step('carry', { share: int(Math.round(carry.damage)), usual: int(USUAL_SHARES.damage.BOTTOM), all: int(stats.carry.of) }, int(carry.games)),
+    ],
+  }
+}
+
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, tournament: tournamentGames }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -515,6 +569,8 @@ export interface Fixed {
 }
 const fix = (id: string, sure: Sure, values: Fixed['values']): Fixed => ({ id, sure, values })
 const whole = (values: readonly number[]) => values.map((v) => int(v))
+/** By role, as a, b, c and so on. */
+const shares = (values: readonly number[]) => Object.fromEntries(values.map((v, i) => ['abcde'[i]!, int(v)]))
 
 const pull = fix('pull', 'measured', { a: int(PULL) })
 const age = fix('age', 'judgement', { a: int(HALF_LIFE / DAY) })
@@ -616,6 +672,20 @@ export const FIXED: Record<Topic, Fixed[]> = {
   game: [
     fix('gameUsual', 'judgement', { a: int(GAME_USUAL.games), b: int(GAME_USUAL.from) }),
     fix('gameLane', 'judgement', { a: int(LEAD.MIDDLE.ahead), b: int(LEAD.MIDDLE.far), c: int(LEAD.BOTTOM.ahead), d: int(LEAD.BOTTOM.far) }),
+  ],
+  tournament: [
+    fix('tnTogether', 'judgement', { a: int(TOGETHER) }),
+    fix('tnEnough', 'judgement', { a: int(GAMES_ENOUGH), b: int(PALE) }),
+    fix('tnHabit', 'judgement', { a: int(HABIT.often), b: int(HABIT.seldom), c: int(HABIT.over) }),
+    fix('tnGold', 'judgement', { a: int(LEAD.MIDDLE.ahead), b: int(LEAD.BOTTOM.ahead), c: int(TEAM_LEAD) }),
+    fix('tnLength', 'judgement', { a: int(LENGTH.short / 60), b: int(LENGTH.long / 60) }),
+    fix('tnWins', 'judgement', { a: int(WINS_BY.ahead), b: int(WINS_BY.behind), c: int(WINS_BY.gap), d: int(WINS_BY.comeback) }),
+    fix('tnDecides', 'judgement', { a: int(DECIDES.with), b: int(DECIDES.without), c: int(DECIDES.anyway) }),
+    fix('tnDamage', 'measured', shares(Object.values(USUAL_SHARES.damage))),
+    fix('tnTurrets', 'measured', shares(Object.values(USUAL_SHARES.turrets))),
+    fix('tnAlone', 'measured', shares(Object.values(USUAL_SHARES.alone))),
+    fix('tnSplit', 'judgement', { a: int(SPLIT.alone), b: int(SPLIT.turrets) }),
+    fix('tnCarry', 'judgement', { a: int(CARRY.above), b: int(CARRY.often), c: int(CARRY.seldom) }),
   ],
 }
 

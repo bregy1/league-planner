@@ -24,7 +24,8 @@ import type { Store } from '../data/store'
 import type { KillsOfMatch, MeasuredPair } from '../data/strengths'
 import type { Clock } from '../sources/limiter'
 import type { Riot } from '../sources/riot'
-import { KILLS_KEPT, type KillLoad } from './killLoad'
+import { COURSES_KEPT } from './courseLoad'
+import type { KillLoad } from './killLoad'
 import { inRole, membersOfTeam, playerOfRole } from './roster'
 import type { Service } from './service'
 
@@ -85,7 +86,7 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
   /** `open`: games of the last year whose kills Riot may still have. spec: STAT-044.S6, STAT-044.S7 */
   async function killsOf(games: Compared[]) {
     const kills = await store.strengths.kills(games.map(({ matchId }) => matchId))
-    const since = clock.now() - KILLS_KEPT
+    const since = clock.now() - COURSES_KEPT
     const open: { matchId: string; riotId: string }[] = []
     let gone = 0
     for (const { matchId, startedAt } of games) {

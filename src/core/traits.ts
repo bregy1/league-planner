@@ -1,4 +1,4 @@
-// What a champion can do in a fight, worked out from what Riot's client says about it. spec: SCOUT-028, A-121
+// What a champion can do in a fight, worked out from what Riot's client says about it. spec: SCOUT-062, A-121
 
 /** What the page shows about a team, in this order. */
 export const BRINGS = ['fight', 'front', 'catch', 'afar', 'split', 'protect'] as const
@@ -30,7 +30,7 @@ export interface Kit {
   damageKind?: DamageKind | '' | null
 }
 
-/** By champion. One that is missing is one about which nothing is known (SCOUT-028.S2). */
+/** By champion. One that is missing is one about which nothing is known (SCOUT-062.S2). */
 export type Traits = ReadonlyMap<number, ReadonlySet<Trait>>
 
 const RULES: Record<Trait, (kit: Kit, has: (...tags: string[]) => boolean) => boolean> = {

@@ -480,7 +480,7 @@ export const champion = sqliteTable('champion', {
   version: text('version').notNull(),
 })
 
-/** spec: SCOUT-028 — what a champion can do, as Riot's client describes it. */
+/** spec: SCOUT-062 — what a champion can do, as Riot's client describes it. */
 export const championKit = sqliteTable('champion_kit', {
   ...base,
   championId: integer('champion_id').notNull().unique(),

@@ -13,6 +13,8 @@ import { createFixtures } from '../../src/main/fixtures'
 import { createGaps, wantedGaps } from '../../src/main/gaps'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
 import { createKillLoad } from '../../src/main/killLoad'
+import { createMinuteLoad } from '../../src/main/minuteLoad'
+import { createTournament } from '../../src/main/tournament'
 import { createKitLoad } from '../../src/main/kitLoad'
 import { createLaneLoad } from '../../src/main/laneLoad'
 import { AWAY, createShortLook } from '../../src/main/shortLook'
@@ -153,7 +155,9 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const sync = createSync({ store, riot: client, clock, changed, finished: () => finished(), ready, loaded })
     const teamLoad = createTeamLoad({ store, riot: client, sync, clock, changed, ready: readyForTeams, loaded, hasOthers: () => sharing.works(), forOthers: () => requests })
     const normalLoad = createNormalLoad({ store, riot: client, sync, teamLoad, clock, changed })
-    const killLoad = createKillLoad({ store, riot: client, sync, teamLoad, normalLoad, clock, changed, loaded })
+    const courseParts = { store, riot: client, sync, teamLoad, normalLoad, clock, changed, loaded }
+    const killLoad = createKillLoad(courseParts)
+    const minuteLoad = createMinuteLoad(courseParts)
     const communityDragon = createCommunityDragon(guarded, 'Planner/1.0')
     const kitLoad = createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped, changed })
     const laneLoad = createLaneLoad({ store, metabot: createMetabot(guarded, 'Planner/1.0'), sync, counterLoad, clock, wanted: () => wantedLanes(store, clock.now()), changed })
@@ -201,6 +205,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       ...{ loaded, changed },
     })
     const strengths = createStrengths({ store, riot: client, killLoad, select: service.select, clock })
+    const tournament = createTournament({ store, riot: client, minuteLoad, clock, shipped })
     const gaps = createGaps({ store, counterLoad, select: service.select, clock, shipped })
     const rankLook = createRankLook({ store, riot: client, sync, clock, changed })
     const refresh = createRefresh({ store, sync, teamLoad, exchange: { tick: () => world.exchange.tick() }, rankLook, clock })
@@ -217,7 +222,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     const shareMatches = createShareMatches({ store, clock, requests, changed })
     const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches, createShareAi({ store, clock })], clock, isUsed: () => (idle() ?? Infinity) < AWAY, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
     const feedback = createFeedback({ store, clock, version: '1.2.3', sharing, answers: [async (id) => world.answers.get(id) ?? null], hasNews: () => {}, changed })
-    return { store, sharing, feedback, requests, entries, writers, shortLook, fixtures, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, riotClient: client }
+    return { store, sharing, feedback, requests, entries, writers, shortLook, fixtures, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, minuteLoad, tournament, riotClient: client }
   }
 
   const world = {
@@ -272,7 +277,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning() && !world.shortLook.isLooking() && !world.rankLook.isRunning()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.minuteLoad.isRunning() && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning() && !world.shortLook.isLooking() && !world.rankLook.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },
@@ -292,7 +297,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await Promise.all([world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
+      await Promise.all([world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
@@ -300,7 +305,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       await world.idle(withGold)
     },
     async close() {
-      await Promise.all([world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
+      await Promise.all([world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
     },
   }

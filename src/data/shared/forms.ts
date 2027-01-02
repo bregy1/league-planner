@@ -27,9 +27,11 @@ const CHALLENGES = [
   ...['laningPhaseGoldExpAdvantage', 'takedownsFirstXMinutes', 'laneMinionsFirst10Minutes', 'jungleCsBefore10Minutes'],
   ...['soloKills', 'controlWardsPlaced', 'wardTakedowns', 'killParticipation', 'maxCsAdvantageOnLaneOpponent'],
   ...['dragonTakedowns', 'baronTakedowns', 'voidMonsterKill'],
+  // For the tournament stats. Without `dragonTakedowns` nobody knows whether it is missing or none. spec: SCOUT-060
+  'soloTurretsLategame',
 ]
-/** What a team took of each kind. spec: STAT-047.S3 */
-const OBJECTIVES = ['dragon', 'horde', 'riftHerald', 'baron']
+/** What a team took of each kind, and whether it was first. spec: STAT-047.S3, SCOUT-057 */
+const OBJECTIVES = ['dragon', 'horde', 'riftHerald', 'tower', 'baron', 'champion']
 
 const some = z.record(z.string(), z.unknown())
 const list = z.array(some).max(50)
@@ -37,7 +39,7 @@ const answer = z.object({
   metadata: z.object({ matchId: z.string() }),
   info: some.and(z.object({ tournamentCode: z.unknown().optional(), participants: list, teams: list.optional().catch(undefined) })),
 })
-const objectives = z.record(z.string(), z.object({ kills: z.number().int().nonnegative() })).optional().catch(undefined)
+const objectives = z.record(z.string(), z.object({ kills: z.number().int().nonnegative(), first: z.boolean().optional() })).optional().catch(undefined)
 const bans = z.array(z.object({ championId: z.number().int(), pickTurn: z.number().int() })).max(50).catch([])
 
 /** Only numbers, yes or no, and short words such as a champion's name. */

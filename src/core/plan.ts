@@ -27,7 +27,7 @@ export interface Ahead {
   who: Who
   /** What they have picked. */
   champion: Champion
-  /** With one decimal (SCOUT-027). */
+  /** With one decimal. */
   points: number
 }
 
@@ -62,9 +62,9 @@ export interface FoundPlan {
 
 /** More cannot be read at a glance. */
 const MOST = 3
-/** spec: SCOUT-027.S1 — from so many points on a lane is ahead. */
+/** spec: SCOUT-026.S9 — from so many points on a lane is ahead. */
 export const LANE_AHEAD = 1
-/** spec: SCOUT-026.S5, SCOUT-028.S3 */
+/** spec: SCOUT-026.S5 */
 export const LEADS = 2
 
 interface Sign {

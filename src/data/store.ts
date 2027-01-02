@@ -75,6 +75,7 @@ import { askAnew, pastRanks, rankLooks, replacePast, replaceRanks, seenRanks, wi
 import { bringTeamBack, createEntryStore, type EntryStore } from './entries'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createStrengthStore, type StrengthStore } from './strengths'
+import { createTournamentStore, type TournamentStore } from './tournament'
 import { createAskStore, type AskStore } from './ask'
 import { createChatStore, type ChatStore } from './chats'
 import { createFeedbackStore, type FeedbackStore } from './feedback'
@@ -151,6 +152,7 @@ export interface Store {
   /** One game in detail. spec: GAME */
   details: GameStore
   strengths: StrengthStore
+  tournament: TournamentStore
   /**
    * spec: DRAFT-016, SCOUT-042, STAT-039 — adds the damage, the lanes and the measures of so many stored matches that are not
    * counted yet, and then looks for kills in so many stored courses. Returns how many it went through.
@@ -884,6 +886,7 @@ function createStore(sqlite: Database.Database): Store {
     reality: createRealityStore(db, (change) => writeFor([], change)),
     details: createGameStore(db, MAX_TRIES),
     strengths,
+    tournament: createTournamentStore(db, MAX_TRIES),
     exchange: createExchangeStore(db, (change) => writeFor([], change), seasonNow),
     async countDamage(limit, at, failed) {
       const waiting = db

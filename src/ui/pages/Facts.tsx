@@ -2,11 +2,11 @@ import { useContext, useEffect, useRef, useState, type ComponentProps } from 're
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import type { TeamMatch } from '../../core/team'
-import { Alone } from '../analysis/Alone'
+
 import { Ask } from '../ask/Ask'
-import { BringsBox } from '../analysis/BringsBox'
+
 import { AskAiButton } from '../chat/AskAiButton'
-import { Lanes } from '../analysis/Lanes'
+
 import { Loading } from '../analysis/Loading'
 import { Pool } from '../analysis/Pool'
 import { Questions } from '../analysis/Questions'
@@ -30,6 +30,7 @@ import { stays } from '../stays'
 import { PARTS, type Marked, type Order, type Part, type Side, type TeamProps } from '../teams'
 import { ago, count } from '../time'
 import { Tip } from '../Tip'
+import { Tournament } from '../tournament/Tournament'
 import { useNow } from '../useNow'
 import { useShowing } from '../useShowing'
 
@@ -38,7 +39,7 @@ interface FactsProps extends TeamProps {
   onSettings(): void
 }
 
-/** SCR-facts, the overview of the team: one team, or two side by side. spec: SCOUT-012, SCOUT-025, SCOUT-027 to SCOUT-030, SCOUT-033, SCOUT-034, DRAFT-008 */
+/** SCR-facts, the overview of the team: one team, or two side by side. spec: SCOUT-012, SCOUT-025, SCOUT-029, SCOUT-030, SCOUT-033, SCOUT-034, SCOUT-054, DRAFT-008 */
 export function Facts(props: FactsProps) {
   const answer = useAnalysis(props)
   return answer ? <Overview {...props} {...answer} /> : null
@@ -141,10 +142,10 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
       : isAlone
         ? { about: { kind: 'team', team: page!.teams[0]!.id, lineup }, subject: { kind: 'team', name: page!.teams[0]!.name, own: us !== undefined } }
         : null
-  const nameOf = (part: Part) => t(part === 'lanes' && isAlone ? 'ana.part.lanes.alone' : `ana.part.${part}`)
+  const nameOf = (part: Part) => t(`ana.part.${part}`)
   // Only there stand values of champions. spec: SCOUT-034.S3
   const isAsked = view.part === 'prep' && preparedFor(choices, view.analysed, view.hidden).lack === null
-  const hasValues = view.part === 'pool' || (view.part === 'lanes' && !isAlone) || isAsked
+  const hasValues = view.part === 'pool' || isAsked
   const props = { onOpen: open, attempt, locale }
   return (
     <div className="comparison" onFocus={({ target }) => (held.current = target.id || null)} onBlur={() => (held.current = null)}>
@@ -188,13 +189,7 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
             {hasValues && <PlayerResults view={view} onView={onView} />}
           </Parts>
           <Unplaced names={page.unplaced} teams={page.teams} />
-          {view.part === 'lanes' && (
-            <>
-              {page.alone && <Alone {...props} page={page} alone={page.alone} />}
-              {page.edges && <Lanes {...props} page={page} edges={page.edges} />}
-              <BringsBox {...{ page, locale }} rows={page.brings} />
-            </>
-          )}
+          {view.part === 'tournament' && <Tournament {...{ page, status, sync, attempt, locale }} />}
           {view.part === 'pool' && (
             <Pool
               {...{ ...props, page }}

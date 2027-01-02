@@ -6,7 +6,7 @@ const kit = (change: Partial<Kit>): Kit => ({ championId: 5_000, tags: ['Mobile'
 const can = (change: Partial<Kit>) => [...(traitsOf(kit(change)) ?? ['unknown'])]
 
 describe('what a champion can do', () => {
-  it('@spec SCOUT-028.S1 follows from the tags and ratings of the source', () => {
+  it('@spec SCOUT-062.S1 follows from the tags and ratings of the source', () => {
     expect(can({})).toEqual([])
     expect(can({ tags: ['Initiator', 'Crowd Control'], durability: 3, crowdControl: 3 })).toEqual(['fight', 'front'])
     expect(can({ tags: ['Dive', 'Burst'], crowdControl: 2 })).toEqual(['fight'])
@@ -20,7 +20,7 @@ describe('what a champion can do', () => {
     expect(can({ tags: ['Hypercarry', 'Auto-attack'], ranged: true })).toEqual(['late'])
   })
 
-  it('@spec SCOUT-028.S2 nothing is known about a champion without tags, unless it was filled in by hand', () => {
+  it('@spec SCOUT-062.S2 nothing is known about a champion without tags, unless it was filled in by hand', () => {
     expect(traitsOf(kit({ tags: [] }))).toBeNull()
     const [zaahen, braum] = [904, 201]
     expect(can({ championId: zaahen, tags: [] })).toEqual(['split'])

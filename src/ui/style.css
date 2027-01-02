@@ -1051,8 +1051,7 @@ h1:focus-visible {
   background: none;
   border-color: var(--line-strong);
 }
-.an-pool .smurf,
-.an-lanes .smurf {
+.an-pool .smurf {
   display: inline-block;
   margin-inline-start: 8px;
 }

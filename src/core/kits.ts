@@ -1,4 +1,4 @@
-// What Riot's client says about every champion, as it comes with the app. A newer answer of the source takes its place. spec: SCOUT-028.S4, A-138
+// What Riot's client says about every champion, as it comes with the app. A newer answer of the source takes its place. spec: SCOUT-062.S3, A-138
 import type { DamageKind, Kit } from './traits'
 
 /** The patch of the list. Later patches are asked for in the background. */

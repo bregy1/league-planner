@@ -5,6 +5,7 @@ import { ROLES, type Role } from '../../src/core/match'
 import { OWN_TEAM } from '../../src/core/analysis'
 import { addDays, dayOf, type ComparisonPage, type PlayerInput, type TeamInput } from '../../src/core/team'
 import { createComparison } from '../../src/main/comparison'
+import { championLabels } from '../../src/main/labels'
 import { wantedCounters } from '../../src/main/service'
 import { createTeamService } from '../../src/main/teamService'
 import type { FakePlayer } from '../fakeRiot'
@@ -400,21 +401,19 @@ it('@spec SCOUT-025.S3 SCOUT-012.S7 SCOUT-011.S5 says for each team how far it i
   expect(page.teams[1]!.pool[0]).toEqual({ role: 'TOP', player: null, smurf: { whole: null, beside: [] }, champions: [] })
 })
 
-it('@spec SCOUT-028.S4 what champions can do is there at once, and a later answer of the source takes its place', async () => {
-  play(person('Owl'), 'UTILITY', THRESH, 12)
-  play(person('Mate'), 'UTILITY', AHRI, 12)
-  const id = await save([member('Owl')])
-  const own = await saveOwn([member('Mate')])
-  await loaded()
-  const who = async (trait: string) => (await analysis([own, id], [])).brings.find((row) => row.trait === trait)!.who.map((team) => team.map(({ name }) => name))
+it('@spec SCOUT-062.S3 what champions can do is there at once, and a later answer of the source takes its place', async () => {
+  const who = async (label: string) => {
+    const labels = await championLabels(world.store, KITS)
+    return [THRESH, AHRI].filter((champion) => labels(champion).has(label))
+  }
   expect(await world.store.kits()).toEqual([])
-  expect([await who('protect'), await who('front')]).toEqual([[[], ['Owl']], [[], []]])
+  expect([await who('protect'), await who('front')]).toEqual([[THRESH], []])
   const kit = { championId: AHRI, damage: 1, durability: 3, crowdControl: 3, ranged: false, tags: ['Ally Protection', 'Durable', 'Crowd Control'] }
   // From before the list of the app: nobody asks for it any more.
   await world.store.saveKit(kit, '16.9', world.now())
-  expect(await who('protect')).toEqual([[], ['Owl']])
+  expect(await who('protect')).toEqual([THRESH])
   await world.store.saveKit(kit, '17.1', world.now())
-  expect(await who('protect')).toEqual([['Mate'], ['Owl']])
+  expect(await who('protect')).toEqual([THRESH, AHRI])
 })
 
 it('@spec SCOUT-033.S1 SCOUT-033.S2 SCOUT-033.S3 says how far the games of a team are, and why they wait', async () => {
@@ -498,12 +497,12 @@ it('@spec POOL-012.S6 Face-off knows what I am bad at, and only that', async () 
   const shown = async () => {
     const page = await analysis([OWN_TEAM, id], [])
     const pool = (role: Role) => page.teams[0]!.pool.find((each) => each.role === role)!.champions.map(({ champion, held }) => [champion.id, held])
-    return { top: pool('TOP'), mid: pool('MIDDLE'), best: page.edges![0]!.best[0]!.id, marked: page.lanes.flatMap(({ ours }) => ours.flatMap(({ champion, held }) => (held ? [[champion.id, held]] : []))) }
+    return { top: pool('TOP'), mid: pool('MIDDLE'), marked: page.lanes.flatMap(({ ours }) => ours.flatMap(({ champion, held }) => (held ? [[champion.id, held]] : []))) }
   }
   const before = await shown()
-  expect(before).toMatchObject({ top: [[AATROX, undefined], [JINX, undefined]], best: AATROX, marked: [] })
+  expect(before).toMatchObject({ top: [[AATROX, undefined], [JINX, undefined]], marked: [] })
   await world.service.setPoolStatus(AATROX, 'bad')
-  expect(await shown()).toEqual({ top: [[JINX, undefined], [AATROX, 'bad']], mid: before.mid, best: JINX, marked: [[AATROX, 'bad']] })
+  expect(await shown()).toEqual({ top: [[JINX, undefined], [AATROX, 'bad']], mid: before.mid, marked: [[AATROX, 'bad']] })
   // As on Counter pick: what is parked is played too seldom, not badly.
   await world.service.setPoolStatus(AATROX, 'parked')
   expect(await shown()).toEqual(before)

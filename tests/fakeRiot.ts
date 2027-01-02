@@ -44,12 +44,16 @@ interface FakeMatch {
   result: string
   entries: FakeEntry[]
   bans: [number[], number[]]
-  objectives: GameOptions['objectives']
+  objectives: Objectives | undefined
   more: Record<string, unknown>[]
   /** Riot IDs stay in a match as they were when it was played. */
   names: Map<string, string>
 }
 
+/** Of both sides, the blue one first, as in Riot's answer. */
+type Objectives = [Record<string, { first: boolean; kills: number }>, Record<string, { first: boolean; kills: number }>]
+/** The same by Riot's names, and who was first. */
+type Race = Record<string, { blue: number; red: number; first?: 'blue' | 'red' }>
 /** How many objectives of each kind a team took. One that is missing is left out of the answer. */
 export interface Took {
   dragon?: number
@@ -84,12 +88,23 @@ export interface GameOptions {
   number?: number
   /** Banned champions of both sides in their order, the blue one first. -1 for none. */
   bans?: [number[], number[]]
-  /** Of both sides, the blue one first, as in Riot's answer. */
-  objectives?: [Record<string, { first: boolean; kills: number }>, Record<string, { first: boolean; kills: number }>]
-  /** What both sides took, the blue one first. Without it the answer says nothing about objectives. */
+  /** Without this and `took` the answer says nothing about objectives. */
+  objectives?: Objectives | Race
+  /** What both sides took, the blue one first, and nobody was first. */
   took?: [Took, Took]
   /** Further numbers in Riot's answer for the first players, or `undefined` for one that it leaves out. */
   more?: Record<string, unknown>[]
+  /** Of all ten players at 15 minutes, in place of `gold`. */
+  golds?: number[]
+}
+
+function objectivesOf({ objectives, took }: GameOptions): Objectives | undefined {
+  if (Array.isArray(objectives)) return objectives
+  const side = (i: 0 | 1) => {
+    if (!objectives) return Object.fromEntries(Object.entries(took![i]).map(([kind, kills]) => [kind, { first: false, kills: kills as number }]))
+    return Object.fromEntries(Object.entries(objectives).map(([kind, { blue, red, first }]) => [kind, { first: first === (i ? 'red' : 'blue'), kills: i ? red : blue }]))
+  }
+  return objectives || took ? [side(0), side(1)] : undefined
 }
 
 export interface Answer {
@@ -187,7 +202,7 @@ export function createFakeRiot(now: () => number = Date.now) {
           assists: (first ? options.assists : undefined) ?? (number + index) % 11,
           cs: (first ? options.cs : undefined) ?? 150 + ((number + index) % 60),
           vision: (first ? options.vision : undefined) ?? 20,
-          gold: 5_000 + (first ? (options.gold ?? 0) : 0),
+          gold: options.golds?.[index] ?? 5_000 + (first ? (options.gold ?? 0) : 0),
         }
       })
       const id = `${server.toUpperCase()}_${number}`
@@ -204,7 +219,7 @@ export function createFakeRiot(now: () => number = Date.now) {
         result: options.result ?? 'GameComplete',
         entries,
         bans: options.bans ?? [[], []],
-        objectives: options.objectives ?? (options.took?.map((took) => Object.fromEntries(Object.entries(took).map(([kind, kills]) => [kind, { first: false, kills }]))) as GameOptions['objectives']),
+        objectives: objectivesOf(options),
         more: options.more ?? [],
         names: new Map(own.map((player) => [player.id, `${player.name}#${player.tag}`])),
       })

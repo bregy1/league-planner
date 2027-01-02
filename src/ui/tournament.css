@@ -1,0 +1,366 @@
+/* Tournament stats, a part of SCR-facts. spec: SCOUT-054 to SCOUT-061, mockup tournament-stats.html */
+.tn {
+  display: grid;
+  gap: 12px;
+}
+.tn-us {
+  --tn-bar: var(--us-bar);
+  --tn-ink: var(--us-ink);
+  --tn-ground: var(--us-ground);
+}
+.tn-them {
+  --tn-bar: var(--them-bar);
+  --tn-ink: var(--them-ink);
+  --tn-ground: var(--them-ground);
+}
+.tn-other {
+  --tn-bar: var(--other-bar);
+  --tn-ink: var(--other-ink);
+  --tn-ground: var(--other-ground);
+}
+.tn ul,
+.tn dl,
+.tn dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tn small {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.tn-num {
+  font: 500 13px/1.3 'IBM Plex Mono', Consolas, monospace;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.tn-num b {
+  font-weight: 500;
+  color: var(--ink);
+}
+.tn-num em {
+  font-style: normal;
+}
+.tn-none {
+  color: var(--ink-dim);
+}
+
+/* How a team plays, in one breath. */
+.tn-two,
+.tn-pair,
+.tn-halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tn-two,
+.tn-pair {
+  gap: 12px;
+}
+.tn-pair {
+  align-items: start;
+}
+.tn-pair > :only-child {
+  grid-column: 1 / -1;
+}
+.tn-team {
+  padding: 10px 14px 12px;
+  background: var(--tn-ground);
+  border-top: 3px solid var(--tn-bar);
+  border-radius: 5px;
+}
+.tn-team header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 8px;
+}
+.tn-team h2 {
+  font-size: 16px;
+  color: var(--tn-ink);
+  overflow-wrap: anywhere;
+}
+.tn-team dl > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+.tn-team dt {
+  color: var(--ink-dim);
+}
+.tn-team dd b {
+  font-weight: 600;
+}
+.tn-team dd small {
+  display: block;
+}
+.tn-team .tn-weak b {
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+.tn-few {
+  padding: 4px 9px;
+  font-size: 12px;
+  color: #f0cf6b;
+  background: #1d1908;
+  border: 1px solid #6c5a25;
+  border-radius: 3px;
+}
+
+/* A box, and both teams in columns in it. */
+.tn-box {
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: 5px;
+}
+.tn-box > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 7px 14px;
+  background: var(--head);
+}
+.tn-box > header small {
+  color: var(--ink-head);
+}
+.tn-box h2 {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.tn-duel {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.tn-duel :is(th, td) {
+  height: auto;
+  padding: 7px 14px;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: middle;
+  white-space: normal;
+  background: none;
+  border-bottom: 0;
+}
+.tn-duel tr > :first-child {
+  width: 148px;
+}
+.tn-duel .tn-so {
+  width: 31%;
+}
+.tn-duel thead th {
+  padding: 6px 14px 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-dim);
+  overflow-wrap: anywhere;
+}
+.tn-duel thead :is(.tn-us, .tn-them, .tn-other) {
+  color: var(--tn-ink);
+}
+.tn-duel tbody tr + tr {
+  border-top: 1px solid var(--line);
+}
+.tn-duel tbody th {
+  font-weight: 600;
+}
+.tn-duel tbody th svg {
+  width: 17px;
+  height: 17px;
+  margin-inline-end: 8px;
+  vertical-align: -4px;
+  color: var(--ink-dim);
+}
+
+/* One value of a team: the bar, then the number. */
+.tn-v {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 10px;
+}
+.tn-rec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px 48px;
+  align-items: center;
+  gap: 10px;
+}
+.tn-rec .tn-num {
+  text-align: end;
+}
+.tn :is(.tn-v, .tn-rec).tn-top b {
+  color: var(--tn-ink);
+}
+.tn .tn-thin b {
+  color: var(--ink-dim);
+}
+.tn-squares {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+.tn-squares i {
+  flex: 1 1 0;
+  background: #3d4858;
+  border-radius: 2px;
+}
+.tn-squares .tn-on {
+  background: var(--tn-bar);
+}
+.tn-squares .tn-off {
+  background: none;
+  border: 1px solid #5b6678;
+}
+.tn-share {
+  position: relative;
+  height: 14px;
+  background: #0c0f14;
+  border-radius: 2px;
+}
+.tn-share i {
+  display: block;
+  height: 100%;
+  background: var(--tn-bar);
+  border-radius: 2px;
+}
+.tn-v:not(.tn-top, .tn-both) :is(.tn-on, .tn-share i),
+.tn-rec:not(.tn-top) .tn-share i {
+  opacity: 0.62;
+}
+.tn .tn-thin .tn-share i {
+  opacity: 0.35;
+}
+.tn-half .tn-share::after {
+  position: absolute;
+  inset: -3px auto -3px 50%;
+  width: 2px;
+  margin-left: -1px;
+  content: '';
+  background: var(--ink);
+  opacity: 0.75;
+}
+
+/* For how many games the minutes are known. */
+.tn-minutes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 7px 14px;
+  color: var(--ink-dim);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Picks and bans */
+.tn-champions {
+  border-top: 3px solid var(--tn-bar);
+}
+.tn-champions h2,
+.tn-halves h3 {
+  color: var(--tn-ink);
+}
+.tn-lists {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tn-lists > section {
+  padding: 8px 14px 12px;
+}
+.tn-lists > section + section,
+.tn-halves > section + section {
+  border-left: 1px solid var(--line);
+}
+.tn :is(.tn-lists, .tn-halves) h3 {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tn .tn-lists section h3 {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-dim);
+}
+.tn-lists li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.tn-lists li + li {
+  border-top: 1px solid var(--line);
+}
+.tn-lists li > b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tn :is(.tn-lists, .tn-chips) .portrait {
+  width: 24px;
+  height: 24px;
+}
+.tn-halves > section {
+  padding: 10px 14px 12px;
+}
+.tn-halves > :only-child {
+  grid-column: 1 / -1;
+}
+.tn-halves p {
+  margin-top: 2px;
+}
+.tn-halves p b,
+.tn-chips b {
+  font-weight: 600;
+}
+.tn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tn .tn-chips {
+  margin-top: 8px;
+}
+.tn-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 2px;
+  background: #0c0f14;
+  border-radius: 3px;
+}
+
+@media (max-width: 1250px) {
+  .tn-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* What follows needs the width of a sentence. It stays, below both numbers. */
+@media (max-width: 1100px) {
+  .tn-duel tr > :first-child {
+    width: 124px;
+  }
+  .tn-with thead .tn-so,
+  .tn-with .tn-so.tn-empty {
+    display: none;
+  }
+  .tn-with tr {
+    display: grid;
+    grid-template-columns: 124px repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .tn-with tr > :first-child {
+    width: auto;
+  }
+  .tn-with td.tn-so {
+    grid-column: 2 / -1;
+    width: auto;
+    padding-top: 0;
+  }
+  .tn-v {
+    grid-template-columns: minmax(0, 1fr) 104px;
+  }
+}

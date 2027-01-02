@@ -8,8 +8,8 @@ import { addDays, dayOf, type TeamKind } from '../../src/core/team'
 import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { PARTS, type Part } from '../../src/ui/teams'
-import { readMatch } from '../../src/sources/riot'
-import type { FakePlayer, FakeRiot, GameOptions } from '../fakeRiot'
+import { readCourse, readMatch } from '../../src/sources/riot'
+import { TOURNAMENT, type FakePlayer, type FakeRiot, type GameOptions } from '../fakeRiot'
 import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
@@ -193,6 +193,8 @@ export interface SeedTeam {
   players: SeedPlayer[]
   /** Games that two of the players played on one side, each in the own role. */
   together?: { players: string[]; champions: number[]; games: number; wins: number }[]
+  /** Games with a tournament code that the first five players played on one side, the newest first. `minutes`: Riot was asked for them. */
+  tournament?: { options: GameOptions; red?: boolean; minutes?: boolean }[]
 }
 
 const solo = ({ tier, rank, leaguePoints }: NonNullable<FakePlayer['rank']>) => ({ solo: { tier, division: rank, points: leaguePoints } })
@@ -213,17 +215,19 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
   const { store } = opened
   const now = Date.now()
   let age = 0
-  for (const { kind, name, inDays = 7, players, together = [] } of teams) {
+  const strangers: FakePlayer[] = []
+  for (const { kind, name, inDays = 7, players, together = [], tournament = [] } of teams) {
     const known = new Map<string, { fake: FakePlayer; accountId: string; role: Role }>()
     /** A minute before the last one, so that the age of a game changes no number that is shown. */
-    async function write(by: { fake: FakePlayer; accountId: string }[], options: Parameters<FakeRiot['play']>[1], daysAgo = 0) {
-      const id = riot.play(by.map(({ fake }) => fake), { ...options, startedAt: now - ++age * 60_000 - daysAgo * 24 * 60 * 60_000 })
+    async function write(by: { fake: FakePlayer; accountId: string }[], options: Parameters<FakeRiot['play']>[1], daysAgo = 0, before: FakePlayer[] = []) {
+      const id = riot.play([...before, ...by.map(({ fake }) => fake)], { ...options, startedAt: now - ++age * 60_000 - daysAgo * 24 * 60 * 60_000 })
       const text = riot.matchText(id, GOOD_KEY)
       const match = readMatch(text)
       const links = by.flatMap(({ fake, accountId }) =>
         match.players.filter(({ puuid }) => puuid === riot.puuid(fake, GOOD_KEY)).map(({ number }) => ({ accountId, number })),
       )
       await store.saveMatch(match, text, links, now)
+      return id
     }
     const riotIds = players.map((player) => `${player.name}#EUW`)
     const teamId = await store.teams.save(
@@ -267,6 +271,13 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       const roles = by.map(({ role }) => role)
       const against = Object.fromEntries(roles.map((role) => [role, BYSTANDER]))
       for (let n = 0; n < games; n++) await write(by, { champions, roles, win: isWon(n, games, wins), against })
+    }
+    if (tournament.length > 0 && strangers.length === 0) strangers.push(...[1, 2, 3, 4, 5].map((i) => riot.player(`Gast ${i}`, 'EUW', 'euw1')))
+    for (const { options, red = false, minutes = true } of tournament) {
+      const id = await write([...known.values()].slice(0, 5), { queue: TOURNAMENT, ...options }, 3, red ? strangers : [])
+      if (!minutes) continue
+      const { matchId, ...course } = readCourse(riot.courseText(id, GOOD_KEY))
+      await store.saveCourse(matchId, course, now)
     }
     await store.teams.looked(teamId, now)
   }

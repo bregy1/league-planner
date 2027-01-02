@@ -29,7 +29,7 @@ interface Parts {
 }
 
 /**
- * spec: SCOUT-028.S4 — asks once for each patch what every champion can do. It gives way to the own matches and to the
+ * spec: SCOUT-062.S3 — asks once for each patch what every champion can do. It gives way to the own matches and to the
  * matchups, but not to the teams, which can load for hours and only from Riot.
  */
 export function createKitLoad({ store, communityDragon, sync, counterLoad, clock, shipped, changed }: Parts) {

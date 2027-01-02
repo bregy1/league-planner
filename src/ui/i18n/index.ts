@@ -21,6 +21,7 @@ import deSharing from './de.sharing.json'
 import deStrengths from './de.strengths.json'
 import deSynergies from './de.synergies.json'
 import deTeams from './de.teams.json'
+import deTournament from './de.tournament.json'
 import en from './en.json'
 import enAnalysis from './en.analysis.json'
 import enAsk from './en.ask.json'
@@ -41,11 +42,12 @@ import enSharing from './en.sharing.json'
 import enStrengths from './en.strengths.json'
 import enSynergies from './en.synergies.json'
 import enTeams from './en.teams.json'
+import enTournament from './en.tournament.json'
 
 /** The texts of one language, in files by area. No key is in two of them. */
 export const TEXTS = {
-  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLive, enLanes, enMaths, enAsk, enSynergies, enProfile, enStrengths, enDocs, enSharing, enEntries, enGame, enChat, enFeedback],
-  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLive, deLanes, deMaths, deAsk, deSynergies, deProfile, deStrengths, deDocs, deSharing, deEntries, deGame, deChat, deFeedback],
+  en: [en, enTeams, enComparison, enAnalysis, enDraft, enReality, enLabels, enLive, enLanes, enMaths, enAsk, enSynergies, enProfile, enStrengths, enDocs, enSharing, enEntries, enGame, enChat, enFeedback, enTournament],
+  de: [de, deTeams, deComparison, deAnalysis, deDraft, deReality, deLabels, deLive, deLanes, deMaths, deAsk, deSynergies, deProfile, deStrengths, deDocs, deSharing, deEntries, deGame, deChat, deFeedback, deTournament],
 }
 const together = (files: Record<string, string>[]): Record<string, string> => Object.assign({}, ...files)
 

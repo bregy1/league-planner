@@ -253,7 +253,7 @@ describe('the measures of a match', () => {
   it('@spec STAT-047.S3 the copy of a shared match has them too', () => {
     const id = play(world.riot.player('Rowan'), 1, { took: TOOK })[0]!
     const info = JSON.parse(reduced(world.riot.matchText(id, KEY))).info
-    expect(info.teams.map(({ objectives }: { objectives: unknown }) => objectives)).toEqual(TOOK!.map((took) => Object.fromEntries(Object.entries(took).map(([kind, kills]) => [kind, { kills }]))))
+    expect(info.teams.map(({ objectives }: { objectives: unknown }) => objectives)).toEqual(TOOK!.map((took) => Object.fromEntries(Object.entries(took).map(([kind, kills]) => [kind, { kills, first: false }]))))
     expect(info.participants[0].challenges).toMatchObject({ dragonTakedowns: 1, voidMonsterKill: 2, baronTakedowns: 1 })
   })
 

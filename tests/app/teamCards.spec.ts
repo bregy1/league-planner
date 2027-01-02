@@ -259,9 +259,9 @@ test('@spec SCOUT-036.S1 SCOUT-036.S2 SCOUT-036.S3 ACC-015.S4 an account with a 
     expect(await cutOff(page), `at ${width}`).toEqual([])
   }
 
-  await openAnalysis(page, 'lanes', 'Alpenfalken')
+  await openAnalysis(page, 'tournament', 'Alpenfalken')
   const main = page.getByRole('main')
-  for (const part of ['lanes', 'pool', 'players'] as const) {
+  for (const part of ['pool', 'players'] as const) {
     await openPart(page, part)
     if (part === 'pool') await main.getByRole('button', { name: say('can.side.team', { name: 'Alpenfalken' }) }).click()
     // Lawine as a whole, and the second account of Pfeffer beside the main one.
