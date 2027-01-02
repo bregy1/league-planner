@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnalysedTeam } from '../../core/analysis'
 import { ASK_LIMITS, ASK_QUESTIONS, canAsk, withRoles, type Asked, type Asking, type AskPage, type AskProblem, type StoredAnalysis } from '../../core/ask'
@@ -171,6 +171,23 @@ interface PromptProps {
   onRead(id: string): void
 }
 
+/** Opens only by a click or by the page: the event of the element itself would take both for the player. */
+function Fold({ title, open, onOpen, className = '', children }: { title: string; open: boolean; onOpen(open: boolean): void; className?: string; children: ReactNode }) {
+  return (
+    <details className={`${className} ask-fold`} open={open}>
+      <summary
+        onClick={(event) => {
+          event.preventDefault()
+          onOpen(!open)
+        }}
+      >
+        {title}
+      </summary>
+      {children}
+    </details>
+  )
+}
+
 /** While somebody types, the text waits for a pause as long as this. */
 const PAUSE = 250
 
@@ -188,6 +205,9 @@ function Prompt({ wished: { asked, question }, games, model, asking, onAsk, onCa
   const { t, i18n } = useTranslation()
   const german = i18n.language === 'de'
   const [show, setShow] = useState(false)
+  const [isSentOpen, setSentOpen] = useState(false)
+  /** Null: open when the own AI did not do it. */
+  const [byHand, setByHand] = useState<boolean | null>(null)
   const [copied, setCopied] = useState('')
   const [pasted, setPasted] = useState('')
   const [problems, setProblems] = useState<AskProblem[] | null>(null)
@@ -210,6 +230,11 @@ function Prompt({ wished: { asked, question }, games, model, asking, onAsk, onCa
   // What was copied is not what stands there any more.
   useEffect(() => setCopied(''), [text])
 
+  function ownAi(shown: typeof text) {
+    if (!shown) return
+    setByHand(null)
+    onAsk(shown)
+  }
   const wish = (nextAsked: Asked, nextQuestion: string) => onWish({ asked: nextAsked, question: nextQuestion })
 
   async function copy() {
@@ -217,6 +242,7 @@ function Prompt({ wished: { asked, question }, games, model, asking, onAsk, onCa
       if ((await window.api.copyPrompt(enemy, lineup, german)) !== null) setCopied(t('ask.copied'))
     } catch {
       setShow(true)
+      setSentOpen(true)
       setCopied(t('ask.copy.failed'))
     }
   }
@@ -236,55 +262,139 @@ function Prompt({ wished: { asked, question }, games, model, asking, onAsk, onCa
     }
   }
 
+  const back = onBack && (
+    <p>
+      <button type="button" onClick={onBack}>
+        {t('ask.back')}
+      </button>
+    </p>
+  )
+  const questions = (
+    <>
+      <div className="ask-questions" role="group" aria-label={t('ask.questions')}>
+        {ASK_QUESTIONS.map((each) => (
+          <label key={each}>
+            <input type="checkbox" checked={asked[each]} onChange={(event) => wish({ ...asked, [each]: event.target.checked }, question)} />
+            {t(`ask.question.${each}`)}
+          </label>
+        ))}
+      </div>
+      <label className="ask-own">
+        {t('ask.own')}
+        <input type="text" value={question} maxLength={300} placeholder={t('ask.own.placeholder')} onChange={(event) => wish(asked, event.target.value)} />
+      </label>
+      <small className="hint">{t('ask.own.names')}</small>
+    </>
+  )
+  const document = can ? text && <PromptDocument {...{ text, games, locale }} said={copied} open={show} onOpen={setShow} /> : <p className="hint">{t('ask.why')}</p>
+  const inside = (
+    <>
+      <ul className="ask-yes">
+        {(['played', 'labels', 'into', 'match'] as const).map((each) => (
+          <li key={each}>{t(`ask.in.${each}`)}</li>
+        ))}
+      </ul>
+      <h3>{t('ask.never')}</h3>
+      <ul className="ask-no">
+        <li>{t('ask.never.names')}</li>
+        <li>{t('ask.never.public')}</li>
+      </ul>
+    </>
+  )
+  const copying = (
+    <button type="button" className={model === null ? 'primary' : undefined} disabled={!can} onClick={() => void copy()}>
+      {t('ask.copy')}
+    </button>
+  )
+  const paste = (
+    <>
+      {(problems || failed) && (
+        <div className="ask-error" role="alert">
+          <b>{t('ask.notRead')}</b>
+          {notRead?.text === pasted && <p>{t('ask.ai.kept')}</p>}
+          <ul>
+            {failed && <li>{t('ask.problem.failed')}</li>}
+            {problems?.map((problem, i) => (
+              <li key={i}>
+                {t(problem.kind === 'entry' ? `ask.problem.entry.${problem.list}` : `ask.problem.${problem.kind}`, {
+                  ...(problem.kind === 'tooLong' && { length: wholeNumber(locale, problem.length) }),
+                  ...((problem.kind === 'entry' || problem.kind === 'missing') && { list: t(`ask.question.${problem.list}`) }),
+                  ...(problem.kind === 'entry' && { entry: problem.entry }),
+                })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <textarea rows={6} value={pasted} aria-label={t('ask.paste.label')} placeholder={t('ask.paste.placeholder')} onChange={(event) => setPasted(event.target.value)} />
+      <div className="ask-row">
+        <button type="button" className="primary" disabled={!pasted.trim()} onClick={() => void read()}>
+          {t('ask.read')}
+        </button>
+      </div>
+    </>
+  )
+
+  // spec: ASK-008.S1 — with an own AI one button is enough, and the way by hand stands folded below it.
+  if (model !== null) {
+    return (
+      <>
+        {back}
+        <section className="an-box" aria-label={t('ask.ai.title')}>
+          <header>
+            <h2>{t('ask.ai.title')}</h2>
+            <AiSign />
+            <small>{t('ask.prompt.onClick')}</small>
+          </header>
+          <div className="ask-in">
+            {questions}
+            <div className="ask-row">
+              <button type="button" className="primary ask-mine" disabled={!can || !text || asking?.kind === 'writing'} onClick={() => ownAi(text)}>
+                {t('ask.ai.ask')} <small>{model}</small>
+              </button>
+              {!can && <span className="hint">{t('ask.why')}</span>}
+            </div>
+            {asking?.kind === 'writing' && <Writing {...asking} onCancel={onCancel} />}
+            {asking?.kind === 'failed' && <Failed {...asking} />}
+            <Fold title={t('ask.ai.sent')} open={isSentOpen} onOpen={setSentOpen}>
+              {document}
+              {inside}
+            </Fold>
+          </div>
+        </section>
+        <Fold className="an-box" title={t('ask.hand')} open={byHand ?? (asking?.kind === 'failed' || notRead !== null)} onOpen={setByHand}>
+          <div className="ask-in">
+            <div className="ask-row">
+              {copying}
+              <span role="status">{copied}</span>
+            </div>
+            {paste}
+          </div>
+        </Fold>
+      </>
+    )
+  }
+
   return (
     <>
-      {onBack && (
-        <p>
-          <button type="button" onClick={onBack}>
-            {t('ask.back')}
-          </button>
-        </p>
-      )}
+      {back}
       <div className="ask-two">
         <section className="an-box" aria-label={t('ask.prompt')}>
           <header>
             <h2>{t('ask.prompt')}</h2>
-            <small>{t(model === null ? 'ask.prompt.nothingSent' : 'ask.prompt.onClick')}</small>
+            <small>{t('ask.prompt.nothingSent')}</small>
           </header>
           <div className="ask-in">
-            <div className="ask-questions" role="group" aria-label={t('ask.questions')}>
-              {ASK_QUESTIONS.map((each) => (
-                <label key={each}>
-                  <input type="checkbox" checked={asked[each]} onChange={(event) => wish({ ...asked, [each]: event.target.checked }, question)} />
-                  {t(`ask.question.${each}`)}
-                </label>
-              ))}
-            </div>
-            <label className="ask-own">
-              {t('ask.own')}
-              <input type="text" value={question} maxLength={300} placeholder={t('ask.own.placeholder')} onChange={(event) => wish(asked, event.target.value)} />
-            </label>
-            <small className="hint">{t('ask.own.names')}</small>
-            {can ? text && <PromptDocument {...{ text, games, locale }} said={copied} open={show} onOpen={setShow} /> : <p className="hint">{t('ask.why')}</p>}
-            {asking?.kind === 'writing' && <Writing {...asking} onCancel={onCancel} />}
-            {asking?.kind === 'failed' && <Failed {...asking} />}
+            {questions}
+            {document}
             <div className="ask-row">
-              {model !== null && (
-                <button type="button" className="primary ask-mine" disabled={!can || !text || asking?.kind === 'writing'} onClick={() => text && onAsk(text)}>
-                  {t('ask.ai.ask')} <small>{model}</small>
+              {copying}
+              <small className="hint">
+                {t('ask.ai.hint')}{' '}
+                <button type="button" className="name" onClick={onSettings}>
+                  {t('ask.ai.settings')}
                 </button>
-              )}
-              <button type="button" className={model === null ? 'primary' : undefined} disabled={!can} onClick={() => void copy()}>
-                {t('ask.copy')}
-              </button>
-              {model === null && (
-                <small className="hint">
-                  {t('ask.ai.hint')}{' '}
-                  <button type="button" className="name" onClick={onSettings}>
-                    {t('ask.ai.settings')}
-                  </button>
-                </small>
-              )}
+              </small>
             </div>
           </div>
         </section>
@@ -292,50 +402,14 @@ function Prompt({ wished: { asked, question }, games, model, asking, onAsk, onCa
           <header>
             <h2>{t('ask.in')}</h2>
           </header>
-          <div className="ask-in">
-            <ul className="ask-yes">
-              {(['played', 'labels', 'into', 'match'] as const).map((each) => (
-                <li key={each}>{t(`ask.in.${each}`)}</li>
-              ))}
-            </ul>
-            <h3>{t('ask.never')}</h3>
-            <ul className="ask-no">
-              <li>{t('ask.never.names')}</li>
-              <li>{t('ask.never.public')}</li>
-            </ul>
-          </div>
+          <div className="ask-in">{inside}</div>
         </section>
       </div>
       <section className="an-box" aria-label={t('ask.paste')}>
         <header>
           <h2>{t('ask.paste')}</h2>
         </header>
-        <div className="ask-in">
-          {(problems || failed) && (
-            <div className="ask-error" role="alert">
-              <b>{t('ask.notRead')}</b>
-              {notRead?.text === pasted && <p>{t('ask.ai.kept')}</p>}
-              <ul>
-                {failed && <li>{t('ask.problem.failed')}</li>}
-                {problems?.map((problem, i) => (
-                  <li key={i}>
-                    {t(problem.kind === 'entry' ? `ask.problem.entry.${problem.list}` : `ask.problem.${problem.kind}`, {
-                      ...(problem.kind === 'tooLong' && { length: wholeNumber(locale, problem.length) }),
-                      ...((problem.kind === 'entry' || problem.kind === 'missing') && { list: t(`ask.question.${problem.list}`) }),
-                      ...(problem.kind === 'entry' && { entry: problem.entry }),
-                    })}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <textarea rows={6} value={pasted} aria-label={t('ask.paste.label')} placeholder={t('ask.paste.placeholder')} onChange={(event) => setPasted(event.target.value)} />
-          <div className="ask-row">
-            <button type="button" className="primary" disabled={!pasted.trim()} onClick={() => void read()}>
-              {t('ask.read')}
-            </button>
-          </div>
-        </div>
+        <div className="ask-in">{paste}</div>
       </section>
     </>
   )

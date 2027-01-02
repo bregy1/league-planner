@@ -226,8 +226,17 @@ test('@spec ASK-008.S1 ASK-008.S2 ASK-008.S3 ASK-008.S4 ASK-008.S5 ASK-008.S6 th
 
   await openAnalysis(page, 'ai', 'Alpenfalken')
   await expect(mine(page)).toContainText('big-model')
-  const row = main.locator('.ask-row').filter({ has: mine(page) }).getByRole('button')
-  await expect(row).toHaveText([/^Ask my AI big-model$/, say('ask.copy')])
+  // One button. What is sent and the way by hand are folded below it.
+  await expect(main.locator('.ask-row').filter({ has: mine(page) }).getByRole('button')).toHaveText([/^Analyse big-model$/])
+  const byHand = page.getByRole('button', { name: say('ask.copy'), exact: true })
+  await expect(byHand).toBeHidden()
+  await expect(field(page)).toBeHidden()
+  await look(app, page, 'ask-direct')
+  await main.getByText(say('ask.hand'), { exact: true }).click()
+  await expect(byHand).toBeEnabled()
+  await main.getByText(say('ask.hand'), { exact: true }).click()
+  await expect(byHand).toBeHidden()
+  await main.getByText(say('ask.ai.sent'), { exact: true }).click()
   await expect(main).toContainText(say('ask.prompt.onClick'))
   await page.getByRole('button', { name: say('ask.show'), exact: true }).click()
   const shown = await page.getByLabel(say('ask.text')).innerText()
@@ -267,7 +276,7 @@ test('@spec ASK-008.S1 ASK-008.S2 ASK-008.S3 ASK-008.S4 ASK-008.S5 ASK-008.S6 th
     await expect(main.locator('.ask-writing')).toBeVisible()
     await happen()
     await expect(failure(page), problem).toContainText(say(`ai.problem.${problem}`))
-    await expect(page.getByRole('button', { name: say('ask.copy'), exact: true })).toBeEnabled()
+    await expect(byHand).toBeEnabled()
   }
   // The key went to no other address, and an answer the app does not know is told without it.
   expect(ai.asked.some(({ path }) => path.includes('elsewhere'))).toBe(false)
@@ -285,7 +294,8 @@ test('@spec ASK-008.S1 ASK-008.S2 ASK-008.S3 ASK-008.S4 ASK-008.S5 ASK-008.S6 th
   await field(page).scrollIntoViewIfNeeded()
   await look(app, page, 'ask-other-form')
   await mine(page).click()
-  await expect(field(page)).toHaveValue('')
+  // The way by hand is folded again while it writes.
+  await expect(field(page)).toBeHidden()
   await ai.write(written().slice(0, 120), 'length')
   await expect(page.locator('.ask-error')).toContainText(say('ask.problem.cutOff'))
   await expect(field(page)).toHaveValue(written().slice(0, 120))

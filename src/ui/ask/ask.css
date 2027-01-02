@@ -347,3 +347,27 @@
   flex-wrap: nowrap;
   justify-content: end;
 }
+/* What is not needed with an own AI, folded. spec: ASK-008.S1 */
+.ask-fold > summary {
+  padding: 6px 12px;
+  color: var(--ink-dim);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.ask-in > .ask-fold > summary {
+  padding: 2px 0;
+}
+.ask-fold > summary::before {
+  content: '▸  ' / '';
+  color: var(--ink-mute);
+}
+.ask-fold[open] > summary::before {
+  content: '▾  ' / '';
+}
+.ask-in > .ask-fold[open] {
+  display: flow-root;
+}
+.ask-in > .ask-fold > .ask-doc {
+  margin: 6px 0 10px;
+}
