@@ -33,7 +33,7 @@ Up to three minutes in which the chance moved by 10 points or more; an edge minu
 
 - Drakes, souls, Baron and who scales better: only the gold they bring counts.
 - Other ranks: these are games of a few players around diamond.
-- How Riot writes objectives in the minutes: not seen in a real answer yet. So the app compares their number with Riot's total of the game. If the form is another one, the games opened until then are stored without them and are not asked for again by themselves; whoever corrects the reader has to open them again (those whose stored objectives do not add up to the totals in `match_raw`).
+- How Riot writes objectives in the minutes: not seen in a real answer yet. The names of the fields are the ones of the library riven (https://docs.rs/riven/latest/riven/models/match_v5/struct.EventsTimeLine.html, looked up on 2027-01-02). What stands in them, such as `BARON_NASHOR` or `HORDE`, and that the team of a building is the one that lost it, is from memory. So the app compares their number with Riot's total of the game. If the form is another one, the games opened until then are stored without them and are not asked for again by themselves; whoever corrects the reader has to open them again (those whose stored objectives do not add up to the totals in `match_raw`).
 
 ## Two sentences for the page Strengths that do not hold
 
