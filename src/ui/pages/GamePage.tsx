@@ -4,10 +4,13 @@ import { opponentOf, type GameDetail } from '../../core/game'
 import { AskAiButton } from '../chat/AskAiButton'
 import type { Account, Status, SyncState } from '../../core/types'
 import { Bars } from '../game/Bars'
+import { Lineup } from '../game/Lineup'
 import { OverTime } from '../game/OverTime'
 import { Pick } from '../game/Pick'
 import { GAME_VIEWS, gameView } from '../game/shown'
+import { Summary } from '../game/Summary'
 import { TeamsTable } from '../game/TeamsTable'
+import { useMinutes } from '../game/useMinutes'
 import { isMissing, Values } from '../game/Values'
 import { PageName } from '../PageName'
 import { pictureAttempt } from '../PageBar'
@@ -27,7 +30,7 @@ interface Props {
   locale: string
 }
 
-/** SCR-game, in a tab. spec: GAME-001 to GAME-006 */
+/** SCR-game, in a tab. spec: GAME-001 to GAME-009 */
 export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props) {
   const { t } = useTranslation()
   const now = useNow()
@@ -135,18 +138,25 @@ function Shown({ id, game, me, accounts, attempt, locale }: ShownProps) {
   // spec: GAME-003.S6 — the value chosen in another game may not be in this copy.
   const chosen = isMissing(game, kept.value) ? { ...kept, value: 'gold' as const } : kept
   const choose = (change: Partial<typeof kept>) => gameView.choose({ ...kept, ...change })
+  const minutes = useMinutes(id, accounts, kept.view !== 'bars')
   return (
     <div className="gd-page">
-      {kept.view === 'teams' ? (
-        <TeamsTable {...{ game, me, attempt, locale }} />
-      ) : kept.view === 'time' ? (
-        <OverTime {...{ id, game, me, accounts, locale }} chosen={kept} onChoose={choose} />
-      ) : (
-        <div className="gd-body">
-          <Values {...{ game, me }} value={chosen.value} onValue={(value) => choose({ value })} />
-          <Bars {...{ game, me, chosen, attempt, locale }} onChoose={choose} />
-        </div>
-      )}
+      <Lineup {...{ game, me, attempt, locale }} />
+      <div className="gd-view">
+        {kept.view === 'teams' ? (
+          <>
+            <Summary {...{ game, me, minutes, attempt, locale }} />
+            <TeamsTable {...{ game, me, attempt, locale }} />
+          </>
+        ) : kept.view === 'time' ? (
+          <OverTime {...{ game, me, minutes, locale }} chosen={kept} onChoose={choose} />
+        ) : (
+          <div className="gd-body">
+            <Values {...{ game, me }} value={chosen.value} onValue={(value) => choose({ value })} />
+            <Bars {...{ game, me, chosen, attempt, locale }} onChoose={choose} />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

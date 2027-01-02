@@ -8,7 +8,7 @@ import { decimal } from '../time'
 import { showValue } from './shown'
 
 /** In the order of the table. Score, role and name have columns of their own. spec: GAME-002 */
-const COLUMNS = ['kp', 'gold', 'cs', 'damage', 'perGold', 'turrets', 'taken', 'vision'] as const satisfies GameValue[]
+const COLUMNS = ['kp', 'gold', 'cs', 'damage', 'vision'] as const satisfies GameValue[]
 /** In the score it is the kills. spec: GAME-002.S5 */
 const MARKED = ['kills', ...COLUMNS] as const
 
@@ -45,6 +45,7 @@ export function TeamsTable({ game, me, attempt, locale }: Props) {
       return [value, most > 0 ? text(value, most) : null]
     }),
   )
+  const most = Math.max(...game.players.map(({ numbers }) => numbers.gold ?? 0)) || 1
   const number = (player: GamePlayer, value: (typeof MARKED)[number]) => {
     const shown = text(value, valueOf(game, player, value))
     return shown === highest[value] ? (
@@ -76,7 +77,15 @@ export function TeamsTable({ game, me, attempt, locale }: Props) {
       </td>
       {COLUMNS.map((column) => (
         <td key={column} data-column={column} className="number">
-          {number(player, column)}
+          {column === 'gold' ? (
+            // spec: GAME-002.S7
+            <span className="gd-bar">
+              <i style={{ width: `${(100 * (player.numbers.gold ?? 0)) / most}%` }} />
+              <span>{number(player, column)}</span>
+            </span>
+          ) : (
+            number(player, column)
+          )}
         </td>
       ))}
     </tr>
@@ -86,7 +95,7 @@ export function TeamsTable({ game, me, attempt, locale }: Props) {
       <tr className={`gd-team ${own ? 'gd-us' : 'gd-them'}`}>
         <th scope="rowgroup" colSpan={columns}>
           {t(own ? 'game.own' : 'game.enemy')}
-          {game.won !== null && game.outcome === 'finished' && <span> · {t((game.won === me.side) === own ? 'stat.win' : 'stat.loss')}</span>}
+          {game.won !== null && game.outcome === 'finished' && <span className={(game.won === me.side) === own ? 'gd-won' : 'gd-lost'}>{t((game.won === me.side) === own ? 'stat.win' : 'stat.loss')}</span>}
         </th>
       </tr>
       {players.map((player) => row(player, false))}

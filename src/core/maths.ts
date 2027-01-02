@@ -12,6 +12,7 @@ import { FEW_LANES, mixedLead, OWN_WEIGHT, type OwnLane } from './laneCounters'
 import { CALL, ENOUGH as LANE_ENOUGH, laneState, laningOf, PULL as LANE_PULL, SHOVES, VOLATILE, type LaneSum } from './laning'
 import type { Role } from './match'
 import { leadOver } from './minutes'
+import { LEAD, leadIn } from './lanesOfGame'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { Z, type Game } from './stats'
 import { STATEMENT_RULE } from './statements'
@@ -31,7 +32,7 @@ export type Topic = (typeof TOPICS)[number]
  * label: a champion label. sureness: the word for how sure a pair is. measure: what is compared with the lane opponent.
  * strength: whether that is a strength or a weakness.
  */
-export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'gold' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness' | 'measure' | 'strength'
+export type As = 'int' | 'one' | 'two' | 'points' | 'fine' | 'gold' | 'wr' | 'chance' | 'name' | 'verdict' | 'source' | 'blindWord' | 'lane' | 'factor' | 'label' | 'sureness' | 'measure' | 'strength' | 'laneLead'
 export interface Num {
   v: number | string
   as: As
@@ -485,6 +486,7 @@ function oneGame(): Example {
   const average = usual.total!.value!
   const others = { number: 3, side: 200, role: null, numbers: numbers({}) }
   const course = { times: [15 * 60_000], players: [5_900, 20_700, 25_400].map((gold, i) => ({ number: i + 1, gold: [gold], xp: [0], cs: [0], level: [0] })) }
+  const lane = { mine: 5_900, theirs: 4_700 }
   const at15 = leadOver({ ...game, players: [...game.players, others] }, me, course, 'gold', 'teams')[0]!
   return {
     champion: VIKTOR,
@@ -496,6 +498,7 @@ function oneGame(): Example {
       step('usual', { games: int(usual.total!.games), low: int(Math.min(...before)), high: int(Math.max(...before)) }, int(average)),
       step('difference', { gold: int(mine.gold), usual: int(average) }, gold(mine.gold - Math.round(average))),
       step('lead', { ours: int(at15.mine), theirs: int(at15.theirs) }, gold(at15.lead)),
+      step('lane', { mine: int(lane.mine), theirs: int(lane.theirs), far: int(LEAD.MIDDLE.far) }, num('laneLead')(leadIn('MIDDLE', lane.mine - lane.theirs))),
     ],
   }
 }
@@ -607,7 +610,10 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('strLately', 'judgement', { a: int(LATELY.games), b: num('factor')(LATELY.errors) }),
     fix('strMet', 'judgement', { a: int(AGAINST.games), b: int(AGAINST.pull), c: int(AGAINST.gold) }),
   ],
-  game: [fix('gameUsual', 'judgement', { a: int(GAME_USUAL.games), b: int(GAME_USUAL.from) })],
+  game: [
+    fix('gameUsual', 'judgement', { a: int(GAME_USUAL.games), b: int(GAME_USUAL.from) }),
+    fix('gameLane', 'judgement', { a: int(LEAD.MIDDLE.ahead), b: int(LEAD.MIDDLE.far), c: int(LEAD.BOTTOM.ahead), d: int(LEAD.BOTTOM.far) }),
+  ],
 }
 
 /** The numbers that follow from the maths itself and are no choice. */

@@ -6,6 +6,13 @@
   --us-bar: #9a89f7;
   --us-ink: #a99bff;
   --them-ink: #ff9d6b;
+  display: grid;
+  grid-template-columns: 204px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+.gd-view {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -23,13 +30,233 @@
   background: var(--raise);
   font-weight: 600;
 }
-.gd-line .gd-won {
-  background: #123a66;
-  color: #a8d0ff;
+/* Green and red like the rows of the lists. */
+.gd-line .gd-won,
+.gd-result.gd-won,
+.gd-team .gd-won {
+  background: #12331f;
+  color: #8ce8ad;
 }
-.gd-line .gd-lost {
-  background: #571d22;
-  color: #ffc2c4;
+.gd-line .gd-lost,
+.gd-result.gd-lost,
+.gd-team .gd-lost {
+  background: #3a1519;
+  color: #ffb3b6;
+}
+
+/* All ten beside every view. spec: GAME-009 */
+.gd-lineup {
+  position: sticky;
+  top: calc(var(--stays, 52px) + 8px);
+  padding: 8px;
+  border-radius: 5px;
+  background: var(--panel);
+}
+.gd-result {
+  margin: 0 0 6px;
+  padding: 5px 0;
+  border-radius: 4px;
+  background: var(--raise);
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+.gd-result.gd-won {
+  box-shadow: inset 0 -2px #3ecf74;
+}
+.gd-result.gd-lost {
+  box-shadow: inset 0 -2px #ff5a5f;
+}
+.gd-lineup ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gd-lineup li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 5px 0;
+}
+.gd-lineup li + li {
+  border-top: 1px solid var(--line);
+}
+.gd-one {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: center;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.gd-one .portrait {
+  grid-row: span 2;
+  width: 30px;
+  height: 30px;
+  outline: 2px solid var(--us-bar);
+  outline-offset: -1px;
+}
+.gd-one.gd-them .portrait {
+  outline-color: var(--them-bar);
+}
+.gd-one b {
+  font-size: 12px;
+  font-weight: 500;
+}
+.gd-one small {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.gd-one.gd-them {
+  grid-template-columns: minmax(0, 1fr) 30px;
+  text-align: end;
+}
+.gd-one.gd-them .portrait {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.gd-one.gd-them :is(b, small) {
+  grid-column: 1;
+}
+.gd-one.gd-me {
+  margin: -2px;
+  padding: 2px;
+  border-radius: 4px;
+  background: #2b3546;
+}
+.gd-one.gd-me b {
+  font-weight: 600;
+}
+.gd-role {
+  line-height: 0;
+  color: var(--ink-mute);
+}
+.gd-role svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Kills, gold and lanes. spec: GAME-007, GAME-008 */
+.gd-summary {
+  display: grid;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 5px;
+  background: var(--panel);
+}
+.gd-summary.gd-withMap {
+  grid-template-columns: minmax(0, 1fr) clamp(290px, 42%, 380px);
+  align-items: center;
+}
+.gd-summary .laneMap {
+  padding: 0;
+}
+.gd-total {
+  display: grid;
+  grid-template-columns: 44px 76px minmax(40px, 1fr) 76px 58px;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  white-space: nowrap;
+}
+.gd-total b {
+  font-size: 20px;
+  font-weight: 500;
+  text-align: end;
+}
+.gd-total b.gd-them {
+  text-align: start;
+}
+.gd-total .gd-us,
+.gd-lanes .gd-us .number {
+  color: var(--us-ink);
+}
+.gd-total .gd-them,
+.gd-lanes .gd-them .number {
+  color: var(--them-ink);
+}
+.gd-total .gd-split {
+  height: 12px;
+}
+.gd-what {
+  color: var(--ink-dim);
+}
+.gd-gap {
+  text-align: end;
+}
+.gd-lanes {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+.gd-lanes :is(th, td) {
+  height: 27px;
+  padding: 0 8px 0 0;
+  text-align: start;
+  font-weight: 400;
+}
+.gd-lanes thead th {
+  height: 22px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-mute);
+}
+.gd-lanes .number {
+  padding-inline: 8px 0;
+  text-align: end;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+}
+.gd-lanes tbody tr {
+  border-top: 1px solid var(--line);
+}
+.gd-lead {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.gd-us .gd-lead {
+  border-color: var(--us-bar);
+  color: var(--us-ink);
+}
+.gd-them .gd-lead {
+  border-color: var(--them-bar);
+  color: var(--them-ink);
+}
+.gd-us .gd-lead.gd-far {
+  background: var(--us-bar);
+  color: #0d0b1c;
+}
+.gd-them .gd-lead.gd-far {
+  background: var(--them-bar);
+  color: #1c0c04;
+}
+/* Room for "Gegner" in the base. */
+.gd-summary .laneMap circle {
+  r: 31px;
+}
+.gd-summary .laneMap .base {
+  font-size: 10.5px;
+}
+.gd-summary .laneMap .call {
+  font-family: 'IBM Plex Mono', monospace;
+}
+.gd-summary .laneMap .call.us.gd-far {
+  background: var(--us-bar);
+  color: #0d0b1c;
+}
+.gd-summary .laneMap .call.them.gd-far {
+  background: var(--them-bar);
+  color: #1c0c04;
+}
+.gd-summary .gd-none {
+  padding: 8px 0 2px;
 }
 .gd-tools {
   display: flex;
@@ -95,11 +322,62 @@
   color: var(--them-ink);
 }
 .gd-teams .gd-team span {
-  color: var(--ink-dim);
-  font-weight: 400;
+  margin-inline-start: 10px;
+  padding: 1px 8px;
+  border-radius: 3px;
 }
-.gd-teams tr.gd-me td {
-  background: #1f2734;
+/* Each row on the ground of its team, every second one lighter. spec: GAME-002.S8 */
+.gd-teams tbody tr:not(.gd-team) td {
+  height: 32px;
+  border-top: 1px solid var(--ground);
+}
+.gd-teams tr.gd-us td {
+  background: #171629;
+}
+.gd-teams tr.gd-us:nth-child(odd) td {
+  background: #201e38;
+}
+.gd-teams tr.gd-them td {
+  background: #211713;
+}
+.gd-teams tr.gd-them:nth-child(odd) td {
+  background: #2c1f19;
+}
+.gd-teams tr.gd-me.gd-me td {
+  background: #2b3546;
+}
+/* The gold on its bar. spec: GAME-002.S7 */
+.gd-bar {
+  position: relative;
+  display: inline-block;
+  width: 104px;
+  height: 20px;
+  border-radius: 3px;
+  background: #0c0f14;
+  overflow: hidden;
+  line-height: 20px;
+  text-align: center;
+  vertical-align: middle;
+}
+.gd-bar i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: #4f40a3;
+}
+.gd-them .gd-bar i {
+  background: #96451f;
+}
+.gd-bar > span {
+  position: relative;
+  color: #fff;
+}
+.gd-bar .gd-most {
+  margin: 0;
+  padding: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .gd-teams tr.gd-me .champion {
   font-weight: 600;
@@ -355,6 +633,52 @@
   }
 }
 @media (width < 1100px) {
+  /* All ten in one row above the view. spec: GAME-009.S3 */
+  .gd-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .gd-lineup {
+    position: static;
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .gd-result {
+    margin: 0;
+    font-size: 15px;
+  }
+  .gd-lineup ul {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .gd-lineup li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding: 0 0 0 8px;
+  }
+  .gd-lineup li + li {
+    border-top: 0;
+    border-inline-start: 1px solid var(--line);
+  }
+  .gd-lineup .gd-role {
+    display: none;
+  }
+  .gd-one,
+  .gd-one.gd-them {
+    grid-template-columns: 22px auto minmax(0, 1fr);
+    text-align: start;
+  }
+  .gd-one .portrait,
+  .gd-one.gd-them .portrait {
+    grid-column: 1;
+    grid-row: 1;
+    width: 22px;
+    height: 22px;
+  }
+  .gd-one.gd-them :is(b, small) {
+    grid-column: auto;
+  }
   .gd-read .hint {
     display: none;
   }

@@ -394,3 +394,8 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-428 | The sentence about more deaths than the opponents exists, although nobody among the stored players had it yet | The measure holds as a strength, and the boss asked for too many deaths (2027-01-01) | Small |
 | A-429 | An enemy player has the sentences without the tips | The tips are for the one who plays; what to do against it would be other texts | Small: later possible |
 | A-430 | The box stands above the table and below "Work on this first", which stays | First the call, then the sentences, then the numbers they come from | Small |
+| A-431 | A game without stored minutes asks Riot for them by itself once it was open for half a second | The lanes at 15 minutes are part of the first look, and it is one request for a game somebody wants to see. Before, it took a click | Small: bring the button back |
+| A-432 | A lane is even below 500 gold at 15 minutes and far ahead from 1,500 on; for bot, with two players, 1,000 and 2,500 | In 879 stored games about a third of the lanes are even by this, and about a third far ahead. From there on the side with the lead won 66 to 82% of the games | Small: four numbers |
+| A-433 | The jungle has its own line and no lane on the map, like in the draft | The lead of a jungler is not won in a lane, but it is part of the picture | Small |
+| A-434 | The three columns that left the table are still under "One value" | The boss does not need them at the first look, and there they take no width | Small |
+| A-435 | "Win" and "Loss" on the page of a game are green and red like the rows of the lists, no longer blue and red | The same game should not change its colour when it is opened | Small |

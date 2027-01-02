@@ -310,6 +310,8 @@
   "maths.game.s.difference.in": "{{gold}} against your usual {{usual}}",
   "maths.game.s.lead": "Lead at 15 minutes",
   "maths.game.s.lead.in": "{{ours}} gold of your five against {{theirs}}",
+  "maths.game.s.lane": "Your lane at 15 minutes",
+  "maths.game.s.lane.in": "{{mine}} gold against {{theirs}}, far ahead from {{far}} on",
   "maths.pool.not.1": "The matchup: this is your WR into an average opponent.",
   "maths.pool.not.2": "Who you played with, and whether your average was won at another elo.",
   "maths.pool.not.3": "Skill: hardly any player has the games to tell champions apart. 20 games at 63% went on at 53.8% ± 3.4.",
@@ -507,5 +509,7 @@
   "maths.n.strMet": "Opponents: games until one is listed · average games added · gold at 15 that weighs as much as 1 WR point.",
   "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} gold",
   "maths.n.gameUsual": "Other games your usual value is worked out from, at most and at least.",
-  "maths.n.gameUsual.value": "{{a}} · {{b}}"
+  "maths.n.gameUsual.value": "{{a}} · {{b}}",
+  "maths.n.gameLane": "Gold from which on a lane is ahead and far ahead at 15 minutes, and the same for bot with its two players.",
+  "maths.n.gameLane.value": "{{a}} · {{b}}, bot {{c}} · {{d}}"
 }

@@ -85,6 +85,7 @@ function written(t: TFunction, locale: string, { v, as }: Num): string {
   if (as === 'label') return t(`label.${v}`)
   if (as === 'sureness') return t(`syn.sure.${v}`)
   if (as === 'measure') return t(`strengths.${v}`)
+  if (as === 'laneLead') return t(`game.lanes.${v}`)
   if (as === 'strength') return t(`strengths.verdict.${v}`)
   if (typeof v === 'string') return v
   if (as === 'factor') return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v)

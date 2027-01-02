@@ -9,9 +9,9 @@ import { cardOf, choosePeriod, closesTab, cutOff, leaveTab, openSolo, openTeamPa
 const [AHRI, ZED, DARIUS] = [103, 238, 122]
 
 /** Numbers of all ten, the first player being the own one. */
-const ten = (gold: number, kind = 1): Record<string, unknown>[] =>
+const ten = (gold: number, damage = 1): Record<string, unknown>[] =>
   Array.from({ length: 10 }, (_, i) => ({
-    ...{ goldEarned: i === 0 ? gold : 8_000 + i * 600, totalDamageDealtToChampions: i === 0 ? 24_000 : 9_000 + i * 2_100, damageDealtToTurrets: i * 900 * kind },
+    ...{ goldEarned: i === 0 ? gold : 8_000 + i * 600, totalDamageDealtToChampions: damage * (i === 0 ? 24_000 : 9_000 + i * 2_100), damageDealtToTurrets: i * 900 },
     ...{ damageDealtToObjectives: i * 2_000 + 900, totalDamageTaken: 14_000 + i * 1_700, damageSelfMitigated: 9_000 + i * 2_000, timeCCingOthers: 8 + i * 3 },
     ...{ wardsPlaced: 9 + i, wardsKilled: i % 4, visionWardsBoughtInGame: i % 3, totalTimeSpentDead: 60 + i * 17, totalHealsOnTeammates: i * 400, totalDamageShieldedOnTeammates: i * 100 },
     challenges: { soloKills: i % 3, maxCsAdvantageOnLaneOpponent: 5 + i * 4 },
@@ -32,6 +32,9 @@ const tabs = (page: Page) => page.locator('.tabRow > span')
 const against = (score: string) => `${say('game.tab', { name: 'Ahri', enemy: 'Zed' })} ${score}`
 const teams = (page: Page) => page.getByRole('region', { name: say('game.view.teams'), exact: true })
 const names = (page: Page) => teams(page).locator('tbody [data-column="champion"] .champion').allTextContents()
+const result = (page: Page) => page.locator('.gd-result')
+const sums = (page: Page) => page.getByRole('region', { name: say('game.summary'), exact: true })
+const lineup = (page: Page) => page.getByRole('region', { name: say('game.lineup'), exact: true })
 const graph = (page: Page) => page.locator('.gd-graph')
 const bars = (page: Page) => graph(page).locator('.gd-row')
 const mine = (page: Page) => graph(page).locator('.gd-me')
@@ -121,11 +124,13 @@ test('@spec GAME-001.S1 GAME-001.S2 GAME-001.S3 GAME-001.S4 GAME-001.S7 a game o
   await stop()
 })
 
-test('@spec GAME-002.S1 GAME-002.S2 GAME-002.S5 GAME-002.S6 both teams in a table, and sorted as one list', async () => {
-  const { app, page, stop } = await withGames([mid(13_000, { more: ten(13_000, 0) })])
+test('@spec GAME-002.S1 GAME-002.S2 GAME-002.S5 GAME-002.S6 GAME-002.S7 GAME-002.S8 GAME-007.S3 both teams in a table, and sorted as one list', async () => {
+  const { app, page, stop } = await withGames([mid(9_000, { win: false, more: ten(9_000, 0) }), mid(13_000)])
   await rows(page).first().click()
   const team = teams(page).locator('.gd-team')
-  await expect(team).toHaveText([`${say('game.own')} · ${say('stat.win')}`, `${say('game.enemy')} · ${say('stat.loss')}`])
+  await expect(team).toHaveText([`${say('game.own')}${say('stat.win')}`, `${say('game.enemy')}${say('stat.loss')}`])
+  await expect(result(page)).toHaveText(say('stat.win'))
+  await expect(result(page)).toHaveClass(/gd-won/)
   await expect(teams(page).locator('tbody tr:not(.gd-team)')).toHaveCount(10)
   const own = teams(page).locator('tr.gd-me')
   await expect(own).toHaveCount(1)
@@ -134,14 +139,20 @@ test('@spec GAME-002.S1 GAME-002.S2 GAME-002.S5 GAME-002.S6 both teams in a tabl
   }
   // The highest number of each column, in the score the kills.
   const marks = (column: string) => teams(page).locator(`[data-column="${column}"] mark`)
-  for (const column of ['score', 'kp', 'gold', 'cs', 'damage', 'perGold', 'taken', 'vision']) {
+  for (const column of ['score', 'kp', 'gold', 'cs', 'damage', 'vision']) {
     const all = await teams(page).locator(`tbody [data-column="${column}"]`).allTextContents()
     const number = (text: string) => parseFloat(text.replaceAll("'", ''))
     const most = Math.max(...all.map(number))
     expect((await marks(column).allTextContents()).map(number), column).toEqual(all.map(number).filter((each) => each === most))
   }
-  // Nobody has touched a turret.
-  await expect(marks('turrets')).toHaveCount(0)
+  // The gold stands on a bar: the highest one fills it.
+  const filled = await teams(page).locator('.gd-bar').evaluateAll((all) => all.map((bar) => Math.round((100 * bar.querySelector('i')!.getBoundingClientRect().width) / bar.getBoundingClientRect().width)))
+  expect(filled).toHaveLength(10)
+  expect(Math.max(...filled)).toBe(100)
+  expect(filled).toContain(Math.round((100 * 13_000) / 13_400))
+  // Every second row is lighter, and the two teams differ.
+  const grounds = await teams(page).locator('tbody tr:not(.gd-team, .gd-me) td:first-child').evaluateAll((all) => all.map((cell) => getComputedStyle(cell).backgroundColor))
+  expect(new Set(grounds).size).toBe(4)
   await fits(app, page, 'game-teams')
   const inLanes = await names(page)
   const gold = teams(page).getByRole('button', { name: say('game.short.gold'), exact: true })
@@ -154,6 +165,12 @@ test('@spec GAME-002.S1 GAME-002.S2 GAME-002.S5 GAME-002.S6 both teams in a tabl
   await gold.click()
   await expect(team).toHaveCount(2)
   expect(await names(page)).toEqual(inLanes)
+  // A lost game, in which nobody has done any damage.
+  await button(page, 'game.older').click()
+  await expect(result(page)).toHaveText(say('stat.loss'))
+  await expect(result(page)).toHaveClass(/gd-lost/)
+  await expect(team).toHaveText([`${say('game.own')}${say('stat.loss')}`, `${say('game.enemy')}${say('stat.win')}`])
+  await expect(marks('damage')).toHaveCount(0)
   await showGerman(page)
   await page.locator('.games.recent tbody tr').first().click()
   await fits(app, page, 'game-teams-de')
@@ -240,9 +257,9 @@ test('@spec GAME-003.S1 GAME-003.S2 GAME-003.S3 GAME-003.S4 GAME-003.S5 GAME-003
   await stop()
 })
 
-test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005.S2 too few games, a mode without lanes, a copy with fewer numbers, and Arena', async () => {
+test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005.S2 GAME-007.S2 GAME-007.S3 GAME-008.S5 GAME-009.S2 too few games, a mode without lanes, a copy with fewer numbers, and Arena', async () => {
   test.setTimeout(100_000)
-  const less = ten(12_000).map(({ totalDamageTaken: _taken, damageSelfMitigated: _blocked, timeCCingOthers: _control, ...rest }) => ({ ...rest, riotIdGameName: '' }))
+  const less = ten(12_000).map(({ totalDamageTaken: _taken, damageSelfMitigated: _blocked, timeCCingOthers: _control, ...rest }, i) => ({ ...rest, riotIdGameName: '', ...(i === 7 && { goldEarned: undefined }) }))
   const { page, stop } = await withGames([
     mid(13_000),
     mid(12_000, { more: less }),
@@ -258,6 +275,11 @@ test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005
 
   await rows(page).nth(1).locator('[data-column="score"]').click()
   await expect(heading(page)).toHaveText('Darius')
+  // The sums, but no lanes, and all ten without one.
+  await expect(sums(page).locator('.gd-split')).toHaveCount(2)
+  await expect(sums(page).locator('.rift, .gd-lanes, .gd-none')).toHaveCount(0)
+  await expect(lineup(page).locator('.gd-one')).toHaveCount(10)
+  await expect(lineup(page).locator('.gd-role')).toHaveCount(0)
   await button(page, 'game.view.bars').click()
   await expect(bars(page)).toHaveCount(10)
   await expect(graph(page).locator('.gd-row[aria-pressed="true"]')).toHaveCount(10)
@@ -281,7 +303,10 @@ test('@spec GAME-001.S5 GAME-003.S3 GAME-003.S6 GAME-004.S2 GAME-004.S4 GAME-005
   await expect(about(page)).toContainText('No usual value yet: 1 other game on Ahri Mid, 5 are needed.')
   await button(page, 'game.view.teams').click()
   await expect(teams(page).getByText('Stranger')).toHaveCount(0)
-  await expect(teams(page).locator('tr.gd-me [data-column="taken"]')).toHaveText(say('source.none'))
+  await expect(teams(page).locator('[data-column="gold"]').filter({ hasText: say('source.none') })).toHaveCount(1)
+  // One of the ten has no gold in it, so there is no sum.
+  await expect(sums(page).locator('.gd-split')).toHaveCount(1)
+  await expect(sums(page).locator('.gd-total').last().locator('b')).toHaveText([/–$/, /–$/])
   await stop()
 })
 
@@ -391,7 +416,7 @@ test('@spec GAME-001.S3 GAME-001.S8 GAME-001.S9 SET-034.S5 SCOUT-023.S9 several 
   await stop()
 })
 
-/** Everybody earns the same, except me: 1'500 behind at 8 minutes, 4'200 ahead at 24, 3'100 at the end. My jungler has 200 more. */
+/** Everybody earns the same, except me: 1'500 behind at 8 minutes, 4'200 ahead at 24, 3'100 at the end. Our top has 200 more. */
 function shaped(riot: FakeRiot) {
   const written = riot.courseText
   const mine = (minute: number) => (minute <= 8 ? (-1_500 * minute) / 8 : minute <= 24 ? -1_500 + (5_700 * (minute - 8)) / 16 : 4_200 - (1_100 * (minute - 24)) / 6)
@@ -489,65 +514,139 @@ test('@spec GAME-005.S1 GAME-005.S2 GAME-005.S3 GAME-005.S4 GAME-005.S5 the lead
   await stop()
 })
 
-test('@spec GAME-006.S1 GAME-006.S2 GAME-006.S4 GAME-006.S5 the minutes of an older game are loaded with a click', async () => {
-  const older = { patch: '15.20', startedAt: Date.now() - 100 * 24 * 3_600_000 }
-  const { riot, page, stop } = await withGames([mid(11_000, { ...older, startedAt: older.startedAt - 9_000_000 }), mid(12_000, older), mid(13_000, { minutes: 14 })], undefined, { withGold: false })
-  await choosePeriod(page, 'all')
-  await expect(rows(page)).toHaveCount(3)
-  await rows(page).nth(1).locator('[data-column="score"]').click()
-  await pick(page, 'game.view', 'game.view.time')
-  await expect(page.getByText(say('game.minutes.open'))).toBeVisible()
-  expect(riot.courseRequests()).toEqual([])
+test('@spec GAME-007.S1 GAME-008.S1 GAME-008.S3 GAME-008.S4 GAME-009.S1 GAME-009.S3 GAME-009.S4 kills, gold and lanes of a game, and all ten at the left', async () => {
+  test.setTimeout(100_000)
+  const { app, page, stop } = await withGames([mid(12_000, { minutes: 12 }), mid(13_000, { minutes: 30.5 })], undefined, { before: shaped })
+  await resize(app, 1366, 768)
+  await rows(page).first().locator('[data-column="score"]').click()
+  const [kills, gold] = [sums(page).locator('.gd-total').first(), sums(page).locator('.gd-total').last()]
+  const all = async (column: string) => (await teams(page).locator(`tbody [data-column="${column}"]`).allTextContents()).map((text) => parseInt(text.replaceAll("'", ''), 10))
+  for (const [line, column] of [[kills, 'score'], [gold, 'gold']] as const) {
+    const each = await all(column)
+    const [mine, theirs] = [each.slice(0, 5), each.slice(5)].map((some) => some.reduce((sum, n) => sum + n, 0)) as [number, number]
+    const shown = (await line.locator('b').allTextContents()).map((text) => Number(text.replace(/\D/g, '')))
+    expect(shown).toEqual([mine, theirs])
+    const parts = await line.locator('.gd-split i').evaluateAll((both) => both.map((part) => part.getBoundingClientRect().width))
+    expect(parts[0]! / (parts[0]! + parts[1]!)).toBeCloseTo(mine / (mine + theirs), 2)
+    await expect(line.locator('.gd-gap')).toHaveText(new RegExp(`^[+-]?${Math.abs(mine - theirs).toLocaleString('de-CH').replace('’', "'")}$`))
+  }
 
+  // I am 994 ahead at 15 minutes, our top 200, and the others are even.
+  const lanes = sums(page).locator('.gd-lanes')
+  await expect(lanes.getByRole('columnheader').first()).toHaveText(say('game.lanes', { n: 15 }))
+  const row = (role: string) => lanes.getByRole('row').filter({ has: page.getByRole('rowheader', { name: say(`role.${role}`), exact: true }) })
+  await expect(row('MIDDLE')).toContainText(say('game.lanes.ahead'))
+  await expect(row('MIDDLE')).toContainText('+994')
+  for (const role of ['TOP', 'JUNGLE', 'BOTTOM']) await expect(row(role)).toContainText(say('game.lanes.even'))
+  const map = sums(page).locator('.rift')
+  await expect(map.locator('.call')).toHaveText(['+200', '0', '+994', '0'])
+  await expect(map.locator('.call.us')).toHaveText(['+994'])
+  await expect(map.locator('.spot img, .spot .portrait')).toHaveCount(10)
+
+  // All ten beside every view, lane by lane.
+  const one = lineup(page).locator('.gd-one')
+  await expect(one).toHaveCount(10)
+  await expect(lineup(page).getByRole('listitem').nth(2)).toContainText('Ahri')
+  await expect(lineup(page).getByRole('listitem').nth(2)).toContainText('Zed')
+  await expect(lineup(page).locator('.gd-me')).toContainText('9/2/8')
+  await expect(lineup(page).locator('.gd-me')).toContainText(say('game.thousand', { n: '13.0' }))
+  await resize(app, 1366, 600)
+  const top = async () => Math.round((await lineup(page).boundingBox())!.y)
+  const before = await top()
+  await main(page).evaluate((frame) => frame.scrollTo({ top: 200 }))
+  expect(await scrolled(page)).toBeGreaterThan(100)
+  expect(Math.abs((await top()) - before)).toBeLessThan(60)
+  expect(await top()).toBeGreaterThan(40)
+  for (const view of ['game.view.bars', 'game.view.time']) {
+    await pick(page, 'game.view', view)
+    await expect(one).toHaveCount(10)
+  }
+  await pick(page, 'game.view', 'game.view.teams')
+  await fits(app, page, 'game-summary')
+  await resize(app, 960, 640)
+  const [row1, view] = [(await lineup(page).boundingBox())!, (await sums(page).boundingBox())!]
+  expect(row1.y + row1.height).toBeLessThan(view.y)
+  expect(Math.round(row1.width)).toBe(Math.round(view.width))
+
+  // A short game goes by its last minute.
+  await button(page, 'game.older').click()
+  await expect(lanes.getByRole('columnheader').first()).toHaveText(say('game.lanes', { n: 12 }))
+  await showGerman(page)
+  await rows(page).first().locator('[data-column="score"]').click()
+  await expect(page.locator('.gd-lanes')).toBeVisible()
+  await fits(app, page, 'game-summary-de')
+  await stop()
+})
+
+const day = 24 * 3_600_000
+/** Of last season, so that its minutes are not loaded beforehand. */
+const older = (days: number) => mid(12_000, { patch: '15.20', startedAt: Date.now() - days * day })
+
+test('@spec GAME-001.S7 GAME-006.S1 GAME-006.S2 GAME-006.S4 GAME-006.S5 GAME-006.S6 GAME-008.S6 the minutes of an older game come by themselves', async () => {
+  test.setTimeout(100_000)
+  const { riot, page, stop } = await withGames([older(104), older(103), older(102), older(100), mid(13_000, { minutes: 14 })], undefined, { withGold: false })
+  await choosePeriod(page, 'all')
+  await expect(rows(page)).toHaveCount(5)
   riot.fault = (_, path) => (path.endsWith('/timeline') ? { status: 500 } : undefined)
-  await button(page, 'game.minutes.load').click()
-  await expect(page.getByText(say('game.minutes.failed'))).toBeVisible({ timeout: 20_000 })
-  riot.fault = undefined
+  await rows(page).nth(1).locator('[data-column="score"]').click()
+  // Everything else is there meanwhile.
+  await expect(sums(page).getByText(say('game.minutes.asking'))).toBeVisible()
+  await expect(teams(page).locator('tr.gd-me')).toBeVisible()
+  await expect(sums(page).getByText(say('game.minutes.failed'))).toBeVisible({ timeout: 20_000 })
   const before = riot.courseRequests().length
+  await pick(page, 'game.view', 'game.view.time')
+  await expect(page.getByText(say('game.minutes.failed'))).toBeVisible()
+  await page.waitForTimeout(900)
+  expect(riot.courseRequests().length).toBe(before)
+  riot.fault = undefined
   await button(page, 'data.tryAgain').click()
   await expect(field(page)).toBeVisible()
   await expect(graph(page).getByRole('heading')).toBeFocused()
   expect(riot.courseRequests().length).toBe(before + 1)
 
-  // Riot has none of the other one.
+  // The next one is only passed by, and Riot has none of the one after it.
   riot.fault = (_, path) => (path.endsWith('/timeline') ? { status: 404 } : undefined)
   await button(page, 'game.older').click()
-  await button(page, 'game.minutes.load').click()
+  await button(page, 'game.older').click()
   await expect(page.getByText(say('game.minutes.gone'))).toBeVisible()
-  await expect(button(page, 'game.minutes.load')).toHaveCount(0)
-  // The first one is still there.
+  expect(riot.courseRequests().length).toBe(before + 2)
+  await expect(button(page, 'data.tryAgain')).toHaveCount(0)
+  // The first one is still there, without a request.
+  await button(page, 'game.newer').click()
   await button(page, 'game.newer').click()
   await expect(field(page)).toBeVisible()
+  await pick(page, 'game.view', 'game.view.teams')
+  await expect(sums(page).locator('.rift')).toBeVisible()
+  expect(riot.courseRequests().length).toBe(before + 2)
+  // "One value" needs no minutes.
+  await pick(page, 'game.view', 'game.view.bars')
+  for (let i = 0; i < 3; i++) await button(page, 'game.older').click()
+  await page.waitForTimeout(900)
+  expect(riot.courseRequests().length).toBe(before + 2)
   await stop()
 })
 
 test('@spec GAME-006.S2 GAME-006.S5 the page is left before Riot answers, and a fault in the app itself', async () => {
-  const day = 24 * 3_600_000
-  const older = (days: number) => mid(12_000, { patch: '15.20', startedAt: Date.now() - days * day })
   const { riot, app, page, stop } = await withGames([older(102), older(100), mid(13_000, { minutes: 14 })], undefined, { withGold: false })
   await choosePeriod(page, 'all')
   await expect(rows(page)).toHaveCount(3)
-  await rows(page).nth(1).locator('[data-column="score"]').click()
-  await pick(page, 'game.view', 'game.view.time')
   riot.slow = 2_500
-  await button(page, 'game.minutes.load').click()
-  await expect(button(page, 'game.minutes.asking')).toBeDisabled()
-  await pick(page, 'game.view', 'game.view.teams')
-  await pick(page, 'game.view', 'game.view.time')
-  // It comes by itself, without another click.
-  await expect(button(page, 'game.minutes.load')).toBeVisible()
-  await expect(field(page)).toBeVisible({ timeout: 15_000 })
+  await rows(page).nth(1).locator('[data-column="score"]').click()
+  await expect.poll(() => riot.courseRequests().length).toBe(1)
+  await leaveTab(page)
+  await tabs(page).first().getByRole('button').first().click()
+  // It comes by itself, without a second request.
+  await expect(sums(page).locator('.rift')).toBeVisible({ timeout: 15_000 })
   expect(riot.courseRequests()).toHaveLength(1)
 
   riot.slow = 0
-  await button(page, 'game.older').click()
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('loadMinutes')
     ipcMain.handle('loadMinutes', () => {
       throw new Error('A fault made by the test')
     })
   })
-  await button(page, 'game.minutes.load').click()
+  await button(page, 'game.older').click()
   await expect(page.getByText(say('game.minutes.failed'))).toBeVisible()
   await expect(button(page, 'data.tryAgain')).toBeEnabled()
   await stop()

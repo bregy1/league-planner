@@ -310,6 +310,8 @@
   "maths.game.s.difference.in": "{{gold}} gegen deine üblichen {{usual}}",
   "maths.game.s.lead": "Vorsprung bei 15 Minuten",
   "maths.game.s.lead.in": "{{ours}} Gold von euch fünf gegen {{theirs}}",
+  "maths.game.s.lane": "Deine Lane bei 15 Minuten",
+  "maths.game.s.lane.in": "{{mine}} Gold gegen {{theirs}}, weit vorn ab {{far}}",
   "maths.pool.not.1": "Das Matchup: das ist deine WR gegen einen Durchschnittsgegner.",
   "maths.pool.not.2": "Mit wem du gespielt hast, und ob dein Schnitt in einer anderen Elo entstand.",
   "maths.pool.not.3": "Skill: kaum jemand hat genug Spiele, um Champions zu trennen. 20 Spiele mit 63 % gingen mit 53.8 % ± 3.4 weiter.",
@@ -507,5 +509,7 @@
   "maths.n.strMet": "Gegner: Spiele, bis einer aufgeführt wird · Durchschnittsspiele dazu · Gold bei 15, das so viel wiegt wie 1 WR-Punkt.",
   "maths.n.strMet.value": "{{a}} · {{b}} · {{c}} Gold",
   "maths.n.gameUsual": "Andere Spiele, aus denen dein üblicher Wert entsteht, höchstens und mindestens.",
-  "maths.n.gameUsual.value": "{{a}} · {{b}}"
+  "maths.n.gameUsual.value": "{{a}} · {{b}}",
+  "maths.n.gameLane": "Gold, ab dem eine Lane bei 15 Minuten vorn und weit vorn ist, und dasselbe für Bot mit zwei Spielern.",
+  "maths.n.gameLane.value": "{{a}} · {{b}}, Bot {{c}} · {{d}}"
 }

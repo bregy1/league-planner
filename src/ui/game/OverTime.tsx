@@ -1,55 +1,38 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { hasLanes, opponentOf, type GameDetail, type GamePlayer } from '../../core/game'
-import type { Account } from '../../core/types'
-import { highest, leadOver, minuteOf, MINUTE_VALUES, readings, scaleOf, SIDES_OF_LEAD, type Minutes, type Moment } from '../../core/minutes'
+import { highest, leadOver, minuteOf, MINUTE_VALUES, readings, scaleOf, SIDES_OF_LEAD, type Moment } from '../../core/minutes'
 import { decimal, wholeNumber } from '../time'
-import { useAnswer } from '../useAnswer'
+import { NoMinutes } from './NoMinutes'
 import { Pick } from './Pick'
+import type { MinutesOfGame } from './useMinutes'
 import type { GameView } from './shown'
 
 interface Props {
-  /** Of the game in the list. */
-  id: string
   game: GameDetail
   me: GamePlayer
-  /** They are new whenever something was loaded. */
-  accounts: Account[]
+  minutes: MinutesOfGame
   chosen: GameView
   onChoose(change: Partial<GameView>): void
   locale: string
 }
 
 /** How the lead moved, minute by minute. Make it anew for another game. spec: GAME-005, GAME-006 */
-export function OverTime({ id, game, me, accounts, chosen, onChoose, locale }: Props) {
+export function OverTime({ game, me, minutes, chosen, onChoose, locale }: Props) {
   const { t } = useTranslation()
   const heading = useRef<HTMLHeadingElement>(null)
-  const [asked, setAsked] = useState<Minutes | null>()
-  const [asking, setAsking] = useState(false)
-  // Also when the page was left and opened again before Riot answered. spec: GAME-006.S2
-  const stored = useAnswer(() => window.api.getMinutes(id), [id, accounts])
-  const minutes = asked === undefined || stored?.state === 'stored' ? stored : asked
+  const { state: known, course, again } = minutes
   const pressed = useRef(false)
   useEffect(() => {
     // The button that had the keyboard is gone.
     if (pressed.current && document.activeElement === document.body) heading.current?.focus({ preventScroll: true })
     pressed.current = false
-  }, [asked])
-  if (minutes === undefined) return null
-
-  async function ask() {
-    setAsking(true)
-    // The app core has written down what went wrong.
-    const answer = await window.api.loadMinutes(id).catch((): Minutes => ({ state: 'failed' }))
-    pressed.current = true
-    setAsked(answer)
-    setAsking(false)
-  }
-
+  }, [known])
+  if (known === undefined) return null
   const lanes = hasLanes(game)
   const sides = lanes ? chosen.sides : 'teams'
-  const moments = minutes?.state === 'stored' ? leadOver(game, me, minutes.course, chosen.lead, sides) : []
-  const state = !minutes || (minutes.state === 'stored' && moments.length === 0) ? 'gone' : minutes.state
+  const moments = course ? leadOver(game, me, course, chosen.lead, sides) : []
+  const state = known === 'stored' && moments.length === 0 ? 'gone' : known
   const enemy = opponentOf(game, me)
   const names = sides === 'lane' ? { mine: me.champion.name, theirs: enemy!.champion.name } : { mine: t('game.own'), theirs: t('game.enemy') }
   return (
@@ -71,14 +54,13 @@ export function OverTime({ id, game, me, accounts, chosen, onChoose, locale }: P
           <Table {...{ moments, names, locale }} label={t(`game.lead.${chosen.lead}`)} />
         </>
       ) : (
-        <div className="gd-none">
-          <p role="status">{t(`game.minutes.${state}`)}</p>
-          {(state === 'open' || state === 'failed') && (
-            <button type="button" disabled={asking} onClick={() => void ask()}>
-              {t(asking ? 'game.minutes.asking' : state === 'open' ? 'game.minutes.load' : 'data.tryAgain')}
-            </button>
-          )}
-        </div>
+        <NoMinutes
+          state={state}
+          again={() => {
+            pressed.current = true
+            again()
+          }}
+        />
       )}
     </section>
   )
