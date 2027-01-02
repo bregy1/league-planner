@@ -1,5 +1,6 @@
-import type { ReactNode, Ref } from 'react'
+import { useEffect, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import { takeTitle } from './comparison/focus'
 import { PageSymbol } from './PageSymbol'
 import type { Page } from './Shell'
 
@@ -21,6 +22,7 @@ interface Props {
 export function PageName({ page, name: other, inside, onBack, heading, mark }: Props) {
   const { t } = useTranslation()
   const name = other ?? t(`nav.${page}`)
+  useEffect(takeTitle, [])
   return (
     <div className="pageName" data-page={page}>
       {onBack && (

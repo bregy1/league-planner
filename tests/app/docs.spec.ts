@@ -2,7 +2,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { lowContrast } from './contrast'
 import { dataFile, GOOD_KEY, connect, launch, newFolder, startFakeRiot, type Running } from './helpers'
-import { cutOff, openSolo, resize, say, showGerman, TEXTS } from './teamSeed'
+import { cutOff, openSolo, resize, say, seedTeams, showGerman, TEXTS, withSeed } from './teamSeed'
 
 let riot: Awaited<ReturnType<typeof startFakeRiot>>
 let running: Running | undefined
@@ -236,6 +236,7 @@ test('@spec SET-036.S1 SET-036.S2 SET-036.S4 SET-036.S5 SET-036.S6 what somebody
   await expect(how(page)).toHaveCount(0)
   await resize(app, 1366, 768)
   for (const [, id] of WISHES) await expect(wish(page, id)).toBeInViewport({ ratio: 1 })
+  await expect(topics(page).getByRole('button').last()).toBeInViewport({ ratio: 1 })
   await look(app, page, 'wishes-en-closed')
 
   await wish(page, 'counter').click()
@@ -277,7 +278,7 @@ test('@spec SET-036.S1 SET-036.S2 SET-036.S4 SET-036.S5 SET-036.S6 what somebody
   }
 })
 
-test('@spec SET-036.S3 a wish leads to the page it begins on, also in the other area, to its maths and to its tutorial', async () => {
+test('@spec SET-036.S3 SET-036.S7 a wish leads to the page it begins on, also in the other area, to its maths and to its tutorial', async () => {
   const { page } = await open()
   const docs = async () => {
     await entry(page, say('nav.docs')).click()
@@ -298,7 +299,57 @@ test('@spec SET-036.S3 a wish leads to the page it begins on, also in the other 
     await how(page).getByRole('button').first().click()
     await expect(title(page, say(`nav.${to}`))).toBeVisible()
     if (id === 'share') await expect(page.getByRole('heading', { name: say('sharing.title'), exact: true })).toBeFocused()
+    // The keyboard goes on from the page, and does not begin at the top of the window.
+    await expect.poll(() => page.evaluate(() => document.activeElement!.closest('.page') !== null), id).toBe(true)
   }
+})
+
+/** Opens the page of a wish, and looks for what its steps name there. */
+async function begin(page: Page, id: string, ...names: string[]) {
+  await entry(page, say('nav.docs')).click()
+  await topic(page, say('docs.topic.wishes')).click()
+  if ((await wish(page, id).getAttribute('aria-expanded')) === 'false') await wish(page, id).click()
+  const steps = (await how(page).getByRole('listitem').allTextContents()).join(' ')
+  for (const name of names) expect(steps, id).toContain(`"${say(name)}"`)
+  await how(page).getByRole('button').first().click()
+  await expect(how(page)).toHaveCount(0)
+  for (const name of names) await expect(main(page).getByText(say(name)).filter({ visible: true }).first(), `${id}: ${name}`).toBeVisible()
+}
+
+test('@spec SET-036.S4 what the steps name is there on the page the wish opens, also with nothing entered', async () => {
+  const { page } = await open()
+  await openSolo(page, say('nav.docs'))
+  await begin(page, 'start', 'settings.key.replace')
+  const key = main(page).locator('section.panel').filter({ has: page.getByRole('heading', { name: say('settings.key.title'), exact: true }) })
+  await key.getByRole('button', { name: say('settings.key.replace'), exact: true }).click()
+  await expect(key.getByRole('button', { name: say('setup.key.submit'), exact: true })).toBeVisible()
+  // Its first step is in the tutorial, its third on the profile.
+  await entry(page, say('nav.docs')).click()
+  await how(page).getByRole('button').last().click()
+  await expect(tutorial(page).getByRole('button', { name: say('setup.link'), exact: true })).toBeVisible()
+  await entry(page, say('nav.overview')).click()
+  await expect(side(page).getByRole('button', { name: say('account.add'), exact: true })).toBeVisible()
+
+  await begin(page, 'friend', 'guests.lookUp', 'guests.lookUp.submit')
+  await begin(page, 'team', 'teams.own.enter', 'teams.new')
+})
+
+test('@spec SET-036.S4 the steps of the draft lead into an open match', async () => {
+  const players = (...names: string[]) => (['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const).map((role, i) => ({ name: names[i]!, role, games: [] }))
+  const { page, stop } = await withSeed((folder, riot) =>
+    seedTeams(folder, riot, [
+      { kind: 'own', name: 'Us', players: players('Alder', 'Birch', 'Cedar', 'Douglas', 'Elm') },
+      { kind: 'enemy', name: 'Them', inDays: null, players: players('Flint', 'Garnet', 'Hematite', 'Iolite', 'Jasper') },
+    ]),
+  )
+  await page.getByRole('button', { name: say('nav.team'), exact: true }).click()
+  await begin(page, 'draft', 'matches.foe', 'matches.new')
+  await main(page).getByRole('combobox', { name: say('matches.foe'), exact: true }).selectOption('Them')
+  await main(page).getByRole('button', { name: say('matches.new'), exact: true }).click()
+  await expect(main(page).getByRole('button', { name: say('live.set'), exact: true })).toBeVisible()
+  // With five in each team there is nobody to choose, as the second step says.
+  await expect(main(page).getByText(say('match.who.plays'))).toHaveCount(0)
+  await stop()
 })
 
 test('@spec SET-032.S4 where the data is, with the folder in use and a button that opens it', async () => {

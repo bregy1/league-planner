@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TOPICS as MATHS, type Topic as MathsTopic } from '../../core/maths'
 import type { Status, SyncState } from '../../core/types'
-import { isFocusLost } from '../comparison/focus'
+import { isFocusLost, titleIsNext } from '../comparison/focus'
 import { TUTORIALS, TutorialText, type Place, type Tutorial } from '../docs/Tutorial'
 import { Wishes } from '../docs/Wishes'
 import { Topic } from '../maths/Topic'
@@ -50,6 +50,10 @@ export function Docs({ status, sync, locale, folder, onOpen, onPage }: Props) {
     document.querySelector('.page')?.scrollTo({ top: 0 })
     list.current?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
   }, [topic])
+  const leave = (page: Page) => {
+    titleIsNext()
+    onPage(page)
+  }
   const entry = (id: Id, name: string) => (
     <button key={id} type="button" aria-pressed={id === topic} onClick={() => choose(id)}>
       {name}
@@ -74,7 +78,7 @@ export function Docs({ status, sync, locale, folder, onOpen, onPage }: Props) {
           ))}
         </div>
         {topic === 'wishes' ? (
-          <Wishes onPage={onPage} onPlace={onOpen} onTopic={choose} />
+          <Wishes onPage={leave} onPlace={onOpen} onTopic={choose} />
         ) : isTutorial(topic) ? (
           <TutorialText key={topic} id={topic} folder={folder} onOpen={onOpen} />
         ) : (

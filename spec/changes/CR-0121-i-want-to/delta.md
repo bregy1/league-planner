@@ -13,6 +13,7 @@
   - **S4** Given a step that names a page or a button, then the name is the one the app shows there, in the language in use.
   - **S5** Given no account, no team and no internet, then the list is complete all the same.
   - **S6** Given a wish was open, when the player comes back to the page, then it is still open.
+  - **S7** Given a button of a wish that led to another page, then the keyboard goes on from that page, also where its numbers take a moment.
 - **Depends on:** SET-032
 
 ## MODIFIED

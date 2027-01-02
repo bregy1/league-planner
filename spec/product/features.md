@@ -108,8 +108,8 @@ Specified in `live-game.md` and built as the page "Live game" (CR-0117), once th
 - Own note and record for the lane opponent — MVP
 - Works from the game itself if Riot's service does not answer (champions only, no ranks) — later
 - **The lobby at a glance**, above all for flex and ranked 5v5 (boss, 2026-12-28), in two steps:
-  1. A button that opens one page in the browser with all players of the lobby (multi-search) — later, can come with slice 6
-  2. A summary of all players inside the app: rank, most played champions, recent form. It has to be there within seconds — later
+  1. A button that opens one page in the browser with all players of the lobby (multi-search) — CR-0117
+  2. A summary of all players inside the app: rank, most played champions, recent form. It has to be there within seconds — CR-0117
 - **Champion select streamed into the app** (boss, 2026-12-31, "the breaking feature"): picks and bans come in by themselves, and Counter pick and Blind pick use them, shown by a "live game" icon that can be ticked off. Noted only, see `notes/2026-12-31-live-game-solo.md` — later
 
 **To check before the lobby is specified:**
@@ -120,17 +120,17 @@ Specified in `live-game.md` and built as the page "Live game" (CR-0117), once th
 
 ## TEAM — Teams
 
-- An activation code for each person, handed out by the boss and entered once in the settings; one person can be blocked (boss, 2027-01-01; ADR-0015) — next
-- **Shared data, no own server** (boss, 2026-12-28): the matches of the team are in one online database, which every app reaches by itself. Whoever has entered a Riot key loads and writes, everybody else reads; one key is enough for the team. The database is Neon (ADR-0008) — later
-- **The database is a cache** (boss, 2026-12-28): apps calculate everything themselves. Every app keeps a local copy of what it uses and of what its player typed in, so the database can be emptied or moved without a loss. Everything in it has a version of its format and the time it was loaded — later
-- **Loaded on demand, no regular job** (boss, 2026-12-28): only accounts somebody looks at are loaded — later
+- An activation code for each person, handed out by the boss and entered once in the settings; one person can be blocked (boss, 2027-01-01; ADR-0015) — CR-0075
+- **Shared data, no own server** (boss, 2026-12-28): the matches of the team are in one online database, which every app reaches by itself. Whoever has entered a Riot key loads and writes, everybody else reads; one key is enough for the team. The database is Neon (ADR-0008) — CR-0075, CR-0084, CR-0085
+- **The database is a cache** (boss, 2026-12-28): apps calculate everything themselves. Every app keeps a local copy of what it uses and of what its player typed in, so the database can be emptied or moved without a loss. Everything in it has a version of its format and the time it was loaded — CR-0084, CR-0085
+- **Loaded on demand, no regular job** (boss, 2026-12-28): only accounts somebody looks at are loaded — CR-0071
   - An account that was never loaded, or is outdated when somebody opens it, becomes an update request in the database, once per account, whoever asks. The page shows what there is and how old it is
   - Outdated means last checked more than two hours ago (boss, 2027-01-01, before: 24 hours). A match never changes, so it is never loaded again
   - **The own accounts and the own team are refreshed by themselves** every two hours, and an account that somebody opens on several days in a row once a day for a few more days (boss, 2027-01-01) — CR-0071
-- **Loading for the others** (boss, 2026-12-28 and 2027-01-01): an app with a Riot key loads the open requests by itself; only before a big load it asks, with the number of accounts and the time it will take — later
+- **Loading for the others** (boss, 2026-12-28 and 2027-01-01): an app with a Riot key loads the open requests by itself; only before a big load it asks, with the number of accounts and the time it will take — CR-0086
   - All of them, a selection, or later; can be paused, goes on where it stopped, also after a restart, and can be cancelled
   - If the key has expired, the question asks for a new one first
-- **Nothing is deleted from the shared database** as long as there is room (boss, 2026-12-28) — later
+- **Nothing is deleted from the shared database** as long as there is room (boss, 2026-12-28) — CR-0084
 - Registered team mates are known players in the sense of SCOUT: a dropped name brings all their accounts — later
 - Everybody in the team sees everything of everybody, except private notes — later
 - Overview of the own team, also without an opponent — later
@@ -142,17 +142,17 @@ Specified in `live-game.md` and built as the page "Live game" (CR-0117), once th
   - What do we ban? · What do we draft botlane? (also jungle and mid, top and jungle) · How do we counter X? (the lane first, then help from other roles) · What do we pick first? · Where are they thin? · What could they ban from us? · What is left for the next game?
 - Who can play what, by player and role — later
 - **Draft tool inside a match** (boss, 2026-12-28; mockup `matches.html`): looks like the champion select, roles by themselves, fearless unless switched off, live advice for picks and bans, silent where the numbers say nothing — next, see `draft.md` from DRAFT-009 on and ADR-0009
-- **Picking section** (boss, 2026-12-28), becomes part of the draft tool: enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — later
+- **Picking section** (boss, 2026-12-28), becomes part of the draft tool: enter the bans and picks of both teams as they happen in the League client, choose the role to pick next, and get the best champions for it — built, see `draft.md`
   - Out of the pool of the player in that role, against all enemies picked so far, without the banned and taken champions
   - Suggestions for the own bans, from the pools of the enemy team (SCOUT) and what is hard for the own one; replaces the page "Bans" the solo part had until CR-0010
-- Every suggestion shows its parts (lane, other enemies, own team, player) and "good into 3 of 5" — later
+- Every suggestion shows its parts (lane, other enemies, own team, player) and "good into 3 of 5" — built, see `draft.md`
 - Plain warnings: only magic damage, no front line, champion hardly played — later
-- Champions used in earlier games of a series are blocked (fearless draft) — later
+- Champions used in earlier games of a series are blocked (fearless draft) — built, see `draft.md`
 
 ## MATCH — Matches
 
 - **Page Matches in place of Draft** (boss, 2026-12-28; mockup `matches.html`): two teams, a date, Alpine or Prime League, with or without a draft, any number of games, kept until deleted — next, see `matches.md`
-- More statistics about the games of the team only — later
+- More statistics about the games of the team only — CR-0107, CR-0120
 - **Matches and teams from the leagues:** see IMP
 
 ## SCOUT — Enemy team and comparison
@@ -183,9 +183,9 @@ For the matches in the Alpine League and the Prime League (boss, 2026-12-28). A 
 
 Specified on 2027-01-02, to be built after the other features (boss): `from-the-leagues.md`, decision ADR-0016.
 
-- **Alpine League:** our next match and the enemy team appear by themselves (boss, 2027-01-01) — later
-- **Prime League:** the copied page of a team gives its name and all members, the copied page of a match gives date, time and the five who play (boss, 2027-01-02) — later
-- Choose the five who play by hand, for teams with more than five players (boss, 2027-01-02) — later
+- **Alpine League:** our next match and the enemy team appear by themselves (boss, 2027-01-01) — CR-0114
+- **Prime League:** the copied page of a team gives its name and all members, the copied page of a match gives date, time and the five who play (boss, 2027-01-02) — CR-0114
+- Choose the five who play by hand, for teams with more than five players (boss, 2027-01-02) — CR-0114
 - Bans and picks of earlier matches from the pages of the Prime League — idea
 
 ## ASK — Ask an AI
@@ -220,16 +220,16 @@ Boss, 2026-12-31: "We also will have at some point to add the details for matche
 
 Its second part are the graphs. Boss, 2026-12-30: "game graphs, like gold earned or whatever … basically like in the league client, a big graph, with selectable sections". Everything needed is in the stored matches; the list of values and the ideas are in `notes/2026-12-30-game-graphs.md`. The mockup is `design/mockups/game.html`. Both parts are specified in `game.md` and built with CR-0095, the curves with CR-0096.
 
-- One game opened from a list of games: ten bars for one value, such as gold earned, damage to champions or damage to turrets — later
-- **One value at a time** (boss, 2026-12-30: "very rarely makes sense to select multiple infos"), with a quick switch between the values — later
-- Bars by size or in pairs by lane opponent; total, per minute or share of the team; single players can be left out — later
-- A mark for my own usual value on this champion — later
+- One game opened from a list of games: ten bars for one value, such as gold earned, damage to champions or damage to turrets — CR-0095
+- **One value at a time** (boss, 2026-12-30: "very rarely makes sense to select multiple infos"), with a quick switch between the values — CR-0095
+- Bars by size or in pairs by lane opponent; total, per minute or share of the team; single players can be left out — CR-0095
+- A mark for my own usual value on this champion — CR-0095
 
 The lead over the minutes in gold, XP and CS is the third view. Those of this season are stored with their course (ACC-014), so they need no new request; for an older game one request on a click, as long as Riot still has it (one year).
 
 ## REVW — Game review with AI
 
-- Review one finished game from its timeline, with the cost shown first — later
+- Review one finished game from its timeline, with the cost shown first — CR-0101, CR-0111
 - Explain a draft suggestion in words; the AI explains the numbers and never makes them up — later
 - **The moments that decided a game** (boss, 2027-01-02): a table of where the gold swung most and where the snowball began, with the fight or objective behind each. Made from the minutes and kills that the page of one game has already — built (CR-0119)
 - **Drop a replay file** (boss, 2027-01-02): a `.rofl` file opens its game with that table. The file says only how the game ended; the number in its name leads to the minutes at Riot, for a year. Worth it if it brings in scrims, which has to be tried with a real file first: `notes/2027-01-02-replay-files.md` — later
@@ -238,9 +238,9 @@ The lead over the minutes in gold, XP and CS is the third view. Those of this se
 
 For fun (boss, 2026-12-29). First meant as the very last feature, then moved up on the same day, because it needs no new data and touches nothing else: "safe and easy, so we squeeze it in, in parallel". The idea: "a summary of estimated play time … whatever makes sense and is a reality check".
 
-- A tab of its own for my own accounts: time played, time spent dead, kills, deaths, pentakills, turrets destroyed, gold collected, and what else is worth a smile — later
-- Worked out **only by a click**, never by itself; the page says when that was, and keeps the numbers until the next click. This last result is the only thing it stores — later
-- Funny texts beside the numbers, for deaths above all, such as "You died 1'204 times. The fountain knows your name." In both languages, several for each number, chosen by its size — later
+- A tab of its own for my own accounts: time played, time spent dead, kills, deaths, pentakills, turrets destroyed, gold collected, and what else is worth a smile — CR-0021, CR-0113
+- Worked out **only by a click**, never by itself; the page says when that was, and keeps the numbers until the next click. This last result is the only thing it stores — CR-0021
+- Funny texts beside the numbers, for deaths above all, such as "You died 1'204 times. The fountain knows your name." In both languages, several for each number, chosen by its size — CR-0021, CR-0113
 
 What is known today: all of these numbers stand in the matches the app stores anyway, so it costs no question to Riot. They hold only for the ranked games that are loaded, and the page has to say so.
 
@@ -250,8 +250,8 @@ The hours of all years and all modes are not estimated: Riot does not give them,
 
 At the end of the list (boss, 2026-12-30): "I want to add, at the end, normal and aram and arena overview. Since we have the reality check page now".
 
-- An overview of the own games in normals, ARAM and Arena — later
-- **They never count in the statistics by default** (boss, 2026-12-30): win rates, champion values, matchups and the advice for the draft go on with ranked games only — later
+- An overview of the own games in normals, ARAM and Arena — CR-0115
+- **They never count in the statistics by default** (boss, 2026-12-30): win rates, champion values, matchups and the advice for the draft go on with ranked games only — CR-0115
 
 What is known today: the app loads ranked games only, so these games have to be asked for in addition, one request for each; since CR-0059 "Load normals" does it. Arena has no lanes and more than two teams, so it needs its own numbers, such as the place.
 

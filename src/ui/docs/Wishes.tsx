@@ -71,7 +71,7 @@ export function Wishes({ onPage, onPlace, onTopic }: Props) {
         {GROUPS.map((group) => (
           <section key={group} className="panel flush" data-group={group} aria-label={t(`docs.wishes.${group}`)}>
             <header>
-              <h2>{t(`docs.wishes.${group}`)}</h2>
+              <h3>{t(`docs.wishes.${group}`)}</h3>
             </header>
             <ul>
               {WISHES[group].map((wish) => {
