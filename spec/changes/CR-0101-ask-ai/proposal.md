@@ -1,6 +1,6 @@
 # CR-0101 A section to chat with the own AI
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** The own AI can be asked anything from inside the app, with the numbers of the app already in the question.
 
 ## Why
@@ -34,3 +34,4 @@ ADDED ASK-009 to ASK-013. What the AI looks up by itself comes with the next cha
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it on 2027-01-01 and saw the mockup
+- 2027-01-02 verified

@@ -1,6 +1,6 @@
 # CR-0102 Strengths in words
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** SCR-strengths says in sentences what the games clearly show, with a tip for each.
 
 ## Why
@@ -37,3 +37,4 @@ ADDED STAT-046.
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it
+- 2027-01-02 verified
