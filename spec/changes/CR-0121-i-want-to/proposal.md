@@ -1,6 +1,6 @@
 # CR-0121 "I want to …" in the docs
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** somebody who knows what they want, but not where it is, finds the way in a few words and one click.
 
 ## Why
@@ -34,3 +34,4 @@ The boss, 2026-12-29: "For the final docs we will make, we organise it against u
 ## History
 
 - 2027-01-02 opened and approved: on the list of the boss since 2026-12-29, who wants the work to go on
+- 2027-01-02 verified
