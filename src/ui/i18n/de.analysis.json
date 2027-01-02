@@ -148,5 +148,7 @@
   "only.said.mastery": "Die Champions mit der meisten Mastery stehen zuerst",
   "only.none": "keine Ranked-Spiele",
   "only.meaning": "Nur durch Mastery bekannt: Kein Ranked-Spiel dieser Saison ist gespeichert. Die Mastery sagt nicht, in welcher Rolle.",
+  "only.elsewhere": "{{games}} als {{role}}",
+  "only.elsewhere.meaning": "Viel Mastery, und kein Spiel in dieser Rolle unter den gespeicherten Ranked-Spielen dieser Saison.",
   "only.legend": "Gestrichelt: {{n}} Mastery oder mehr, aber keine Ranked-Spiele in dieser Saison. Die Rolle ist nicht bekannt."
 }

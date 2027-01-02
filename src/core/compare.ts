@@ -4,7 +4,7 @@ import { ROLES, type Role } from './match'
 import { estimateOf, weigh } from './pool'
 import { rankValue } from './rank'
 import { FEW, type Game } from './stats'
-import { FEW_IN_ROLE, TEAM_FIRST, type Answer, type Answered, type Ban, type BanValue, type ChampionUse, type ComparisonPage, type Lane, type LanePlayer, type OnlyMastery, type OurChampion, type TeamAccount, type TheirChampion } from './team'
+import { FEW_IN_ROLE, TEAM_FIRST, type Answer, type Answered, type Ban, type BanValue, type ChampionUse, type ComparisonPage, type Lane, type LanePlayer, type OnlyMastery, type PlayedElsewhere, type OurChampion, type TeamAccount, type TheirChampion } from './team'
 import { TIE, type Champion, type Rank } from './types'
 
 export interface ComparePlayer {
@@ -301,7 +301,23 @@ function onlyMastery({ player, stage }: PlayerSide, champions: CompareInput['cha
       const champion = champions.get(id)
       return champion && !played.has(id) && mastery >= ONLY_MASTERY ? [{ champion, mastery }] : []
     })
-    .sort((a, b) => b.mastery - a.mastery || a.champion.name.localeCompare(b.champion.name))
+    .sort(byMastery)
+}
+const byMastery = (a: OnlyMastery, b: OnlyMastery) => b.mastery - a.mastery || a.champion.name.localeCompare(b.champion.name)
+
+/** spec: SCOUT-012.S18 */
+function elsewhere({ player, role, stage }: PlayerSide, champions: CompareInput['champions']): PlayedElsewhere[] {
+  if (stage === 'mastery') return []
+  const here = new Set(player.games.flatMap((game) => (game.role === role ? [game.champion.id] : [])))
+  return [...player.mastery]
+    .flatMap(([id, mastery]) => {
+      const [champion, games] = [champions.get(id), player.games.filter((game) => game.champion.id === id)]
+      if (!champion || here.has(id) || games.length === 0 || mastery < ONLY_MASTERY) return []
+      const inRole = (each: Role) => games.filter((game) => game.role === each).length
+      const most = ROLES.toSorted((a, b) => inRole(b) - inRole(a))[0]!
+      return [{ champion, mastery, games: games.length, role: inRole(most) > 0 ? most : null }]
+    })
+    .sort(byMastery)
 }
 
 function lanePlayer(side: PlayerSide, champions: CompareInput['champions']): LanePlayer {
@@ -322,6 +338,7 @@ function lanePlayer(side: PlayerSide, champions: CompareInput['champions']): Lan
     average: round(side.average),
     also: alsoPlays(side),
     onlyMastery: onlyMastery(side, champions),
+    elsewhere: elsewhere(side, champions),
   }
 }
 

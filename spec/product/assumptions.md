@@ -399,3 +399,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-433 | The jungle has its own line and no lane on the map, like in the draft | The lead of a jungler is not won in a lane, but it is part of the picture | Small |
 | A-434 | The three columns that left the table are still under "One value" | The boss does not need them at the first look, and there they take no width | Small |
 | A-435 | "Win" and "Loss" on the page of a game are green and red like the rows of the lists, no longer blue and red | The same game should not change its colour when it is opened | Small |
+| A-436 | "High mastery" also lists champions of 200,000 points and more that were played in another role only, with that role and the games | The boss misses champions there that were not played lately, and a game in another role hid them altogether | Small: leave them out |

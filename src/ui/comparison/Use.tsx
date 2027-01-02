@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { ButtonHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ChampionUse } from '../../core/team'
+import type { ChampionUse, PlayedElsewhere } from '../../core/team'
 import { FEW, type Held } from '../../core/types'
 import { Portrait } from '../Champion'
 import { HeldMark } from '../HeldMark'
@@ -11,15 +11,13 @@ import { useNow } from '../useNow'
 import { points, show } from '../values'
 import { HIGH, isHigh, isMany } from './marks'
 
-/** One row of a player: a champion that was played, or one that is known by its mastery only. */
-export type Row = { champion: ChampionUse['champion']; mastery: number | null; use: ChampionUse | null; held?: Held }
+/** One row of a player: a champion that was played, one that is known by its mastery only, or one of another role. */
+export type Row = { champion: ChampionUse['champion']; mastery: number | null; use: ChampionUse | null; held?: Held; elsewhere?: Pick<PlayedElsewhere, 'games' | 'role'> }
 
 interface Props {
   row: Row
   /** The games are still to come (SCOUT-013). */
   byMastery: boolean
-  /** Something else is looked for. spec: SCOUT-012.S11 */
-  faded: boolean
   /** The pointer or the keyboard is on the same champion on the other side. spec: SCOUT-012.S16 */
   twin: boolean
   /** One line with columns; this share of the games fills the bar. Without it two short lines. spec: SCOUT-012.S15 */
@@ -31,25 +29,26 @@ interface Props {
 }
 
 /** One champion of a player. spec: SCOUT-012.S1, SCOUT-012.S4, SCOUT-012.S9, SCOUT-012.S12, SCOUT-012.S14 */
-export function Use({ row: { champion, mastery, use, held }, byMastery, faded, twin, full, button, now, attempt, locale }: Props) {
+export function Use({ row: { champion, mastery, use, held, elsewhere }, byMastery, twin, full, button, now, attempt, locale }: Props) {
   const { t } = useTranslation()
   const played = byMastery ? null : use
   const winRate = played && show(t, locale, 'winRate', played.winRate, 0)
   const games = played && t('stat.games', count(locale, played.games))
+  const unplayed = !use && withoutUse(t, elsewhere, locale)
   const spoken = [
     champion.name,
     held && t(`pool.status.${held}`),
     use?.oneTrick && t('over.otp.spoken'),
     games,
     winRate && t('comparison.use.won', { share: winRate }),
-    !use && t('only.none'),
+    unplayed,
     mastery !== null && t('comparison.use.mastery', { n: points(t, locale, mastery) }),
   ]
-  const look = [full === undefined ? 'ov-use' : 'ov-use line', !use && 'only', played?.few && 'few', faded && 'faded', twin && 'twin']
+  const look = [full === undefined ? 'ov-use' : 'ov-use line', !use && 'only', played?.few && 'few', twin && 'twin']
   const many = played && isMany(played) ? 'high' : undefined
   const high = isHigh({ mastery }) ? 'high' : undefined
   return (
-    <Tip className={look.filter(Boolean).join(' ')} label={spoken.filter(Boolean).join(', ')} text={use ? aboutOf(t, use, byMastery, locale, now) : t('only.meaning')} {...button}>
+    <Tip className={look.filter(Boolean).join(' ')} label={spoken.filter(Boolean).join(', ')} text={use ? aboutOf(t, use, byMastery, locale, now) : t(elsewhere ? 'only.elsewhere.meaning' : 'only.meaning')} {...button}>
       <span className="ov-face">
         <Portrait champion={champion} attempt={attempt} />
       </span>
@@ -68,7 +67,7 @@ export function Use({ row: { champion, mastery, use, held }, byMastery, faded, t
               <span className={many}>{games}</span> · {winRate}
             </span>
           ) : (
-            !use && <span>{t('only.none')}</span>
+            unplayed && <span>{unplayed}</span>
           )}
           {mastery !== null && <span className={high}>◆ {points(t, locale, mastery)}</span>}
         </span>
@@ -83,13 +82,20 @@ export function Use({ row: { champion, mastery, use, held }, byMastery, faded, t
               <span>{winRate}</span>
             </>
           ) : (
-            <span className="ov-none">{!use && t('only.none')}</span>
+            <span className="ov-none">{unplayed}</span>
           )}
           <span className={high}>{points(t, locale, mastery)}</span>
         </>
       )}
     </Tip>
   )
+}
+
+/** What is known in place of games in this role. spec: SCOUT-012.S12, SCOUT-012.S18 */
+export function withoutUse(t: TFunction, elsewhere: Row['elsewhere'], locale: string): string {
+  if (!elsewhere) return t('only.none')
+  const games = t('stat.games', count(locale, elsewhere.games))
+  return elsewhere.role ? t('only.elsewhere', { games, role: t(`role.${elsewhere.role}`) }) : games
 }
 
 export function useAbout(use: ChampionUse, byMastery: boolean, locale: string): string {

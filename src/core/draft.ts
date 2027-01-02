@@ -79,7 +79,7 @@ export const withHeld = (lanes: Lane[], held: ReadonlyMap<number, Held>): Lane[]
       const best = answers.find((answer) => !answer.held)
       return { ...use, answers: answers.map((answer) => ({ ...answer, tie: answer !== best && !answer.few && !answer.held && round(best!.total - answer.total) < TIE })) }
     })
-    return { ...lane, us: { ...lane.us, onlyMastery: marked(lane.us.onlyMastery) }, ours: marked(lane.ours), theirs }
+    return { ...lane, us: { ...lane.us, onlyMastery: marked(lane.us.onlyMastery), elsewhere: marked(lane.us.elsewhere) }, ours: marked(lane.ours), theirs }
   })
 
 /** Champions of ours that are left and played enough to be judged. */

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ChampionUse, LanePlayer, OnlyMastery, OurChampion, TheirChampion } from '../../core/team'
+import type { ChampionUse, LanePlayer, OnlyMastery, OurChampion, PlayedElsewhere, TheirChampion } from '../../core/team'
 import type { Held } from '../../core/types'
 import { Artwork, Portrait } from '../Champion'
 import { called, isOpen, usesOf } from '../comparison/chosen'
@@ -8,6 +8,7 @@ import { Accounts, Against, Answers, Good, Help, Takes } from '../comparison/Det
 import { isFocusLost } from '../comparison/focus'
 import { sortUses, USE_COLUMNS, type UseColumn } from '../comparison/sortUses'
 import { useAbout } from '../comparison/Ten'
+import { withoutUse } from '../comparison/Use'
 import { usePlayer, type PlayerPage } from '../comparison/useAnalysis'
 import { HeldMark } from '../HeldMark'
 import { pictureAttempt } from '../PageBar'
@@ -129,7 +130,7 @@ interface ShownProps {
 function Shown({ found: { page, lane }, open: { side, champion }, player, onTeams, onChoose, attempt, locale }: ShownProps) {
   const { t } = useTranslation()
   const uses = usesOf(lane, side)
-  const only = player.onlyMastery.find((each) => each.champion.id === champion)
+  const only: OnlyMastery | PlayedElsewhere | undefined = [...player.onlyMastery, ...player.elsewhere].find((each) => each.champion.id === champion)
   // The one that was chosen can have gone, for example with another role. spec: SCOUT-023.S1
   const use = only ? undefined : (uses.find((each) => each.champion.id === champion) ?? uses[0])
   const rows = [...uses, ...player.onlyMastery]
@@ -202,8 +203,10 @@ interface UseProps {
 }
 
 /** A champion without a ranked game: only its points are known. spec: SCOUT-012.S14, SCOUT-023.S6 */
-function LargeByMastery({ only: { champion, mastery, held }, attempt, locale }: { only: OnlyMastery; attempt: string; locale: string }) {
+function LargeByMastery({ only, attempt, locale }: { only: OnlyMastery | PlayedElsewhere; attempt: string; locale: string }) {
   const { t } = useTranslation()
+  const { champion, mastery, held } = only
+  const elsewhere = 'games' in only ? only : undefined
   return (
     <div className="pl-shot">
       <Artwork key={champion.id} champion={champion} attempt={attempt} />
@@ -211,8 +214,8 @@ function LargeByMastery({ only: { champion, mastery, held }, attempt, locale }: 
         <h2>
           {champion.name} <HeldMark held={held} />
         </h2>
-        <p>{[t('only.none'), t('comparison.use.mastery', { n: points(t, locale, mastery) })].join(' · ')}</p>
-        <p className="pl-about">{t('only.meaning')}</p>
+        <p>{[withoutUse(t, elsewhere, locale), t('comparison.use.mastery', { n: points(t, locale, mastery) })].join(' · ')}</p>
+        <p className="pl-about">{t(elsewhere ? 'only.elsewhere.meaning' : 'only.meaning')}</p>
       </div>
     </div>
   )

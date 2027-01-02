@@ -99,7 +99,7 @@ const use = (name: string, change: Partial<ChampionUse> = {}): ChampionUse => ({
   ...change,
 })
 
-it('@spec SCOUT-012.S10 SCOUT-012.S11 what stays bright: 40 games, 200,000 mastery points, one-tricks and what both play', () => {
+it('@spec SCOUT-012.S10 SCOUT-012.S11 what the filters show: 40 games, 200,000 mastery points, one-tricks and what both play', () => {
   const kept = (change: Partial<ChampionUse>) => MARKED.filter((mark) => isMarked(use('Darius', change), mark))
   expect(kept({ games: 39, mastery: 199_999 })).toEqual(['all'])
   expect(kept({ games: 40, mastery: 200_000 })).toEqual(['all', 'many', 'mastery'])

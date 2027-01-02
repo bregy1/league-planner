@@ -7,7 +7,7 @@ import type { TeamPage } from './Shell'
 
 export type Side = 'them' | 'us'
 
-/** Which champions stay bright on SCR-facts (SCOUT-012.S11). */
+/** Which champions the part "players" of SCR-facts shows (SCOUT-012.S11). */
 export const MARKED = ['all', 'oneTrick', 'many', 'mastery', 'both'] as const
 export type Marked = (typeof MARKED)[number]
 

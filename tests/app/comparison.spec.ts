@@ -104,8 +104,9 @@ const answers = (name: string) => say('comparison.answers', { name })
 const back = (page: Page) => page.getByRole('button', { name: say('nav.back') })
 const tabRow = (page: Page) => page.getByRole('navigation', { name: say('tabs.label') })
 
-test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S6 SCOUT-012.S7 SCOUT-012.S9 SCOUT-012.S10 SCOUT-012.S11 ten players at a glance', async () => {
-  const { app, page, stop } = await seedMatch([LATER, ENEMY, OWN])
+test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S6 SCOUT-012.S7 SCOUT-012.S9 SCOUT-012.S10 SCOUT-012.S11 SCOUT-012.S18 ten players at a glance', async () => {
+  const withMastery = ENEMY.players.map((player) => (player.name === 'Nebelhorn' ? { ...player, mastery: { [ZED]: 250_000 } } : player))
+  const { app, page, stop } = await seedMatch([LATER, { ...ENEMY, players: withMastery }, OWN])
   await openAnalysis(page, 'players', 'Alpenfalken')
 
   // With the day of the match and the way there.
@@ -158,25 +159,32 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   expect(Number(await weight('Quarz', 'Viktor'))).toBeGreaterThan(Number(await weight('Granitkopf', 'Darius')))
   await shoot(app, page, 'overview')
 
-  // What is looked for stays bright, everything else fades.
-  const bright = async () => {
-    // Away from the champions, because the one that is pointed at is bright.
-    await page.getByRole('heading', { level: 1 }).hover()
-    return board(page).getByRole('listitem').getByRole('button').evaluateAll((all) => all.filter((each) => getComputedStyle(each.querySelector('.ov-face')!).opacity === '1').map((each) => each.getAttribute('aria-label')!.split(',')[0]))
-  }
-  const every = await bright()
+  // Only what is looked for is there.
+  const shown = () => board(page).getByRole('listitem').getByRole('button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label')!.split(',')[0]))
+  const every = await shown()
+  const place = async () => ((await head(page, 'Quarz').boundingBox())!.y - (await head(page, 'Granitkopf').boundingBox())!.y)
+  const far = await place()
   await mark(page, 'many').click()
   await expect(mark(page, 'many')).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(bright).toEqual(['Viktor'])
+  await expect.poll(shown).toEqual(['Viktor'])
+  await expect(lane(page, 'Top')).toContainText(say('over.marks.nothing'))
+  // The place of every player stays.
+  expect(await place()).toBe(far)
   await mark(page, 'oneTrick').click()
-  await expect.poll(bright).toEqual(['Leona', 'Darius', 'Lux', 'Viktor'])
+  await expect.poll(shown).toEqual(['Leona', 'Darius', 'Lux', 'Viktor'])
   await mark(page, 'both').click()
-  await expect.poll(bright).toEqual(['Sylas', 'Lux', 'Ahri', 'Ahri', 'Sylas', 'Lux'])
+  await expect.poll(shown).toEqual(['Sylas', 'Lux', 'Ahri', 'Ahri', 'Sylas', 'Lux'])
   await shoot(app, page, 'overview-both')
   await mark(page, 'mastery').click()
-  await expect.poll(bright).toEqual([])
+  // Played in another role only: it is in no list without the filter.
+  await expect.poll(shown).toEqual(['Zed'])
+  await expect(champion(page, 'Nebelhorn', 'Zed')).toHaveText(/^Zed\s*5 games as Mid\s*◆ 250k$/)
+  await champion(page, 'Nebelhorn', 'Zed').click()
+  await expect(chosen(page)).toContainText('Zed')
+  await expect(page.getByRole('main')).toContainText(say('only.elsewhere.meaning'))
+  await closesTab(page).click()
   await mark(page, 'all').click()
-  await expect.poll(bright).toEqual(every)
+  await expect.poll(shown).toEqual(every)
 
   // Another enemy team.
   await page.getByLabel(say('ana.second')).selectOption({ label: 'Bergwoelfe' })
@@ -205,10 +213,10 @@ test('@spec SCOUT-012.S11 SCOUT-012.S15 SCOUT-012.S16 SCOUT-012.S17 NFR-ACC-001.
   await expect(buttons('Granitkopf')).toHaveCount(ALL_CHAMPIONS.length)
   await role(page, say('over.roles.all')).click()
   await expect(buttons('Granitkopf')).toHaveCount(ALL_CHAMPIONS.length)
-  // What is looked for is seen, although it is the last one of the list.
+  // What is looked for stands alone, although it is the last one of the list.
   await seen(page, 'Granitkopf', 'Leona').toBe(false)
   await mark(page, 'mastery').click()
-  await seen(page, 'Granitkopf', 'Leona').toBe(true)
+  await expect(buttons('Granitkopf')).toHaveText([/^Leona/])
   await mark(page, 'all').click()
   await seen(page, 'Granitkopf', 'Aatrox').toBe(true)
   await role(page, 'Top').click()
@@ -341,6 +349,8 @@ test('@spec SCOUT-014.S5 SCOUT-015.S1 SCOUT-016.S1 SCOUT-016.S2 SCOUT-016.S3 SCO
   await closesTab(page).click()
   await expect(head(page, 'Lawine')).toBeFocused()
   await expect(mark(page, 'both')).toHaveAttribute('aria-pressed', 'true')
+  await expect(list(page, 'Quarz').getByRole('button')).toHaveCount(3)
+  await mark(page, 'all').click()
   await expect(list(page, 'Quarz').getByRole('button')).toHaveCount(7)
 
   // Our own champion: good against the one opponent whose matchup is +2 or more.

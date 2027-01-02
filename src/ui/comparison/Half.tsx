@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useRef, useState, type ButtonHTMLAttribute
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import { smurfPlayer } from '../../core/smurf'
-import type { ChampionUse, Lane, LanePlayer, OnlyMastery } from '../../core/team'
+import type { Lane, LanePlayer } from '../../core/team'
 import type { Look, OpenWho } from '../analysis/words'
 import { Choice } from '../Choice'
 import { PlayerIcon } from '../PlayerIcon'
@@ -13,9 +13,9 @@ import { Tip } from '../Tip'
 import { useNow } from '../useNow'
 import { RankName } from '../RankName'
 import { usesOf } from './chosen'
-import { isMarked } from './marks'
 import { opensPlayer } from './openPlayers'
-import { Use, type Row } from './Use'
+import { rowsOf } from './rows'
+import { Use } from './Use'
 
 /** So many champions of each of ten players are there at once, more than are seen without scrolling. */
 const FIRST = 8
@@ -61,12 +61,6 @@ export interface HalfProps extends SideProps {
   locale: string
 }
 
-/** All champions in the order that was chosen. spec: SCOUT-012.S2, SCOUT-012.S12, SCOUT-012.S13 */
-function rowsOf(uses: (ChampionUse & Pick<Row, 'held'>)[], only: OnlyMastery[], order: Order): Row[] {
-  const rows = [...uses.map((use): Row => ({ champion: use.champion, mastery: use.mastery, use, held: use.held })), ...only.map((each): Row => ({ ...each, use: null }))]
-  return order === 'games' ? rows : rows.sort((a, b) => (b.mastery ?? 0) - (a.mastery ?? 0))
-}
-
 /** One player: who, and below that what they play. */
 export function Half({ lane, side, team, look, open, marked, order, beside, onPlay, onOpen, attempt, locale }: HalfProps) {
   const { t } = useTranslation()
@@ -74,17 +68,15 @@ export function Half({ lane, side, team, look, open, marked, order, beside, onPl
   const player = lane[side]
   const [last, setLast] = useState<number | null>(null)
   const list = useRef<HTMLUListElement>(null)
-  const rows = rowsOf(usesOf(lane, side), player?.onlyMastery ?? [], order)
+  const rows = rowsOf(usesOf(lane, side), player, marked, order)
   // Ten players have hundreds of lines, so those in sight come first and the others a moment later. spec: NFR-PERF-001
   const isComplete = useDeferredValue(true, beside !== undefined)
   const shown = isComplete ? rows : rows.slice(0, FIRST)
   const stop = shown.find(({ champion }) => champion.id === last) ?? shown[0]
-  // Another order begins at its top, and what is looked for is seen. spec: SCOUT-012.S11, SCOUT-012.S13
+  // Another order begins at its top, and so does what is looked for. spec: SCOUT-012.S11, SCOUT-012.S13
   useEffect(() => {
-    if (!list.current) return
-    list.current.scrollTop = 0
-    if (marked !== 'all') reveal(list.current, '.ov-use:not(.faded)')
-  }, [order, marked, isComplete])
+    if (list.current) list.current.scrollTop = 0
+  }, [order, marked])
 
   /** The champion that has the pointer or the keyboard on the other side. */
   const twin = beside?.pointed && beside.pointed.team !== team ? beside.pointed.champion : null
@@ -112,13 +104,13 @@ export function Half({ lane, side, team, look, open, marked, order, beside, onPl
       </div>
       {/* spec: SCOUT-012.S7 */}
       {!player || shown.length === 0 ? (
-        <p className={`ov-list none ${look}`}>{t(whyEmpty(player, open))}</p>
+        <p className={`ov-list none ${look}`}>{t(whyEmpty(player, open, marked))}</p>
       ) : (
         <>
           {beside && <Heads />}
           <ul key={player.id} ref={list} className={`ov-list ${look}`} aria-label={t(look === 'us' ? 'comparison.list.us' : 'comparison.list.them', { name: player.name })} onKeyDown={move}>
             {shown.map((row) => {
-              const { champion, mastery, use } = row
+              const { champion } = row
               const here = { team, champion: champion.id }
               return (
                 <li
@@ -131,7 +123,6 @@ export function Half({ lane, side, team, look, open, marked, order, beside, onPl
                   <Use
                     {...{ row, now, attempt, locale }}
                     byMastery={player.stage === 'mastery'}
-                    faded={!isMarked(use ?? { games: 0, mastery, oneTrick: false, both: false }, marked)}
                     twin={twin === champion.id}
                     full={beside?.full}
                     button={{
@@ -175,8 +166,9 @@ function reveal(list: HTMLElement, lines: string) {
   if (row) list.scrollTop += Math.min(0, row.top - box.top) + Math.max(0, row.bottom - box.bottom)
 }
 
-function whyEmpty(player: LanePlayer | null, open: boolean) {
+function whyEmpty(player: LanePlayer | null, open: boolean, marked: Marked) {
   if (!player) return open ? 'comparison.open.text' : 'comparison.nobody.text'
+  if (marked !== 'all') return 'over.marks.nothing'
   // Riot may know no mastery either.
   return player.stage === 'mastery' ? 'comparison.nothing.yet' : 'comparison.nothing'
 }

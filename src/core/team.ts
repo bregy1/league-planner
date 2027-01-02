@@ -382,6 +382,8 @@ export interface LanePlayer {
   also: { champion: Champion; role: Role; games: number } | null
   /** The most points first. Empty while `stage` is `mastery`: then the champions of the lane are those. No part in any number (SCOUT-012.S14). */
   onlyMastery: OnlyMastery[]
+  /** Played in another role only, with as many points as `onlyMastery`. Like those they have no part in any number. spec: SCOUT-012.S18 */
+  elsewhere: PlayedElsewhere[]
 }
 
 /** A champion of somebody who has played no ranked game on it. The points do not say in which role it is played. */
@@ -390,6 +392,11 @@ export interface OnlyMastery {
   mastery: number
   /** The player of the app does not want it. spec: POOL-012.S6 */
   held?: Held
+}
+export interface PlayedElsewhere extends OnlyMastery {
+  /** In all other roles together, and the one with the most of them. Null when Riot names none. */
+  games: number
+  role: Role | null
 }
 
 type LaneChoice = Pick<LanePlayer, 'id' | 'name' | 'captain'>

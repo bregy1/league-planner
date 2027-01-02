@@ -13,7 +13,7 @@ import { Questions } from '../analysis/Questions'
 import { SECOND, TeamsBar } from '../analysis/TeamsBar'
 import { useTeamWords, type OpenWho } from '../analysis/words'
 import { isFocusLost } from '../comparison/focus'
-import { isMarked } from '../comparison/marks'
+import { rowsOf } from '../comparison/rows'
 import { NoOwn } from '../comparison/Missing'
 import { OpensTabs } from '../comparison/PlayerName'
 import { Ten } from '../comparison/Ten'
@@ -96,9 +96,9 @@ function Overview({ status, sync, locale, view, onView, onPage, onSettings, choi
   }
 
   function mark(marked: Marked) {
-    const stand = page!.lanes.flatMap(({ theirs, ours }) => [...theirs, ...ours]).filter((use) => isMarked(use, marked)).length
+    const shown = page!.lanes.flatMap(({ theirs, them, ours, us }) => [rowsOf(theirs, them, marked, view.order), rowsOf(ours, us, marked, view.order)]).flat()
     onView({ ...view, marked })
-    say(marked === 'all' ? t('over.said.all') : t('over.said.marked', count(locale, stand)))
+    say(marked === 'all' ? t('over.said.all') : t('over.said.marked', count(locale, shown.length)))
   }
   function sort(order: Order) {
     onView({ ...view, order })

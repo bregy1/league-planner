@@ -619,6 +619,19 @@ it('@spec SCOUT-012.S12 champions without a ranked game in any role are listed f
   expect(inTop({ them: person('r', [], { mastery }) }).lane.them!.onlyMastery).toHaveLength(6)
 })
 
+it('@spec SCOUT-012.S18 what was played in another role only, with its games there and the role with the most', () => {
+  const games = [...record('Fiora', 20, 10), ...record('Jax', 2, 1, 'MIDDLE'), ...record('Jax', 5, 2, 'JUNGLE'), ...record('Zed', 1, 0, null), ...record('Elise', 1, 1, 'JUNGLE')]
+  const mastery = points({ Jax: 250_000, Zed: 300_000, Fiora: 900_000, Aatrox: 800_000, Elise: 49_999 })
+  const { lane } = inTop({ them: person('p', games, { mastery }), us: person('p', games, { mastery }) })
+  const found = [
+    { champion: named('Zed'), mastery: 300_000, games: 1, role: null },
+    { champion: named('Jax'), mastery: 250_000, games: 7, role: 'JUNGLE' },
+  ]
+  expect([lane.them!.elsewhere, lane.us!.elsewhere]).toEqual([found, found])
+  // While the games are to come, nobody knows the role.
+  expect(inTop({ them: person('q', record('Jax', 3, 1, 'MIDDLE'), { mastery, loading: true }) }).lane.them!.elsewhere).toEqual([])
+})
+
 it('@spec SCOUT-012.S12 SCOUT-013.S1 while the games are to come, mastery stands for the played champions, and nothing is said twice', () => {
   const mastery = points({ Jax: 150_000, Fiora: 90_000 })
   const { lane } = inTop({ them: person('p', record('Garen', 3, 1), { mastery, loading: true }) })

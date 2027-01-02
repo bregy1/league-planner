@@ -148,5 +148,7 @@
   "only.said.mastery": "The champions with the most mastery stand first",
   "only.none": "no ranked games",
   "only.meaning": "Known by mastery only: no ranked game of this season is stored. Mastery does not say in which role.",
+  "only.elsewhere": "{{games}} as {{role}}",
+  "only.elsewhere.meaning": "Much mastery, and no game in this role in the stored ranked games of this season.",
   "only.legend": "Dashed: {{n}} mastery or more, but no ranked games this season. The role is not known."
 }

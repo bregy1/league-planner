@@ -341,25 +341,6 @@
   font-weight: 400;
   color: var(--ink-head);
 }
-/* Still there and readable, and bright again when pointed at or reached by keyboard. */
-.ov-use.faded:not(:hover, :focus-visible, .twin) {
-  .ov-face {
-    opacity: 0.3;
-    filter: grayscale(1);
-  }
-  &,
-  * {
-    font-weight: 400;
-    color: var(--ink-mute);
-  }
-  .ov-tag {
-    background: none;
-  }
-  .ov-share > span {
-    opacity: 0.4;
-  }
-}
-
 /* One role: both players beside each other, one line for each champion. spec: SCOUT-012.S15 */
 .ov-one {
   display: grid;
