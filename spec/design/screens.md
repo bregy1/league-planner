@@ -30,7 +30,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-pool | Champion pool | POOL | Sidebar, area Solo |
 | SCR-counter | Counter pick | CNTR | Sidebar, area Solo |
 | SCR-blind | Blind pick | CNTR | Sidebar, area Solo, below "Counter pick" |
-| SCR-guests | Guests (LOOK, draft, not built yet) | LOOK | Sidebar, area Solo, below "Profile" |
+| SCR-guests | Guests | LOOK | Sidebar, area Solo, below "Profile" |
 | SCR-live | Live game | LIVE | Sidebar, area Solo, below "Blind pick" |
 | SCR-modes | Unranked: normals, ARAM and Arena | MODE | Sidebar, area Solo, between "Strengths" and "Reality check" |
 | SCR-reality | Reality check | REAL | Sidebar, area Solo, below "Unranked" |
@@ -276,13 +276,13 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **offline, no key:** as everywhere
 
 ### SCR-guests Guests
-- **Purpose:** what does a friend play, and how is it going? Draft, not built yet
+- **Purpose:** what does a friend play, and how is it going?
 - **Reached from:** the sidebar, area Solo, below "Profile"
 - **Requirements:** LOOK-001 to LOOK-006
 - **Mockup:** `mockups/guest-accounts.html`
 - **States:**
   - **default:** on top the field for a Riot ID with its region, "Delete by itself" or "Keep", and how long the loading takes; below it one row for each guest: name, rank in Solo and Flex, main role, the three champions played most, games, win rate, last game, "Kept" or the day until which it stays, and the menu with the links, "Keep", "Add account" and "Delete now"; in the sidebar no accounts, because mine filter nothing here
-  - **a guest is open:** SCR-profile with "Back" and the way, "Guests › Kiesel"; below the picture a line in the colour of the page with "Guest", "Not in your numbers", the day it goes or "Kept", and the button that changes it; the accounts of the guest at the left bottom
+  - **a guest is open:** SCR-profile in a tab beside "Guests", without "Back" (SET-034); below the picture a line in the colour of the page with "Guest", "Not in your numbers", the day it goes or "Kept", and the button that changes it; the accounts of the guest at the left bottom
   - **games are loading:** "66 of 100 games loaded" with a bar and the time left; rank, past seasons and mastery are there already
   - **GD@15 not loaded:** "–" in its column, and "Load GD@15" with the time at the last games
   - **looking up, not found, offline, no key:** as on SCR-add-account

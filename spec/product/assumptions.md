@@ -446,3 +446,10 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-480 | The guess of the lanes uses how often each second summoner spell was played in each lane in the stored games, in steps of 5% | It makes the guess right in 90 of 100 teams in place of 86 | None: one small table |
 | A-481 | "Live game" stands below "Blind pick", in the same group of the sidebar | One after the other in the course of a game: pool, counter pick, blind pick, live game | None |
 | A-482 | Across the two roles of the bot lane there is no verdict, only the own record and a note | No source of the app has such numbers | Small |
+| A-483 | A guest that is not kept is deleted 14 days after its profile was last opened | The recommendation of the preview. The boss wants "some days" and has not answered yet | None: one number |
+| A-484 | The newest 100 ranked games are loaded for a guest, over all accounts of this person together | As for a player of a team (SCOUT-006). The whole season would take 10 minutes or more for each | Small: "the whole season" exists for teams |
+| A-485 | GD@15 of a guest comes only on a click | It costs as many requests as the games themselves, and mostly nobody needs it | None |
+| A-486 | Guests stand in the sidebar directly below "Profile", and a guest opens in a tab beside the list, in place of "Back" | It is the same page for somebody else. The boss, 2027-01-01: profiles always open in a new tab | None |
+| A-487 | Nothing about guests is shared with the team: not the name, not the list, not their games | NFR-PRIV-001: who somebody looks at is their own business | Medium: the list would become one more shared thing |
+| A-488 | The tournament games of a guest are not looked for | They cost one more request for each look, and the profile does not need them | Small |
+| A-489 | The sums about all players (who wins the lane, which damage a champion does) leave out games that are stored only for a guest. Such a game counts there as soon as it is stored for an own account or a team as well | Otherwise a guest would change the advice on the other pages (LOOK-003) | None |

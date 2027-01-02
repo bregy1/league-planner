@@ -14,7 +14,7 @@
 | SCOUT | Enemy team and comparison | Compare the own team with the next opponent before match day | v2 | MVP | implemented |
 | SYN | Synergies | Which champions go together, what answers them, and what a team lacks | v2 | MVP | approved |
 | ASK | Ask an AI | A prompt with both teams for any AI, and its answer beside our numbers; chats with the own AI about a game, a profile, a team or a match | v2 | MVP | approved |
-| LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | draft |
+| LOOK | Account lookup | Look at other people's accounts, keep friends, let the rest go | v2 | later | approved |
 | GAME | One game in detail | Everything about one finished game, opened from the last games: both teams, and one value at a time for all ten players | after the release | low | approved |
 | REVW | Game review with AI | Explain a finished game, explain draft suggestions | v3 | later | not started |
 | REAL | Reality check | How much of my life went into this game, with a wink | v2 | squeezed in | approved |
@@ -200,17 +200,17 @@ Specified on 2027-01-02, to be built after the other features (boss): `from-the-
 
 Other people's accounts next to the own ones (boss, 2026-12-28). It can come very late, because OP.GG and League of Graphs already offer a lookup. What this one adds: the same numbers and the same look as for the own accounts, and friends stay stored.
 
-- A page of its own: enter a Riot ID and region, see rank, most played champions, champion pages and recent games of this player — later
+- A page of its own: enter a Riot ID and region, see rank, most played champions, champion pages and recent games of this player — in work (CR-0118)
 - **Links to OP.GG and League of Graphs** for every player, to open or to copy (boss, 2026-12-28). Wherever there is a link to OP.GG, the live game page of Porofessor stands beside it (boss, 2026-12-31: "whenever adding op.gg link add the porofessor live game too"). The app only opens these pages, it never reads them. They work without any loaded data, so they are the way out when an account is not loaded yet; also useful on the pages Teams and Comparison — built (CR-0047): in the menu of every account box, on the card of a player, and "All at OP.GG" at the open team
-- **All accounts of a player** (boss, 2026-12-28): search one name and see the other accounts of the same person. Riot offers no such lookup, and no site was found that has it for ordinary players. What works: anybody in the team adds a further account to a player by hand, with where it is known from, and everybody sees it — later
+- **All accounts of a player** (boss, 2026-12-28): search one name and see the other accounts of the same person. Riot offers no such lookup, and no site was found that has it for ordinary players. What works: anybody in the team adds a further account to a player by hand, with where it is known from, and everybody sees it — built for teams; for a guest it stays on this PC (CR-0118)
   - The app does not guess such links. A guess would be weak (many false hits) and slow (hours per name with one key), and comes close to what Riot's rules forbid: revealing players who cannot be recognised from what is visible ([rules](https://developer.riotgames.com/policies/general))
-- **Guest accounts never count in the own numbers.** They are not in the sidebar list of own accounts and not on the overview — later
-- When a guest is added, the app asks: **keep** (friends) or **delete by itself** after some days. The choice can be changed at any time, and the page shows when a guest will be deleted — later
-- Kept guests are updated like own accounts, but after them; the others only on request — later
+- **Guest accounts never count in the own numbers.** They are not in the sidebar list of own accounts and not on the overview — in work (CR-0118)
+- When a guest is added, the app asks: **keep** (friends) or **delete by itself** after some days. The choice can be changed at any time, and the page shows when a guest will be deleted — in work (CR-0118)
+- Kept guests are updated like own accounts, but after them; the others only on request — in work (CR-0118)
 
 **Shares its base with SCOUT:** the enemy team also needs accounts of other people that are loaded in the background. Built there first, the lookup is then mostly one more page.
 
-**Specified as a draft** in `guest-accounts.md`, with the preview `design/mockups/guest-accounts.html`. To decide: after how many days a guest is deleted (proposal: 14 after it was last opened), how many games are loaded for one (proposal: the newest 100), and GD@15 (proposal: on a click).
+**Specified** in `guest-accounts.md`, with the preview `design/mockups/guest-accounts.html`. Its three questions are answered with the recommendation until the boss says otherwise: a guest goes 14 days after it was last opened (A-483), the newest 100 games are loaded (A-484), GD@15 comes on a click (A-485).
 
 ## GAME — One game in detail
 
