@@ -1,6 +1,6 @@
 # CR-0118 Guest accounts: look at somebody else the same way
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** enter any Riot ID and see this player on the same page as my own accounts, without them ever counting in my numbers.
 
 ## Why
@@ -41,3 +41,4 @@ The boss, 2026-12-28: other people's accounts with the same numbers and the same
 
 - 2027-01-02 wording of LOOK-003.S1 and LOOK-004.S4 made exact after the review: a game that is loaded only for a guest does not count for a player of a team who was in it, until the team loads it; A-490 to A-492 added
 - 2027-01-02 opened and approved: the boss asked for it, and wants the work to go on
+- 2027-01-02 verified
