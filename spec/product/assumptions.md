@@ -382,3 +382,9 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-416 | Who is shown starts anew with each game, and a game without lanes starts with all ten | Other players are in the next game, and without lanes nobody is my opponent | Small |
 | A-417 | Each area has its own row of at most five tabs, the page included; in Team players and games share it | Five was set by the boss on 2026-12-31, and four games beside each other still have readable names at 960 px | Small: one number |
 | A-418 | The tab of a game has the two champions and my score, such as "Ahri vs Zed 9/2/8"; in a narrow tab the champions are cut and never the score | The same matchup is played often, and the score tells two of them apart | Small |
+| A-419 | "Ask AI" stands in the sidebar of both areas and opens without changing the area, like the docs | A chat can be about me or about a team | Small |
+| A-420 | A chat shows the tokens it has used and has no limit of its own | Prices change and differ by maker; a limit is set at the maker | Small |
+| A-421 | The title of a chat is its first question, and below it stands what it is about | Several chats about my profile would have the same name otherwise | Small |
+| A-422 | A chat about a team stays when the team is deleted | It is a text of the player, and nothing that is sent has a name in it; only the row of the chat says the team, on this PC. An analysis goes with its team (ASK-005.S2) | Small |
+| A-423 | The AI is asked to answer in paragraphs, short lists and bold words only; anything else is shown as plain text | No library to show texts of an AI is approved, and these three are enough | Small |
+| A-424 | The rank in solo queue is in the text about a profile | It comes from Riot, and an AI gives other advice to Diamond than to Gold | Small |

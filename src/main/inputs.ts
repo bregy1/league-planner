@@ -7,6 +7,7 @@ import { FIXTURE_LEAGUES } from '../core/fixture'
 import { ANSWER_LENGTH, NOTES_LENGTH, TOGETHER } from '../core/preparation'
 import { QUEUES, ROLES } from '../core/match'
 import { ASK_LIMITS } from '../core/ask'
+import { CHAT_LIMITS } from '../core/chat'
 import { AI_LIMITS } from '../core/ownAi'
 import { REGION_IDS } from '../core/regions'
 import { DUO_QUEUES, LANE_IDS, type LaneId } from '../core/synergy'
@@ -180,6 +181,24 @@ export const profileInputs = {
 export const strengthInputs = {
   ofPage: z.tuple([filters, profileInputs.of]),
   getTeamStrengths: z.tuple([id, lineup]),
+}
+
+/** spec: ASK-009 to ASK-013 */
+export const chatAbout = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('nothing') }),
+  z.strictObject({ kind: z.literal('profile'), filters, of: profileInputs.of }),
+  z.strictObject({ kind: z.literal('game'), id, of: profileInputs.of }),
+  z.strictObject({ kind: z.literal('team'), team: id, lineup }),
+  z.strictObject({ kind: z.literal('match'), team: id, fixture: id.nullable(), lineup }),
+])
+const shownText = z.string().max(CHAT_LIMITS.text)
+/** A longer one is cut by the core. */
+const question = z.string().max(5 * CHAT_LIMITS.question)
+export const chatInputs = {
+  chat: z.tuple([id]),
+  getChatText: z.tuple([chatAbout, z.boolean()]),
+  newChat: z.tuple([shownText, question]),
+  askInChat: z.tuple([id, question]),
 }
 
 /** What two wrote together may be longer than what one can type. spec: TEAM-007.S10 */

@@ -1,0 +1,74 @@
+# Delta of CR-0101
+
+## ADDED
+
+### ASK-009 Chat with the own AI
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0101
+- **Requirement:** WHEN the player sends a question on SCR-ai, THE SYSTEM SHALL send the whole chat with this question to the own AI and show the answer below it.
+- **Rationale:** The boss, 2027-01-01: "similar made like the Claude interface … it can be chatted directly".
+- **Scenarios:**
+  - **S1** Given a question was sent, then it stands in the chat at once, the page says that the AI is writing and for how long, and "Cancel" stops it; the question then stands in the field again and is out of the chat, and a chat with no other question is gone.
+  - **S2** Given an answer, then it stands below the question with the mark that an AI wrote it, the model and the time; paragraphs, lists and bold words are shown as such, and a link, a page or a program in it is plain text.
+  - **S3** Given another question in the same chat, then everything before it is sent along unchanged, and the page says how many tokens the whole chat has sent and received so far, when the maker says it.
+  - **S4** Given no answer comes, then the page says why in the words of ASK-008.S5, the question is not lost, "Try again" sends it once more, and "Change the question" puts it back into the field. The same holds for a question that had no answer yet when the app was closed.
+  - **S5** Given the answer was cut off because it is too long, then what came is shown, and it is said that it ends early.
+  - **S6** Given the page is left while the AI writes, then the answer is stored all the same and stands there later; what ASK-008.S7 says holds for a chat as well.
+  - **S7** Given a question with a known name of a player, an account or a team, then the words of ASK-001.S8 are sent and shown in its place.
+- **Depends on:** ASK-007, ASK-008
+
+### ASK-010 What a chat is about
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0101
+- **Requirement:** WHEN a new chat is about my profile, a player, a game, a team or a match, THE SYSTEM SHALL put one text with the stored numbers about it before the first question.
+- **Rationale:** The boss, 2027-01-01: "Make a standardised data export which can be sent along". One form for all, so that the AI always reads the same headings.
+- **Scenarios:**
+  - **S1** Given a game, then the text has the queue, the length and the result, for all ten players role, champion, score, gold, CS, damage, damage taken and vision, and what is usual for me with this champion. Given its minutes are stored, then also the lead of my team and of my lane in gold every five minutes; without them it says that they are not known.
+  - **S2** Given a profile, then the text has the chosen period and queue, games and win rate, the rank in solo queue, the roles, the champions played most, what goes better and worse than at the lane opponents in the role played most, and the last ten games.
+  - **S3** Given a team, then the text has for each role the champions played most with games, win rate and games of the last 14 days, and their labels.
+  - **S4** Given a match, then the text has both teams as in S3 and what ASK-001.S2 and ASK-001.S3 say about our results and the games already played.
+  - **S5** Given any such text, then ASK-001.S4 holds for it: no name of a player, an account or a team, and no number from OP.GG, Lolalytics or metabot.gg or worked out with one.
+  - **S6** Given a new chat, then the text can be read in full before anything is sent, with its length, and a chat shows with its first question exactly the text that was sent.
+  - **S7** Given "Nothing", then only the question is sent, with the rules for the answer.
+  - **S8** Given something that has no stored games or was deleted, or a match without an own team, then the page says so instead of a text, and the question can still be asked about nothing.
+- **Depends on:** ASK-001, GAME-001, STAT-003, STAT-040
+
+### ASK-011 Ask from where the numbers are
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0101
+- **Requirement:** WHEN the player chooses "Ask AI" on a game, a profile, a team, a match or Face-off, THE SYSTEM SHALL open SCR-ai in a tab with a new chat about it and a question already written.
+- **Rationale:** The boss, 2027-01-01: "Whenever clicked on that, a new tab opens with the AI section, with the prompt already filled in … nice prompts for analysing certain parts".
+- **Scenarios:**
+  - **S1** Given "Ask AI" was chosen, then nothing was sent yet, and the question can be changed.
+  - **S2** Given a new chat, then three questions that fit what it is about are offered, and a click writes one of them into the field.
+  - **S3** Given a profile with other filters than the first ones, then the text is about what the page shows.
+  - **S4** Given a tab about the same thing exists already, then it is shown and not opened twice.
+  - **S5** Given Face-off, then the chat is about these two teams as they are lined up there, and the part "AI analysis" stays as it is.
+- **Depends on:** ASK-010, SCOUT-023, SET-034
+
+### ASK-012 The chats are kept
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0101
+- **Requirement:** THE SYSTEM SHALL list all chats on SCR-ai below each other by day, the newest first, and keep them in the data file of this PC until the player deletes them.
+- **Rationale:** The boss, 2027-01-01: "we have a history of chats, just listed below each other with date".
+- **Scenarios:**
+  - **S1** Given a chat, then its row says its first question, what it is about and the time of its last question; a click opens it, and it goes on with the next question.
+  - **S2** Given "Ask AI" in the sidebar of either area, then the page opens with the chat that was open last, or with a new one.
+  - **S3** Given a chat is deleted, then it is gone at once, with "Undo" until the page is left.
+  - **S4** Given chats, then neither the shared database nor the log has anything of them; the log says only that something was sent or read, and how long it was.
+  - **S5** Given another own AI or another model was chosen since, then an old chat goes on with the new one, and each answer says which one wrote it.
+- **Depends on:** ASK-005, ASK-009
+
+### ASK-013 Without an own AI
+- **Status:** approved · **Priority:** MVP · **Since:** CR-0101
+- **Requirement:** WHILE no own AI is connected, THE SYSTEM SHALL offer on SCR-ai to copy the text of a new chat with its question, and lead to the settings.
+- **Rationale:** ADR-0012: who has no key keeps copy and paste.
+- **Scenarios:**
+  - **S1** Given no own AI, then the page says in two sentences what one is good for and what it costs, with "Connect in the settings"; "Send" cannot be pressed.
+  - **S2** Given "Copy text", then exactly the text that would be sent is in the clipboard, and the page says so; with an own AI the button is there as well.
+  - **S3** Given old chats and no own AI any more, then they can still be read and deleted.
+- **Depends on:** ASK-007, ASK-010
+
+## MODIFIED
+
+None.
+
+## REMOVED
+
+None.

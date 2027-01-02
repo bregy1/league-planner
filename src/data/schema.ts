@@ -762,6 +762,42 @@ export const aiAsk = sqliteTable('ai_ask', {
   question: text('question').notNull(),
 })
 
+/** A chat with the own AI. It stays on this PC. spec: ASK-012 */
+export const aiChat = sqliteTable(
+  'ai_chat',
+  {
+    ...base,
+    createdAt: integer('created_at').notNull(),
+    /** When its last question was sent. */
+    askedAt: integer('asked_at').notNull(),
+    /** JSON: what it is about, and the same in words for the player. */
+    about: text('about').notNull(),
+    subject: text('subject').notNull(),
+    /** What was sent before the first question. */
+    text: text('text').notNull(),
+  },
+  (t) => [index('ai_chat_asked').on(t.askedAt)],
+)
+export const aiMessage = sqliteTable(
+  'ai_message',
+  {
+    ...base,
+    chatId: text('chat_id')
+      .notNull()
+      .references(() => aiChat.id),
+    number: integer('number').notNull(),
+    whose: text('whose', { enum: ['player', 'ai'] }).notNull(),
+    text: text('text').notNull(),
+    createdAt: integer('created_at').notNull(),
+    /** These four only of an answer. The tokens are empty when the maker does not say them. */
+    model: text('model'),
+    sent: integer('sent'),
+    received: integer('received'),
+    isCut: integer('is_cut', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [uniqueIndex('ai_message_number').on(t.chatId, t.number)],
+)
+
 /**
  * spec: TEAM-004 — how far this app and the shared database are. One row at most, with the ID `shared`. This table and the
  * three below are emptied when the database is another one: then everything is given and taken again.

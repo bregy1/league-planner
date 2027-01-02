@@ -2,9 +2,9 @@
 import { z } from 'zod'
 import { checkAddress, type OwnAi, type OwnAiInput, type OwnAiResult } from '../core/ownAi'
 import { canBeSent, cleanKey, keyEnd } from '../core/rules'
-import { AiError, type AiAnswer, type AiSource } from '../sources/ownAi'
+import { AiError, type AiAnswer, type AiSource, type Turn } from '../sources/ownAi'
 import { createKeyStore, type Cipher } from './keyStore'
-import { logWord } from './log'
+import { logError, logWord } from './log'
 
 const stored = z.object({ address: z.string(), key: z.string(), model: z.string().nullable(), models: z.array(z.string()) })
 type Stored = z.infer<typeof stored>
@@ -12,6 +12,16 @@ type Stored = z.infer<typeof stored>
 export interface AskedAi {
   model: string
   ask(prompt: string, signal: AbortSignal): Promise<AiAnswer>
+  /** spec: ASK-009 */
+  chat(turns: Turn[], signal: AbortSignal): Promise<AiAnswer>
+}
+
+/** What stands on the page when no answer came. `isLate`: nobody waited any longer. spec: ASK-008.S5 */
+export function failureOf(error: unknown, model: string, isLate: boolean) {
+  if (!isLate && !(error instanceof AiError)) logError('ask', error)
+  const { problem, said } = isLate ? new AiError('timeout') : error instanceof AiError ? error : new AiError('unexpected')
+  logWord('ask', problem)
+  return { kind: 'failed' as const, model, problem, ...(said && { said }) }
 }
 
 export function createAiStore(file: string, cipher: Cipher, source: AiSource) {
@@ -73,7 +83,11 @@ export function createAiStore(file: string, cipher: Cipher, source: AiSource) {
       const found = load()
       if (!found || found.model === null) return null
       const { address, key, model } = found
-      return { model, ask: (prompt, signal) => source.ask({ address, key }, model, prompt, signal) }
+      return {
+        model,
+        ask: (prompt, signal) => source.ask({ address, key }, model, prompt, signal),
+        chat: (turns, signal) => source.chat({ address, key }, model, turns, signal),
+      }
     },
   }
 }

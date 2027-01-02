@@ -8,6 +8,7 @@ import type { Role } from '../../src/core/match'
 import { openStore, type Store } from '../../src/data/store'
 import type { AskedAi } from '../../src/main/aiStore'
 import { createAsk } from '../../src/main/ask'
+import { createAskData } from '../../src/main/askData'
 import { readAnalysis } from '../../src/main/askAnswer'
 import { closeLog, openLog } from '../../src/main/log'
 import { AiError, type AiAnswer } from '../../src/sources/ownAi'
@@ -205,7 +206,8 @@ beforeEach(async () => {
     }),
   }
   ownAi = null
-  ask = createAsk({ store, labels, clock: { now: () => at, wait: async () => {} }, ai: { connected: () => ownAi }, changed: () => {}, patience: 300 })
+  const clock = { now: () => at, wait: async () => {} }
+  ask = createAsk({ store, data: createAskData({ store, labels, clock }), clock, ai: { connected: () => ownAi }, changed: () => {}, patience: 300 })
 })
 afterEach(() => {
   closeLog()
@@ -363,7 +365,9 @@ it('@spec ASK-002.S1 ASK-002.S3 starts with all four ticked, keeps the choice, a
   const again = openStore(file, 'drizzle')
   if (!again.ok) throw new Error(again.problem)
   store = again.store
-  ask = createAsk({ store, labels: { getLabels: async () => ({ champions: [], own: [], given: [] }) }, clock: { now: () => at, wait: async () => {} }, ai: { connected: () => null }, changed: () => {} })
+  const clock = { now: () => at, wait: async () => {} }
+  const labels = { getLabels: async () => ({ champions: [], own: [], given: [] }) }
+  ask = createAsk({ store, data: createAskData({ store, labels, clock }), clock, ai: { connected: () => null }, changed: () => {} })
   expect(await ask.getAsk(enemy, [])).toMatchObject({ asked: { ...NONE, bans: true }, question: 'Why?' })
   await ask.setAsk(NONE, '  ')
   expect(await ask.getPrompt(enemy, [], false)).toBeNull()
@@ -418,6 +422,7 @@ describe('the own AI', () => {
     sent = []
     ownAi = {
       model: 'my-model',
+      chat: () => Promise.reject(new Error('This part has no chats.')),
       ask: (prompt, signal) => {
         sent.push(prompt)
         return new Promise((done, fail) => {
@@ -435,7 +440,7 @@ describe('the own AI', () => {
     await expect.poll(async () => (await page()).asking?.kind).not.toBe('writing')
     return page()
   }
-  const whole = (value: unknown): AiAnswer => ({ text: typeof value === 'string' ? value : JSON.stringify(value), isCut: false })
+  const whole = (value: unknown): AiAnswer => ({ text: typeof value === 'string' ? value : JSON.stringify(value), isCut: false, tokens: null })
 
   it('@spec ASK-008.S1 ASK-008.S2 ASK-008.S3 sends the shown text once, and stores the answer with the name of the model', async () => {
     expect(await page()).toMatchObject({ model: 'my-model', asking: null })
@@ -471,8 +476,8 @@ describe('the own AI', () => {
   })
 
   it('@spec ASK-008.S4 ASK-008.S5 keeps what there is of an answer that was cut off, and reads it when all is there', async () => {
-    expect((await asked({ text: JSON.stringify(good).slice(0, 90), isCut: true })).asking).toMatchObject({ kind: 'notRead', problems: [{ kind: 'cutOff' }] })
-    expect(await asked({ text: `${JSON.stringify(good)} And one more thi`, isCut: true })).toMatchObject({ asking: null, analyses: [{}] })
+    expect((await asked({ text: JSON.stringify(good).slice(0, 90), isCut: true, tokens: null })).asking).toMatchObject({ kind: 'notRead', problems: [{ kind: 'cutOff' }] })
+    expect(await asked({ text: `${JSON.stringify(good)} And one more thi`, isCut: true, tokens: null })).toMatchObject({ asking: null, analyses: [{}] })
   })
 
   it('@spec ASK-008.S5 says what went wrong, and that nothing came in time', async () => {

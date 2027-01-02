@@ -27,6 +27,8 @@ import EN from '../ui/i18n/en.entries.json'
 import { createAiStore } from './aiStore'
 import { createLooks, numbersOf, openTidied, restoreData, saveData, savedName, usePrevious } from './backup'
 import { createAsk, type AskService } from './ask'
+import { createAskData } from './askData'
+import { createChats, type ChatService } from './chats'
 import { createComparison, type ComparisonService } from './comparison'
 import { createCounterLoad, PAUSE } from './counterLoad'
 import { createRankLook } from './rankLook'
@@ -38,7 +40,7 @@ import { createWriters } from './writers'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
-import { askInputs, counterInputs, entryInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
+import { askInputs, chatInputs, counterInputs, entryInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs } from './inputs'
 import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
@@ -185,7 +187,7 @@ const ENTERS = new Set<keyof Api>([
 ])
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & ChatService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -375,8 +377,10 @@ function start() {
     // The teams first: they say whose matches are wanted.
     const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches], clock, isUsed, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
     const labels = createLabels({ store, clock, shipped: KITS })
-    const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, labels, clock, ai, changed })
+    const askData = createAskData({ store, labels, clock })
+    const { stop: stopAsking, isWriting, ...ask } = createAsk({ store, data: askData, clock, ai, changed })
     const strengths = createStrengths({ store, riot, killLoad, select: own.select, clock })
+    const { stopChats, isChatWriting, ...chats } = createChats({ store, data: askData, service: own, strengths, ai, clock, changed })
     const rankLook = createRankLook({ store, riot, sync, clock, changed })
     const refresh = createRefresh({ store, sync, teamLoad, exchange, rankLook, clock })
     const showing: Core['showing'] = (teamIds, playerIds, open) => {
@@ -417,7 +421,7 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...chats, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -455,7 +459,7 @@ function start() {
       folder,
       service,
       pictures,
-      isWriting,
+      isWriting: () => isWriting() || isChatWriting(),
       saveCopy: (file) => store.saveCopy(file),
       finish: () => Promise.all([exchange.finish(), shortLook.finish(), sync.finish(), teamLoad.finish(), results.finish(), killLoad.finish()]),
       resume() {
@@ -474,7 +478,7 @@ function start() {
         await refresh.stop()
         await rankLook.stop()
         await sharing.stop()
-        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking()])
+        await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking(), stopChats()])
         await Promise.allSettled(running)
         // One of those calls may have started an update or a load.
         await sync.stop()
@@ -506,6 +510,7 @@ function start() {
         void results.stop()
         void stopReality()
         void stopAsking()
+        void stopChats()
         store.close()
       },
     }
@@ -930,6 +935,23 @@ function start() {
   handleData('readAnswer', askInputs.readAnswer, (service, ...input) => service.readAnswer(...input))
   handleData('askOwnAi', askInputs.askOwnAi, (service, ...input) => service.askOwnAi(...input))
   handleData('cancelOwnAi', askInputs.cancelOwnAi, (service, ...input) => service.cancelOwnAi(...input))
+  handleData('getChats', nothing, (service) => service.getChats())
+  handleData('getChat', chatInputs.chat, (service, ...input) => service.getChat(...input))
+  handleData('getChatChoices', nothing, (service) => service.getChatChoices())
+  handleData('getChatText', chatInputs.getChatText, (service, ...input) => service.getChatText(...input))
+  handleData('copyChatText', chatInputs.newChat, async (service, ...input) => {
+    const text = await service.newChatText(...input)
+    if (text === null) return null
+    clipboard.writeText(text)
+    service.promptCopied(text.length)
+    return text.length
+  })
+  handleData('startChat', chatInputs.newChat, (service, ...input) => service.startChat(...input))
+  handleData('askInChat', chatInputs.askInChat, (service, ...input) => service.askInChat(...input))
+  handleData('tryChatAgain', chatInputs.chat, (service, ...input) => service.tryChatAgain(...input))
+  handleData('takeBack', chatInputs.chat, (service, ...input) => service.takeBack(...input))
+  handleData('removeChat', chatInputs.chat, (service, ...input) => service.removeChat(...input))
+  handleData('restoreChat', chatInputs.chat, (service, ...input) => service.restoreChat(...input))
   // spec: ASK-007 — the key comes in here and never goes out again.
   handleData('isFriend', nothing, (service) => service.isFriend(testFriends))
   handle('getOwnAi', nothing, () => ai.getOwnAi())

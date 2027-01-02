@@ -76,6 +76,7 @@ import { bringTeamBack, createEntryStore, type EntryStore } from './entries'
 import { createFixtureStore, type FixtureStore } from './fixtures'
 import { createStrengthStore, type StrengthStore } from './strengths'
 import { createAskStore, type AskStore } from './ask'
+import { createChatStore, type ChatStore } from './chats'
 import { createPreparationStore, type PreparationStore } from './preparation'
 import { createRenamed } from './renamed'
 import { createLaneStore, type LaneStore } from './laneCounters'
@@ -140,6 +141,7 @@ export interface Store {
   exchange: ExchangeStore
   fixtures: FixtureStore
   ask: AskStore
+  chats: ChatStore
   preparation: PreparationStore
   entries: EntryStore
   laneLeads: LaneStore
@@ -872,6 +874,7 @@ function createStore(sqlite: Database.Database): Store {
     teams: createTeamStore(db, () => (lastCourses = undefined), () => seasonNow(), renamed, bringTeamBack),
     fixtures: createFixtureStore(db, (change) => writeFor([], change), renamed),
     ask: createAskStore(db, (change) => writeFor([], change)),
+    chats: createChatStore(db, (change) => writeFor([], change)),
     preparation: createPreparationStore(db, (change) => writeFor([], change), renamed),
     entries: createEntryStore(db, (change) => writeFor([], change), () => (lastCourses = undefined), renamed),
     laneLeads: createLaneStore(db, (change) => writeFor([], change)),

@@ -13,6 +13,7 @@ import type { RegionId } from './regions'
 import type { PastPeak, PastSeasons, PastState, RankHistory } from './seen'
 import type { AnalysisPage, TeamChoices } from './analysis'
 import type { Asked, AskPage, ReadResult } from './ask'
+import type { ChatAbout, ChatChoices, ChatList, ChatPage, ChatText } from './chat'
 import type { OwnAi, OwnAiInput, OwnAiResult } from './ownAi'
 import type { BlindRow } from './blind'
 import type { LaneCounters } from './laneCounters'
@@ -903,6 +904,24 @@ export interface Api {
   /** Sends a text of `getPrompt` to the own AI. How it goes stands in `getAsk`. spec: ASK-008 */
   askOwnAi(text: string): Promise<void>
   cancelOwnAi(teamId: string): Promise<void>
+  /** The chats with the own AI. spec: ASK-009 to ASK-013 */
+  getChats(): Promise<ChatList>
+  /** Null: it is not there any more. */
+  getChat(id: string): Promise<ChatPage | null>
+  getChatChoices(): Promise<ChatChoices>
+  /** What stands before the first question, to be read before it is sent. */
+  getChatText(about: ChatAbout, german: boolean): Promise<ChatText>
+  /** Puts a text of `getChatText` with the question on the clipboard and says how long it is. */
+  copyChatText(text: string, question: string): Promise<number | null>
+  /** Sends it. The ID of the new chat, or null when nothing was sent. */
+  startChat(text: string, question: string): Promise<string | null>
+  askInChat(id: string, question: string): Promise<boolean>
+  tryChatAgain(id: string): Promise<void>
+  /** The last question, which has no answer. `isGone`: the chat had no other one. */
+  takeBack(id: string): Promise<{ question: string; isGone: boolean } | null>
+  removeChat(id: string): Promise<void>
+  /** As long as the app runs. */
+  restoreChat(id: string): Promise<void>
   /** Null: none is connected. The key is never given back. spec: ASK-007 */
   getOwnAi(): Promise<OwnAi | null>
   /** Asks the address with this key, and stores both only when it takes the key. */

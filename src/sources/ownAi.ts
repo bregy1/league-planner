@@ -1,5 +1,6 @@
 // The AI of the player: one text in, one text out, by two plain forms of request. spec: ASK-007, ASK-008, ADR-0012
 import { z } from 'zod'
+import type { Tokens } from '../core/chat'
 import { AI_LIMITS, isClaude, isOpenRouter, type AiProblem } from '../core/ownAi'
 import { getAny, onlyKnownSources, SourceError, type Fetch } from './http'
 
@@ -23,6 +24,13 @@ export interface AiAnswer {
   text: string
   /** It ends before the AI was done. */
   isCut: boolean
+  /** Null when the maker does not say it. */
+  tokens: Tokens | null
+}
+/** What the player wrote, or an earlier answer. */
+export interface Turn {
+  role: 'user' | 'assistant'
+  content: string
 }
 
 /** platform.claude.com/docs: the newest version. The key goes in the same header as at every other maker. */
@@ -36,9 +44,14 @@ const SAID_LENGTH = 300
 const listed = z.object({ data: z.array(z.object({ id: z.string().min(1).max(AI_LIMITS.model) })).min(1) })
 /** A text, or pieces of which only those of the kind "text" are the answer; the others are what it thought. */
 const written = z.union([z.string(), z.array(z.object({ type: z.string(), text: z.string().optional() }))]).nullish()
-const claudeAnswer = z.object({ content: written, stop_reason: z.string().nullish() })
+const number = z.number().int().nonnegative().nullish().catch(null)
+/** platform.claude.com/docs: what was kept from before is counted beside the input. */
+const claudeUsage = z.object({ input_tokens: number, output_tokens: number, cache_creation_input_tokens: number, cache_read_input_tokens: number }).nullish().catch(null)
+const chatUsage = z.object({ prompt_tokens: number, completion_tokens: number }).nullish().catch(null)
+const claudeAnswer = z.object({ content: written, stop_reason: z.string().nullish(), usage: claudeUsage })
 const chatAnswer = z.object({
   choices: z.array(z.object({ message: z.object({ content: written, refusal: z.string().nullish() }), finish_reason: z.string().nullish() })).min(1),
+  usage: chatUsage,
 })
 const refusal = z.object({
   error: z.object({
@@ -93,6 +106,23 @@ function refused(status: number, text: string, key: string): AiError {
 
 const FAULTS: Partial<Record<string, AiProblem>> = { offline: 'offline', timeout: 'timeout', notFound: 'moved' }
 
+/** Null when one of the two was not said. */
+const tokensOf = (sent: number | null | undefined, received: number | null | undefined): Tokens | null => (sent == null || received == null ? null : { sent, received })
+
+function ofClaude(text: string) {
+  const answer = parsed(claudeAnswer, text)
+  if (!answer) return null
+  const { input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens } = answer.usage ?? {}
+  const sent = input_tokens == null ? null : input_tokens + (cache_creation_input_tokens ?? 0) + (cache_read_input_tokens ?? 0)
+  return { content: answer.content, ended: answer.stop_reason, tokens: tokensOf(sent, output_tokens) }
+}
+function ofOthers(text: string) {
+  const answer = parsed(chatAnswer, text)
+  if (!answer) return null
+  const { message, finish_reason } = answer.choices[0]!
+  return { content: message.content, ended: message.refusal ? 'refusal' : finish_reason, tokens: tokensOf(answer.usage?.prompt_tokens, answer.usage?.completion_tokens) }
+}
+
 export function createOwnAi(fetch: Fetch) {
   /** Only ever to the address the player entered: a way on to another one is refused, so the key stays there. */
   async function request({ address, key }: AiAccess, path: string, signal: AbortSignal, body?: object) {
@@ -112,6 +142,23 @@ export function createOwnAi(fetch: Fetch) {
       if (error instanceof SourceError) throw new AiError(FAULTS[error.problem] ?? 'unexpected')
       throw error
     }
+  }
+
+  /** `willGoOn`: the same will be sent again with more at its end. */
+  async function send(access: AiAccess, model: string, messages: Turn[], signal: AbortSignal, { willGoOn = false } = {}): Promise<AiAnswer> {
+    const isOfClaude = isClaude(access.address)
+    const { status, text } = isOfClaude
+      ? // platform.claude.com/docs: with this, what was sent before costs a tenth. Other makers do it by themselves.
+        await request(access, '/messages', signal, { model, max_tokens: CLAUDE_TOKENS, messages, ...(willGoOn && { cache_control: { type: 'ephemeral' } }) })
+      : await request(access, '/chat/completions', signal, { model, messages })
+    if (status !== 200) throw refused(status, text, access.key)
+    const answer = isOfClaude ? ofClaude(text) : ofOthers(text)
+    if (!answer) throw new AiError('unexpected')
+    const ended = answer.ended ?? ''
+    if (DECLINED.includes(ended)) throw new AiError('declined')
+    const found = { text: textOf(answer.content), isCut: CUT.includes(ended), tokens: answer.tokens }
+    if (found.text.trim() === '') throw new AiError(found.isCut ? 'cutOff' : 'unexpected')
+    return found
   }
 
   return {
@@ -136,23 +183,11 @@ export function createOwnAi(fetch: Fetch) {
       return models ? (isOfClaude ? models : models.sort((a, b) => a.localeCompare(b))) : null
     },
 
-    /** spec: ASK-008.S2 — the text and the name of the model, and nothing else. */
-    async ask(access: AiAccess, model: string, prompt: string, signal: AbortSignal): Promise<AiAnswer> {
-      const messages = [{ role: 'user', content: prompt }]
-      const isOfClaude = isClaude(access.address)
-      const { status, text } = isOfClaude
-        ? await request(access, '/messages', signal, { model, max_tokens: CLAUDE_TOKENS, messages })
-        : await request(access, '/chat/completions', signal, { model, messages })
-      if (status !== 200) throw refused(status, text, access.key)
-      const chat = isOfClaude ? null : parsed(chatAnswer, text)?.choices[0]
-      const answer = isOfClaude ? parsed(claudeAnswer, text) : chat && { content: chat.message.content, stop_reason: chat.message.refusal ? 'refusal' : chat.finish_reason }
-      if (!answer) throw new AiError('unexpected')
-      const ended = answer.stop_reason ?? ''
-      if (DECLINED.includes(ended)) throw new AiError('declined')
-      const found = { text: textOf(answer.content), isCut: CUT.includes(ended) }
-      if (found.text.trim() === '') throw new AiError(found.isCut ? 'cutOff' : 'unexpected')
-      return found
-    },
+    /** spec: ASK-008.S2 — one text and the name of the model, and nothing else. */
+    ask: (access: AiAccess, model: string, prompt: string, signal: AbortSignal): Promise<AiAnswer> => send(access, model, [{ role: 'user', content: prompt }], signal),
+
+    /** A whole chat, the last question at the end. spec: ASK-009 */
+    chat: (access: AiAccess, model: string, turns: Turn[], signal: AbortSignal): Promise<AiAnswer> => send(access, model, turns, signal, { willGoOn: true }),
   }
 }
 

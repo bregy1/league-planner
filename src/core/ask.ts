@@ -16,7 +16,7 @@ export const ASK_LIMITS = {
 }
 
 export type AskSide = 'us' | 'them'
-const ROLE_WORDS: Record<Role, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
+export const ROLE_WORDS: Record<Role, string> = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'Bot', UTILITY: 'Support' }
 const SIDE_WORDS: Record<AskSide, string> = { us: 'our', them: 'their' }
 /** How the AI is told to call a player: never by name. */
 export const roleWords = (side: AskSide, role: Role) => `${SIDE_WORDS[side]} ${ROLE_WORDS[role]}`
@@ -114,11 +114,16 @@ const QUESTION_TEXTS: Record<AskQuestion, { task: string; form: string }> = {
 /** spec: ASK-002.S3 */
 export const canAsk = ({ asked, question }: Pick<Wish, 'asked' | 'question'>) => ASK_QUESTIONS.some((each) => asked[each]) || question.trim() !== ''
 
-const rate = (wins: number, games: number) => Math.round((100 * wins) / games)
+/** In whole percent. */
+export const rate = (wins: number, games: number) => Math.round((100 * wins) / games)
 const list = (names: string[]) => (names.length > 0 ? names.join(', ') : 'none')
 
+/** In a fearless match that is not over. spec: ASK-001.S3 */
+const goneIn = ({ match }: Pick<PromptData, 'match'>) => (match?.fearless && !match.past ? [...new Set(match.games.flatMap(({ picks }) => [...picks.us, ...picks.them]))] : [])
+
 /** The patch, the format and the games that were played. */
-function matchLines({ patch, match }: PromptData, gone: string[]): string[] {
+export function matchLines({ patch, match }: Pick<PromptData, 'patch' | 'match'>): string[] {
+  const gone = goneIn({ match })
   const coming = match && !match.past ? match : null
   const first = [patch && `Patch ${patch}.`, `Tournament draft${coming?.fearless ? ', fearless: a champion picked in an earlier game is gone for both teams' : ''}.`]
   if (coming && coming.daysLeft >= 0) first.push(coming.daysLeft === 0 ? 'Match today.' : `Match in ${coming.daysLeft} ${coming.daysLeft === 1 ? 'day' : 'days'}.`)
@@ -138,41 +143,56 @@ function matchLines({ patch, match }: PromptData, gone: string[]): string[] {
   return lines
 }
 
+/** What the lines about the champions mean. */
+export const LANES_MEAN = 'Per champion: games, win rate, games in the last 14 days | labels. Most played only.'
+
+/** spec: ASK-001.S1, ASK-001.S7 — `clear`: takes known names out of own labels. */
+export function teamLines(side: AskSide, { match, teams, unwanted }: Pick<PromptData, 'match' | 'teams' | 'unwanted'>, clear: (text: string) => string): string[] {
+  const gone = goneIn({ match })
+  return ROLES.flatMap((role, i) => {
+    const lane = teams[side][i]
+    if (!lane) return [`${ROLE_WORDS[role]}: nothing known`]
+    const isUnwanted = (name: string) => side === 'us' && unwanted?.role === role && unwanted.champions.includes(name)
+    const rows = lane.champions.map(({ name, games, wins, recent, labels }) => {
+      const said = labels.length > 0 ? ` | ${labels.map(clear).join(', ')}` : ''
+      return `  ${name}: ${games} g, ${rate(wins, games)}%, ${recent} recent${said}${isUnwanted(name) ? ' | NOT WANTED' : ''}${gone.includes(name) ? ' | GONE' : ''}`
+    })
+    return [`${ROLE_WORDS[role]} (${lane.games} games stored)`, ...rows]
+  })
+}
+
+/** spec: ASK-001.S2 */
+export const intoLines = (into: PromptData['into']): string[] =>
+  into.length > 0
+    ? ['OUR RESULTS INTO THEIR CHAMPIONS (5 games or more)', ...into.map(({ role, ours, theirs, games, wins }) => `our ${ROLE_WORDS[role]} ${ours} into ${theirs}: ${games} g, ${rate(wins, games)}%`)]
+    : []
+
+/** spec: POOL-012.S6 */
+export const unwantedRule = ({ role, champions }: NonNullable<PromptData['unwanted']>) =>
+  `- Never suggest these for ${roleWords('us', role)}, neither to pick nor to practise: ${champions.join(', ')}. The player does not want them.`
+
 /**
  * spec: ASK-001.S1 to S5, S7, ASK-002 — `data` holds no name of anybody and no number that is not from stored games.
  * What the player typed is cleared of `names`, also in own labels, and `keep` stays.
  */
 export function buildPrompt(data: PromptData, { asked, question, german }: Wish, names: KnownName[], keep: string[] = []): string {
-  const gone = data.match?.fearless && !data.match.past ? [...new Set(data.match.games.flatMap(({ picks }) => [...picks.us, ...picks.them]))] : []
-  const team = (side: AskSide) =>
-    ROLES.map((role, i) => {
-      const lane = data.teams[side][i]
-      if (!lane) return `${ROLE_WORDS[role]}: nothing known`
-      const isUnwanted = (name: string) => side === 'us' && data.unwanted?.role === role && data.unwanted.champions.includes(name)
-      const rows = lane.champions.map(({ name, games, wins, recent, labels }) => {
-        const said = labels.length > 0 ? ` | ${labels.map((label) => hideNames(label, names, keep)).join(', ')}` : ''
-        return `  ${name}: ${games} g, ${rate(wins, games)}%, ${recent} recent${said}${isUnwanted(name) ? ' | NOT WANTED' : ''}${gone.includes(name) ? ' | GONE' : ''}`
-      })
-      return [`${ROLE_WORDS[role]} (${lane.games} games stored)`, ...rows].join('\n')
-    }).join('\n')
-  const own = hideNames(question.trim().replace(/\s+/g, ' '), names, keep)
+  const clear = (text: string) => hideNames(text, names, keep)
+  const own = clear(question.trim().replace(/\s+/g, ' '))
   const picked = ASK_QUESTIONS.filter((each) => asked[each])
   const form = ['"format":1', '"summary":"<2 sentences at most>"', ...picked.map((each) => QUESTION_TEXTS[each].form), ...(own ? ['"own":"<answer to our question>"'] : [])]
   return [
     'You help a League of Legends team (Diamond+) prepare a tournament match. Use the data below and your champion knowledge.',
     '',
     'MATCH',
-    ...matchLines(data, gone),
+    ...matchLines(data),
     '',
     'DATA (Riot match results stored on our PC; small samples are weak)',
-    'Per champion: games, win rate, games in the last 14 days | labels. Most played only.',
+    LANES_MEAN,
     'US',
-    team('us'),
+    ...teamLines('us', data, clear),
     'THEM',
-    team('them'),
-    ...(data.into.length > 0
-      ? ['OUR RESULTS INTO THEIR CHAMPIONS (5 games or more)', ...data.into.map(({ role, ours, theirs, games, wins }) => `our ${ROLE_WORDS[role]} ${ours} into ${theirs}: ${games} g, ${rate(wins, games)}%`)]
-      : []),
+    ...teamLines('them', data, clear),
+    ...intoLines(data.into),
     '',
     'TASK',
     ...picked.map((each) => `- ${QUESTION_TEXTS[each].task}`),
@@ -180,7 +200,7 @@ export function buildPrompt(data: PromptData, { asked, question, german }: Wish,
     '',
     'RULES',
     '- Each list has 2 or 3 options, each with its reason, best first. Options, never one order: we decide.',
-    ...(data.unwanted ? [`- Never suggest these for ${roleWords('us', data.unwanted.role)}, neither to pick nor to practise: ${data.unwanted.champions.join(', ')}. The player does not want them.`] : []),
+    ...(data.unwanted ? [unwantedRule(data.unwanted)] : []),
     '- Do not make up numbers. A number that is not in this text must not appear.',
     '- Champions by their official English name.',
     '- Players only as roles, written exactly "our Top", "our Jungle", "our Mid", "our Bot", "our Support", "their Top" and so on.',
