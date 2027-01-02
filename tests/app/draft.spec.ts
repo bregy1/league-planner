@@ -68,7 +68,7 @@ test('@spec MATCH-001.S1 MATCH-001.S2 MATCH-001.S3 MATCH-006.S3 DRAFT-011.S1 the
   for (const name of ['Granitkopf', 'Fossil']) riot.player(name, 'EUW', 'euw1')
   await openTeamPage(page, 'Matches')
   const intro = page.getByText(say('matches.none'), { exact: true })
-  const noTeam = page.getByRole('region', { name: say('matches.new'), exact: true })
+  const noTeam = page.getByRole('form', { name: say('matches.new'), exact: true })
   await expect(noTeam).toContainText(say('matches.noTeam'))
   expect((await intro.boundingBox())!.y).toBeLessThan((await noTeam.boundingBox())!.y)
   await noTeam.getByRole('button', { name: say('matches.toTeams') }).click()
@@ -1207,7 +1207,7 @@ test('@spec NFR-INTL-001 MATCH-006 DRAFT-012 DRAFT-014 everything fits, in Engli
       expect(await cutOff(page), `${language}, game ${n}`).toEqual([])
     }
     await page.locator('header.bar .when button').click()
-    await expect(page.locator('header.bar .when input')).toBeVisible()
+    await expect(page.locator('header.bar .when input[type=date]')).toBeVisible()
     expect(await cutOff(page), `${language}, date and league`).toEqual([])
     await page.keyboard.press('Escape')
     // The name of a role is as long as it is in this language.
