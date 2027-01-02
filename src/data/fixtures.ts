@@ -4,21 +4,30 @@ import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { FIXTURE_LEAGUES, type Fixture, type FixtureGame, type FixtureInput, type Side } from '../core/fixture'
+import type { Followed } from '../core/leagueMatch'
 import { ROLES } from '../core/match'
 import { isDay } from '../core/team'
+import { noteGone, readPage } from './leagues'
 import type { Renamed } from './renamed'
 import { fixture, fixtureGame, liveMatch, sharedEntry, team } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type Values = Omit<FixtureInput, 'id'>
+/** Of a match that is made from the page of its league. */
+export type FromPage = Pick<Fixture, 'lineup' | 'page'> & { id?: string }
 
 export interface FixtureStore {
   /** The newest date first, each with its games in their order. */
   list(): Promise<Fixture[]>
   /** With a first game, in which `first` picks first. Returns the ID. */
-  add(values: Values, first: Side, at: number): Promise<string>
+  add(values: Values, first: Side, at: number, from?: FromPage): Promise<string>
   change(id: string, values: Values, at: number): Promise<void>
+  /**
+   * What its league says by now. `byHand`: a person pasted it, or answered. Otherwise the match stays as old as the last change
+   * that somebody made, as with what comes from Riot. spec: IMP-010
+   */
+  follow(id: string, followed: Followed, byHand: boolean, at: number): Promise<void>
   remove(id: string, at: number): Promise<void>
   /** The live match, or null. spec: MATCH-013 */
   live(): Promise<string | null>
@@ -79,6 +88,11 @@ export function toGame(row: typeof fixtureGame.$inferSelect): FixtureGame {
   }
 }
 
+const withPage = (text: string | null) => {
+  const page = readPage(text)
+  return page && { page }
+}
+
 const emptyGame = { result: null, log: '[]', roles: '{}', blindLane: null, riotGame: null }
 /** What the player can enter in a game. */
 export const entered = ({ first, result, log, roles, blind }: FixtureGame) => ({
@@ -92,6 +106,9 @@ const closeForAll = (tx: Pick<Tx, 'update'>, at: number) => void tx.update(share
 export function removeFixture(tx: Tx, id: string, at: number): void {
   // spec: MATCH-013.S7
   if (tx.delete(liveMatch).where(eq(liveMatch.fixtureId, id)).run().changes > 0) closeForAll(tx, at)
+  // spec: IMP-008.S5
+  const page = readPage(tx.select({ page: fixture.page }).from(fixture).where(eq(fixture.id, id)).get()?.page ?? null)
+  if (page?.id) noteGone(tx, page.id, at)
   tx.delete(fixtureGame).where(eq(fixtureGame.fixtureId, id)).run()
   tx.delete(fixture).where(eq(fixture.id, id)).run()
   // spec: TEAM-007.S4
@@ -134,16 +151,19 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void, 
           withDraft: row.withDraft,
           fearless: row.fearless,
           lineup: readIds(row.lineup),
+          ...(row.startsAt && { startsAt: row.startsAt }),
+          ...withPage(row.page),
           games: found.length > 0 ? found : [toGame(newGame(row.id, 1, 'us', row.updatedAt))],
         }
       })
     },
 
-    async add(values, first, at) {
-      const id = randomUUID()
+    async add(values, first, at, from) {
+      const id = from?.id ?? randomUUID()
       write(() =>
         db.transaction((tx) => {
-          tx.insert(fixture).values({ ...withTeam(values), id, lineup: '[]', updatedAt: at }).run()
+          const page = from?.page && { page: JSON.stringify(from.page) }
+          tx.insert(fixture).values({ ...withTeam(values), id, lineup: JSON.stringify(from?.lineup ?? []), ...page, updatedAt: at }).run()
           tx.insert(fixtureGame).values(newGame(id, 1, first, at)).run()
         }),
       )
@@ -153,9 +173,22 @@ export function createFixtureStore(db: Db, write: (change: () => void) => void, 
     async change(id, typed, at) {
       const values = withTeam(typed)
       // spec: MATCH-011.S4
-      const same = and(eq(fixture.id, id), eq(fixture.date, values.date), eq(fixture.teamId, values.teamId))
-      const isSame = db.select({ id: fixture.id }).from(fixture).where(same).get() !== undefined
-      const change = { ...values, updatedAt: at, ...(!isSame && { lookedAt: null }) }
+      const row = db.select().from(fixture).where(eq(fixture.id, id)).get()
+      const isSame = row?.date === values.date && row.teamId === values.teamId
+      // Who enters another day knows about it. spec: A-468
+      const { movedFrom, ...page } = readPage(row?.page ?? null) ?? { id: null }
+      const isRead = movedFrom !== undefined && (row!.date !== values.date || (values.startsAt !== undefined && values.startsAt !== row!.startsAt))
+      // 0 says that it was taken out, so that nobody gives it back. spec: IMP-003.S2
+      const change = { ...values, ...(values.startsAt === null && { startsAt: 0 }), updatedAt: at, ...(!isSame && { lookedAt: null }), ...(isRead && { page: JSON.stringify(page) }) }
+      write(() => db.update(fixture).set(change).where(eq(fixture.id, id)).run())
+    },
+
+    async follow(id, { date, startsAt, lineup, page }, byHand, at) {
+      const row = db.select({ date: fixture.date }).from(fixture).where(eq(fixture.id, id)).get()
+      if (!row) return
+      const values = { date, ...(startsAt !== undefined && { startsAt }), lineup: JSON.stringify(lineup), page: JSON.stringify(page) }
+      // spec: MATCH-011.S4
+      const change = { ...values, ...(byHand && { updatedAt: at }), ...(row.date !== date && { lookedAt: null }) }
       write(() => db.update(fixture).set(change).where(eq(fixture.id, id)).run())
     },
 

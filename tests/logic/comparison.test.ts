@@ -551,3 +551,86 @@ it('@spec DRAFT-022.S1 DRAFT-022.S2 DRAFT-022.S3 the draft leaves out what I hav
   await world.service.setPoolStatus(AATROX, null)
   expect(await draft()).toEqual(before)
 })
+
+// ---- five of a team play. spec: IMP-004, IMP-005
+
+/** Seven Owls: one starter for each role by their games, a second jungler, and somebody who plays what is asked for. */
+async function seven() {
+  const games: [name: string, role: Role, games: number][] = [['Gila', 'TOP', 12], ['Hugo', 'JUNGLE', 12], ['Ines', 'MIDDLE', 12], ['Jona', 'BOTTOM', 12], ['Kaya', 'UTILITY', 12], ['Levi', 'JUNGLE', 10], ['Mara', 'MIDDLE', 8]]
+  for (const [name, role, count] of games) play(person(name), role, AHRI, count)
+  const id = await save(games.map(([name]) => member(name, { substitute: name === 'Mara' })))
+  await loaded()
+  const { players } = (await world.store.teams.list()).find((team) => team.id === id)!
+  const ids = (...names: string[]) => names.map((name) => players.find((player) => player.name === name)!.id)
+  const on = async (lineup: string[] = []) => {
+    const { lanes, unplaced, teams } = await analysis([id], lineup)
+    return { five: lanes.map(({ them }) => them?.name ?? null), unplaced: unplaced.them, lineup: teams[0]!.lineup }
+  }
+  const squad = async (lineup: string[] = []) => (await teams().getSquad(id, lineup))!
+  return { id, ids, on, squad }
+}
+
+it('@spec IMP-004.S1 IMP-004.S4 Face-off calculates with the five of the next match, in the roles they have among themselves', async () => {
+  await saveOwn([member('Mate')])
+  const { id, ids, on } = await seven()
+  expect((await on()).five).toEqual(['Gila', 'Hugo', 'Ines', 'Jona', 'Kaya'])
+  const [match] = await world.store.fixtures.list()
+  // Without Hugo and Ines: the substitute is no substitute among these five.
+  const five = ids('Gila', 'Jona', 'Kaya', 'Levi', 'Mara')
+  await world.store.fixtures.setLineup(match!.id, five, world.now())
+  const shown = await on()
+  expect(shown.five).toEqual(['Gila', 'Levi', 'Mara', 'Jona', 'Kaya'])
+  expect(shown.unplaced).toEqual([])
+  expect([...shown.lineup].sort()).toEqual([...five].sort())
+  const page = await comparison().getDraft(match!.id, 1, true)
+  expect(page!.comparison!.lanes.map(({ them }) => them?.name)).toEqual(shown.five)
+
+  // What is chosen on the page comes first, and the match stays as it is.
+  const here = ids('Gila', 'Hugo', 'Ines', 'Jona', 'Kaya')
+  expect((await on(here)).five).toEqual(['Gila', 'Hugo', 'Ines', 'Jona', 'Kaya'])
+  expect((await world.store.fixtures.list())[0]!.lineup).toEqual(five)
+  // A role that was chosen in the team counts before the games.
+  await teams().setPlayerRole(ids('Levi')[0]!, 'TOP')
+  await teams().setPlayerRole(ids('Gila')[0]!, 'JUNGLE')
+  expect((await on()).five).toEqual(['Levi', 'Gila', 'Mara', 'Jona', 'Kaya'])
+  expect(id).toBe(match!.team.id)
+})
+
+it('@spec IMP-005.S1 IMP-005.S3 IMP-005.S4 lists everybody of a team with more than five, and names the open role', async () => {
+  const { ids, on, squad } = await seven()
+  const { players, open } = await squad()
+  expect(players.map(({ name, role, plays, chosen }) => [name, role, plays, chosen])).toEqual([
+    ['Gila', 'TOP', true, false],
+    ['Hugo', 'JUNGLE', true, false],
+    ['Ines', 'MIDDLE', true, false],
+    ['Jona', 'BOTTOM', true, false],
+    ['Kaya', 'UTILITY', true, false],
+    ['Levi', 'JUNGLE', false, false],
+    ['Mara', 'MIDDLE', false, false],
+  ])
+  expect(players[0]!.rank).toMatchObject({ tier: 'GOLD', division: 'II' })
+  expect(open).toEqual([])
+
+  const two = ids('Gila', 'Hugo', 'Ines', 'Jona', 'Levi')
+  await teams().setPlayerRole(ids('Hugo')[0]!, 'JUNGLE')
+  await teams().setPlayerRole(ids('Levi')[0]!, 'JUNGLE')
+  expect((await squad(two)).open).toEqual(['UTILITY'])
+  expect((await on(two)).five).toEqual(['Gila', 'Hugo', 'Ines', 'Jona', null])
+  await teams().setPlayerRole(ids('Levi')[0]!, 'UTILITY')
+  expect((await squad(two)).open).toEqual([])
+  expect((await on(two)).five).toEqual(['Gila', 'Hugo', 'Ines', 'Jona', 'Levi'])
+
+  const five = await save(['A1b', 'B1b', 'C1b', 'D1b', 'E1b'].map((name) => member(name)), { name: 'Mice' })
+  expect([await teams().getSquad(five, []), await teams().getSquad('gone', [])]).toEqual([null, null])
+})
+
+it('@spec IMP-005.S5 fewer than five take the places of the starters, as one substitute does', async () => {
+  const { ids, on, squad } = await seven()
+  expect((await on(ids('Levi'))).five).toEqual(['Gila', 'Levi', 'Ines', 'Jona', 'Kaya'])
+  expect((await on(ids('Levi', 'Mara', 'Gila'))).five).toEqual(['Gila', 'Levi', 'Mara', 'Jona', 'Kaya'])
+  expect((await squad(ids('Levi'))).players.filter(({ plays }) => plays).map(({ name }) => name)).toEqual(['Gila', 'Ines', 'Jona', 'Kaya', 'Levi'])
+  // A match in which only one substitute was chosen is no line-up yet, so Face-off stays with the starters.
+  const [match] = await world.store.fixtures.list()
+  await world.store.fixtures.setLineup(match!.id, ids('Levi'), world.now())
+  expect((await on()).five).toEqual(['Gila', 'Hugo', 'Ines', 'Jona', 'Kaya'])
+})

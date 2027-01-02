@@ -5,6 +5,7 @@ import type { Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import type { SharedExchange } from './exchange'
 import { logError } from './log'
+import type { LeagueLooker } from './leagueLook'
 import type { RankLook } from './rankLook'
 import { isOwnShown } from './roster'
 import type { Sync } from './sync'
@@ -21,10 +22,12 @@ interface Parts {
   exchange?: Pick<SharedExchange, 'tick'>
   /** spec: ACC-019 */
   rankLook?: Pick<RankLook, 'tick'>
+  /** spec: IMP-009 */
+  leagueLook?: Pick<LeagueLooker, 'tick'>
   clock: Clock
 }
 
-export function createRefresh({ store, sync, teamLoad, exchange, rankLook, clock }: Parts) {
+export function createRefresh({ store, sync, teamLoad, exchange, rankLook, leagueLook, clock }: Parts) {
   let timer: NodeJS.Timeout | undefined
   let ticking: Promise<void> = Promise.resolve()
   /** How often the pages said what they show. Only the latest counts. */
@@ -65,6 +68,7 @@ export function createRefresh({ store, sync, teamLoad, exchange, rankLook, clock
     if (await sync.wantsRun()) sync.start()
     if (await teamLoad.wantsRun()) teamLoad.start()
     rankLook?.tick()
+    leagueLook?.tick()
   }
 
   return {

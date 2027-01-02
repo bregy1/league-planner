@@ -127,6 +127,8 @@ export interface AnalysedTeam extends TeamAnalysis, Pick<TeamChoice, 'id' | 'nam
   loadedAt: number | null
   /** Null: no match of its players is still to come. */
   loading: TeamLoading | null
+  /** Who was chosen to play, here or for the next match: five are the line-up, fewer take the place of starters. spec: IMP-004.S1 */
+  lineup: string[]
 }
 
 /** How far the games of a team are loaded. spec: SCOUT-033 */

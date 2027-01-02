@@ -74,6 +74,7 @@ import { counted, hasTournamentCode, isAside, listedAside, notAside } from './co
 import { askAnew, pastRanks, rankLooks, replacePast, replaceRanks, seenRanks, withRanks, type AccountRow, type StoredLook } from './ranks'
 import { bringTeamBack, createEntryStore, type EntryStore } from './entries'
 import { createFixtureStore, type FixtureStore } from './fixtures'
+import { createLeagueStore, type LeagueStore } from './leagues'
 import { createStrengthStore, type StrengthStore } from './strengths'
 import { createTournamentStore, type TournamentStore } from './tournament'
 import { createAskStore, type AskStore } from './ask'
@@ -142,6 +143,7 @@ export interface Store {
   teams: TeamStore
   exchange: ExchangeStore
   fixtures: FixtureStore
+  leagues: LeagueStore
   ask: AskStore
   chats: ChatStore
   feedback: FeedbackStore
@@ -877,6 +879,7 @@ function createStore(sqlite: Database.Database): Store {
   return {
     teams: createTeamStore(db, () => (lastCourses = undefined), () => seasonNow(), renamed, bringTeamBack),
     fixtures: createFixtureStore(db, (change) => writeFor([], change), renamed),
+    leagues: createLeagueStore(db, (change) => writeFor([], change)),
     ask: createAskStore(db, (change) => writeFor([], change)),
     chats: createChatStore(db, (change) => writeFor([], change)),
     feedback: createFeedbackStore(db, (change) => writeFor([], change)),

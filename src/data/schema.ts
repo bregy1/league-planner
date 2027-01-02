@@ -447,7 +447,7 @@ export const lanePairLoad = sqliteTable(
   (t) => [uniqueIndex('lane_pair_load_what').on(t.championId, t.role)],
 )
 
-/** What the player has chosen in the settings: the ID is its name. Nothing uses it at the moment. */
+/** What belongs to this PC alone: the ID is its name. spec: IMP-008, IMP-009 */
 export const setting = sqliteTable('setting', {
   ...base,
   /** JSON */
@@ -540,6 +540,8 @@ export const team = sqliteTable('team', {
   wholeSeason: yesNo('whole_season').default(false),
   /** The ID of a player. Null for nobody, and in every enemy team. spec: SCOUT-024 */
   captain: text('captain'),
+  /** JSON: what the leagues call it. Empty: nobody ever entered it. spec: IMP-001, IMP-008 */
+  pages: text('pages'),
 })
 
 export const teamPlayer = sqliteTable(
@@ -592,6 +594,10 @@ export const fixture = sqliteTable('fixture', {
   riotGames: text('riot_games').notNull().default('[]'),
   /** When Riot was last asked for its games (MATCH-011). Empty: not for this day and this team. */
   lookedAt: integer('looked_at'),
+  /** When it begins. Empty: nobody ever entered it. 0: it was taken out. spec: IMP-003 */
+  startsAt: integer('starts_at'),
+  /** JSON: what its league says about it. spec: IMP-010 */
+  page: text('page'),
 })
 
 export const fixtureGame = sqliteTable(

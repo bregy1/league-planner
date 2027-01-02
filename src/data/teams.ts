@@ -3,10 +3,12 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { sameRiotId, type Role } from '../core/match'
+import type { TeamPages } from '../core/leagueMatch'
 import type { RegionId } from '../core/regions'
 import { parseRiotId } from '../core/rules'
 import { isDay, mergeTeam, type TeamInput, type TeamKind, type TeamMatch } from '../core/team'
 import { removeAnalysesOf } from './ask'
+import { readTeamPages } from './leagues'
 import { removeNotesOf } from './preparation'
 import type { Renamed } from './renamed'
 import { askAnew, moveLooks, movePast, moveSeen, withRanks, type AccountRow } from './ranks'
@@ -39,6 +41,8 @@ export interface StoredTeam {
   renewedAt: number | null
   /** spec: SCOUT-022 */
   wholeSeason: boolean
+  /** What the leagues call it. Missing: nobody ever entered it. spec: IMP-001, IMP-008 */
+  pages?: TeamPages
   players: StoredPlayer[]
 }
 
@@ -215,12 +219,13 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
     tx.select().from(teamAccount).where(inArray(teamAccount.playerId, playerIds)).orderBy(asc(teamAccount.position)).all()
 
   /** As the form would show it now. */
-  function asInput(tx: Tx, { id, kind, name, captain }: typeof team.$inferSelect, region: RegionId): TeamInput {
+  function asInput(tx: Tx, { id, kind, name, captain, ...row }: typeof team.$inferSelect, region: RegionId): TeamInput {
+    const pages = readTeamPages(row.pages)
     const players = playersOf(tx, id)
     const links = linksOf(tx, players.map((player) => player.id))
     const rows = new Map(tx.select().from(account).where(inArray(account.id, links.map(({ accountId }) => accountId))).all().map((row) => [row.id, `${row.name}#${row.tag}`]))
     return {
-      ...{ id, kind, name, region },
+      ...{ id, kind, name, region, ...(pages && { pages }) },
       players: players.map(({ id, name, me, role, substitute }) => ({
         ...{ id, name, me, role, substitute, captain: id === captain },
         riotIds: me ? [] : links.filter(({ playerId }) => playerId === id).map(({ accountId }) => rows.get(accountId)!),
@@ -278,8 +283,13 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         .from(fixture)
         .where(isNotNull(fixture.teamId))
         .all()
-      return teams.map(({ updatedAt, createdAt, league: _, matchDay: __, kept: ___, captain, ...each }) => ({
+      const withPages = (text: string | null) => {
+        const pages = readTeamPages(text)
+        return pages && { pages }
+      }
+      return teams.map(({ updatedAt, createdAt, league: _, matchDay: __, kept: ___, captain, pages, ...each }) => ({
         ...each,
+        ...withPages(pages),
         createdAt: createdAt ?? updatedAt,
         // A day that cannot be read is no day.
         matches: matches.filter((found) => found.teamId === each.id && isDay(found.date)).map(({ teamId: _, ...found }) => found),
@@ -308,7 +318,7 @@ export function createTeamStore(db: Db, changed: () => void, season: () => numbe
         }
         const next = old && before ? mergeTeam(before, typed, asInput(tx, old, typed.region)) : typed
         const id = old?.id ?? randomUUID()
-        const values = { name: next.name.trim(), updatedAt: at }
+        const values = { name: next.name.trim(), ...(next.pages && { pages: JSON.stringify(next.pages) }), updatedAt: at }
         if (old) tx.update(team).set(values).where(eq(team.id, id)).run()
         else tx.insert(team).values({ id, kind: next.kind, kept: false, createdAt: at, ...values }).run()
 

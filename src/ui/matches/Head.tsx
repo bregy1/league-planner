@@ -104,7 +104,7 @@ export function Head({ fixture, own, number, title, onList, onGame, canMove, onA
               {isLive && <span>{t('nav.facts')}</span>}
             </button>
           )}
-          {team.id !== null && <AskAiButton small about={{ kind: 'match', team: team.id, fixture: fixture.id, lineup: [] }} subject={{ kind: 'match', name: team.name, date: fixture.date }} />}
+          {team.id !== null && <AskAiButton small about={{ kind: 'match', team: team.id, fixture: fixture.id, lineup: fixture.lineup }} subject={{ kind: 'match', name: team.name, date: fixture.date }} />}
           <AskOnce
             text={t('match.delete')}
             label={t('match.delete.label', { name })}

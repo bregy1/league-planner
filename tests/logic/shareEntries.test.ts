@@ -6,6 +6,7 @@ import { NOTES_LENGTH } from '../../src/core/preparation'
 import { teamProblem, type PlayerInput, type TeamInput } from '../../src/core/team'
 import { TEAM_CHECKS } from '../../src/core/teamCheck'
 import { SharedError } from '../../src/data/shared/sql'
+import { type FakeAlpineMatch } from '../leaguePages'
 import { createNeon, OWNER_LOGIN, type Neon } from '../sharedNeon'
 import { createWorld, DAY, HOUR, LEFTOVER, MINUTE, type World } from './world'
 
@@ -1020,3 +1021,134 @@ it('@spec TEAM-007.S1 TEAM-007.S2 TEAM-007.S4 whatever three people do one after
   await exchange(...apps)
   expect(await versions()).toEqual(settled)
 }, 60_000)
+
+// ---- from the leagues
+
+const WE = { slug: 'falken', name: 'Alpenfalken', riotIds: ['Lin', 'Ada', 'Nova'].map(riotId) }
+const THEY = { slug: 'lawine', name: 'Lawine', riotIds: ['Foe', 'Fog', 'Fox', 'Fir', 'Fay', 'Fen'].map(riotId) }
+const ID = '0a1b2c3d-0000-4000-8000-00000000000a'
+const MATCH = `alpine-${ID}`
+const startsAt = new Date(2027, 0, 16, 20).getTime()
+/** The Alpine League has the next match of the own team, which has its link. */
+async function atLeague(change: Partial<FakeAlpineMatch> = {}) {
+  for (const { sources } of [boss, friend, third]) Object.assign(sources.alpine, { teams: [WE, THEY], matches: [{ id: ID, at: startsAt, sides: [WE, THEY], ...change }] })
+  const own = (await ownTeam(boss))!
+  const players = own.players.map(({ id, name, me, role, substitute, captain, accounts }) => ({ id, name, me, role, substitute, captain, riotIds: me ? [] : accounts.map((each) => `${each.name}#${each.tag}`) }))
+  await boss.store.teams.save({ id: own.id, kind: 'own', name: own.name, region: 'euw1', players, pages: { alpine: WE.slug } }, boss.now())
+}
+async function look(...worlds: World[]): Promise<void> {
+  for (const world of worlds) world.leagueLook.tick()
+  for (const world of worlds) await world.idle()
+}
+const asked = (world: World) => world.sources.alpineRequests.length
+
+it('@spec IMP-009.S1 one look at the Alpine League a day is enough for all', async () => {
+  await together()
+  await atLeague()
+  await exchange(boss, friend, third)
+  expect((await ownTeam(friend))!.pages).toEqual({ alpine: 'falken' })
+  await look(boss)
+  await exchange(boss, friend, third)
+  await look(friend, third)
+  expect([boss, friend, third].map(asked)).toEqual([3, 0, 0])
+  for (const world of [boss, friend, third]) {
+    expect(await matches(world)).toEqual(await matches(boss))
+    expect((await matches(world))[0]).toMatchObject({ id: MATCH, startsAt, page: { found: true } })
+    expect((await teamCalled(world, 'Lawine'))!.pages).toEqual({ alpine: 'lawine' })
+    expect((await world.leagueLook.getLeagueStatus())!.lookedAt).toBe((await boss.leagueLook.getLeagueStatus())!.lookedAt)
+    // Everybody sees once that it is new. spec: A-469
+    expect((await world.fixtures.getFixtures()).fresh).toEqual([MATCH])
+  }
+  await boss.fixtures.noteOpened(MATCH)
+  expect((await friend.fixtures.getFixtures()).fresh).toEqual([MATCH])
+
+  // A refusal counts for all as well. spec: IMP-009.S3
+  friend.sources.alpineFault = () => ({ status: 403 })
+  pass(DAY + MINUTE)
+  await look(friend)
+  await exchange(friend, boss)
+  await boss.leagueLook.update()
+  await boss.idle()
+  expect([asked(boss), await boss.leagueLook.getLeagueStatus()]).toEqual([3, expect.objectContaining({ off: true })])
+  // Nobody reads on a page of the library that somebody changed something there.
+  expect(boss.store.entries.overtakenOn('labels')).toBeNull()
+})
+
+it('@spec IMP-008.S9 two apps that find the same match at the same time have one match and one enemy', async () => {
+  await together()
+  await atLeague()
+  await exchange(boss, friend, third)
+  await Promise.all([look(boss), look(friend)])
+  expect([asked(boss), asked(friend)]).toEqual([3, 3])
+  await exchange(boss, friend, boss, friend, third)
+  for (const world of [boss, friend, third]) {
+    expect((await teams(world)).map(({ name }) => name)).toEqual(['Alpenfalken', 'Lawine'])
+    expect(await matches(world)).toHaveLength(1)
+    expect((await matches(world))[0]).toMatchObject({ id: MATCH, team: { id: (await teamCalled(boss, 'Lawine'))!.id } })
+    expect((await teamCalled(world, 'Lawine'))!.players).toHaveLength(6)
+  }
+})
+
+it('@spec IMP-008.S5 a match that somebody else deleted does not come back', async () => {
+  await together()
+  await atLeague()
+  await look(boss)
+  await exchange(boss, friend)
+  await friend.fixtures.removeFixture(MATCH)
+  await exchange(friend, boss)
+  pass(DAY)
+  await look(boss)
+  await exchange(boss, friend)
+  expect([await matches(boss), await matches(friend)]).toEqual([[], []])
+})
+
+it('@spec IMP-009.S7 changes nothing in a match that somebody writes right now', async () => {
+  await together()
+  await atLeague()
+  await look(boss)
+  await exchange(boss, friend)
+  await atLeague({ at: startsAt + DAY })
+  pass(DAY)
+  boss.writers.learn([{ match: MATCH, by: 'Ada', mine: false }])
+  // The short look of an exchange would hear that nobody writes.
+  const { others } = boss.writers
+  boss.writers.others = () => ({ [MATCH]: 'Ada' })
+  await look(boss)
+  expect((await matches(boss))[0]!.startsAt).toBe(startsAt)
+  boss.writers.others = others
+  boss.writers.learn([])
+  pass(DAY)
+  await look(boss)
+  expect((await matches(boss))[0]!.startsAt).toBe(startsAt + DAY)
+})
+
+it('@spec IMP-005.S2 IMP-003.S1 the five and the time of a match are the same for all', async () => {
+  await together()
+  await atLeague()
+  await look(boss)
+  await exchange(boss, friend)
+  const five = (await teamCalled(friend, 'Lawine'))!.players.slice(1).map(({ id }) => id)
+  await friend.fixtures.setFixtureLineup(MATCH, five)
+  await exchange(friend, boss)
+  expect((await matches(boss))[0]).toMatchObject({ lineup: five, startsAt })
+  const before = await versions()
+  await exchange(boss, friend, boss)
+  expect(await versions()).toEqual(before)
+})
+
+it('what an app of an older version leaves out of a match and a team stays, and is given again', async () => {
+  await together()
+  await atLeague()
+  await look(boss)
+  await exchange(boss, friend)
+  await age()
+  // As it would come from there: without the parts it does not know.
+  await neon.owner(`update ltp.entry set value = (value - 'startsAt' - 'page') || '{"fearless": false}', base = version, made_at = now() where key = '${MATCH}'`)
+  await neon.owner(`update ltp.entry set value = (value - 'pages') || '{"name": "Lawine 2"}', base = version, made_at = now() where kind = 'team' and value->>'name' = 'Lawine'`)
+  await exchange(boss, boss, friend)
+  for (const world of [boss, friend]) {
+    expect((await matches(world))[0]).toMatchObject({ fearless: false, startsAt, page: { found: true } })
+    expect((await teamCalled(world, 'Lawine 2'))!.pages).toEqual({ alpine: 'lawine' })
+  }
+  expect((await rows('match'))[0]!.value).toMatchObject({ fearless: false, startsAt })
+})

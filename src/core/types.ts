@@ -7,6 +7,8 @@ import type { AnswersPage, AnswersQuery, DuoQueue, DuosPage, LaneId, PairsPage, 
 import type { TeamCheck } from './teamCheck'
 import type { GapsAnswer } from './gaps'
 import type { Labelled, NameProblem } from './labels'
+import type { LeagueStatus, PageEntry, PageNews, PagePart, PagePreview, PageResult } from './leagueMatch'
+import type { PageMatch } from './leaguePage'
 import type { LpOfGame } from './lp'
 import type { Mode, QueueName, RankQueue, Role } from './match'
 import type { RegionId } from './regions'
@@ -27,9 +29,9 @@ import type { GameDetail } from './game'
 import type { Minutes } from './minutes'
 import type { RealityCheck } from './reality'
 import type { CodeFor, CodeResult, MadeCode, ForOthersAnswer, OwnerResult, Sharing, SharingProgress } from './sharing'
-import type { SaveTeamResult, TeamInput, TeamsPage } from './team'
+import type { SaveTeamResult, Squad, TeamInput, TeamsPage } from './team'
 
-export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon', 'metabot', 'shared'] as const
+export const SOURCES = ['riot', 'dataDragon', 'opgg', 'lolalytics', 'communityDragon', 'metabot', 'alpineLeague', 'shared'] as const
 /** Where the numbers over everybody come from (ADR-0003). */
 export const PUBLIC_SOURCES = ['opgg', 'lolalytics'] as const
 export type PublicSource = (typeof PUBLIC_SOURCES)[number]
@@ -974,6 +976,20 @@ export interface Api {
   getFixtures(): Promise<FixturesPage>
   /** A new one gets its first game. */
   saveFixture(input: FixtureInput): Promise<SaveFixtureResult>
+  /** What the app knows about a pasted page of a match. `ours`: which team is ours, as the player answered. spec: IMP-002 */
+  previewMatchPage(match: PageMatch, ours: 0 | 1 | null): Promise<PagePreview>
+  saveMatchPage(entry: PageEntry): Promise<PageResult>
+  /** The page of this match, which is in the app already. spec: IMP-004.S6 */
+  followMatchPage(fixtureId: string, match: PageMatch, ours: 0 | 1 | null): Promise<PageResult>
+  /** What its league says about a match. Null without a page. spec: IMP-010 */
+  getPageNews(fixtureId: string): Promise<PageNews | null>
+  answerPage(fixtureId: string, part: PagePart, take: boolean): Promise<void>
+  /** Null without a link of our team at the Alpine League. spec: IMP-009 */
+  getLeagueStatus(): Promise<LeagueStatus | null>
+  /** Asks it at once, unless that was done a moment ago. The answer comes with `onChange`. */
+  lookAtLeague(): Promise<void>
+  /** Who of a team plays. Null for a team of five or fewer: there is nothing to choose. spec: IMP-005 */
+  getSquad(teamId: string, lineup: string[]): Promise<Squad | null>
   /** Who writes this match right now. Null without a code. spec: TEAM-008 */
   getWriter(fixtureId: string): Promise<MatchWriter | null>
   /** "Write myself", also when somebody else does. Resolves once the database has said so, or could not be reached. spec: TEAM-008.S2 */

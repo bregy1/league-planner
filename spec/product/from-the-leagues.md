@@ -33,7 +33,7 @@ Two leagues, two ways. The **Alpine League** is read by the app itself. From the
   - **S2** Given the enemy team is not in the app and its line-up is on the page, then it is created with these five.
   - **S3** Given neither the team in the app nor a line-up on the page, then the form keeps what it has and asks for the page of the team.
   - **S4** Given the page of a match that is in the app already, then that one opens with what is new, and no second one is created.
-  - **S5** Given both teams are unknown, then the form asks once which one is ours, and remembers it.
+  - **S5** Given nothing says which of both teams is ours, neither number, accounts nor name, then the form asks once, and remembers it.
   - **S6** Given a match that has been played, then its results and picks come from Riot as always (MATCH-009).
   - **S7** Given the form waits for the page of the team (S3), when that page is pasted into the same field, then the enemy is created with all its members together with the match.
   - **S8** Given a match without a page, entered by hand, against the same team in the same league and at most 14 days away from the date on the page, then it is that match.

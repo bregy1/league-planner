@@ -12,7 +12,7 @@ import type { Clock } from '../sources/limiter'
 import DE from '../ui/i18n/de.labels.json'
 import EN from '../ui/i18n/en.labels.json'
 import type { LabelService } from './labels'
-import { membersOfTeam, type Member } from './roster'
+import { membersOfTeam, playerOfRole, seatedAs, type Member } from './roster'
 
 interface Parts {
   store: Store
@@ -66,11 +66,8 @@ export function createAskData({ store, labels, clock }: Parts) {
   /** `lineup`: who takes the place of somebody. */
   async function sideOf(team: StoredTeam, lineup: string[]): Promise<TeamSide> {
     const chosen = new Set(lineup)
-    const members = await membersOfTeam(store, team)
-    const five = ROLES.map((role) => {
-      const able = members.filter(({ place }) => place.role === role)
-      return able.find(({ player }) => chosen.has(player.id)) ?? able.find(({ place }) => !place.substitute)
-    })
+    const members = seatedAs(await membersOfTeam(store, team), chosen)
+    const five = ROLES.map((role) => playerOfRole(members, role, chosen))
     return { team, members, five }
   }
 

@@ -1,7 +1,7 @@
 // What is entered by hand, as it goes to the shared database and comes from there. spec: TEAM-007, TEAM-013.S4
 import { z } from 'zod'
 import { QUESTIONS } from '../../core/draft'
-import { entryId, type Entry, type EntryKind, type EntryValues } from '../../core/entry'
+import { entryId, LOOK_KEY, type Entry, type EntryKind, type EntryValues } from '../../core/entry'
 import { FIXTURE_LEAGUES } from '../../core/fixture'
 import { MEANING_LENGTH, NAME_LENGTH } from '../../core/labels'
 import { ROLES } from '../../core/match'
@@ -10,6 +10,7 @@ import { REGION_IDS } from '../../core/regions'
 import { isDay, limitsOf, TEAM_KINDS, TEAM_LIMITS } from '../../core/team'
 import { TEAM_CHECKS } from '../../core/teamCheck'
 import { GOAL, POOL_STATUSES } from '../../core/types'
+import { pageForm, startsAtForm, teamPagesForm } from '../leagues'
 import { LATEST, type Sql } from './sql'
 import { otherWriter } from './writers'
 
@@ -32,7 +33,7 @@ const game = z.object({
 })
 
 const FORMS: { [Kind in EntryKind]: z.ZodType<EntryValues[Kind]> } = {
-  team: z.object({ kind: z.enum(TEAM_KINDS), name: z.string().max(TEAM_LIMITS.name), createdAt: time, captain: id.nullable() }),
+  team: z.object({ kind: z.enum(TEAM_KINDS), name: z.string().max(TEAM_LIMITS.name), createdAt: time, captain: id.nullable(), pages: teamPagesForm.optional() }),
   player: z.object({
     ...{ team: id, name: z.string().max(TEAM_LIMITS.name), role: role.nullable(), substitute: z.boolean(), place: z.number().int().min(0).max(10_000) },
     accounts: z.array(account).max(limitsOf('own').accounts),
@@ -45,6 +46,7 @@ const FORMS: { [Kind in EntryKind]: z.ZodType<EntryValues[Kind]> } = {
       .array(game)
       .max(100)
       .refine((games) => new Set(games.map(({ number }) => number)).size === games.length),
+    ...{ startsAt: startsAtForm.optional(), page: pageForm.optional() },
   }),
   pool: z.object({
     ...{ status: z.enum(POOL_STATUSES).nullable(), role: role.nullable(), rating: z.number().int().min(1).max(5).nullable() },
@@ -53,11 +55,11 @@ const FORMS: { [Kind in EntryKind]: z.ZodType<EntryValues[Kind]> } = {
   ownLabel: z.object({ name: z.string().min(1).max(NAME_LENGTH), meaning: z.string().max(MEANING_LENGTH), deleted: z.boolean() }),
   label: z.object({ value: z.enum(['yes', 'no', 'none']) }),
   rule: z.object({ they: labels, we: labels, deleted: z.boolean() }),
-  check: z.object({ off: z.boolean() }),
+  check: z.object({ off: z.boolean(), at: time.optional(), team: teamPagesForm.shape.alpine }),
   live: z.object({ match: id }),
 }
 /** The keys that are more than an ID. */
-const KEYS: Partial<Record<EntryKind, RegExp>> = { pool: /^[^/]+\/[1-9]\d{0,6}$/, label: /^[1-9]\d{0,6}\/./, check: new RegExp(`^(${TEAM_CHECKS.join('|')})$`), live: /^live$/ }
+const KEYS: Partial<Record<EntryKind, RegExp>> = { pool: /^[^/]+\/[1-9]\d{0,6}$/, label: /^[1-9]\d{0,6}\/./, check: new RegExp(`^(${[...TEAM_CHECKS, LOOK_KEY].join('|')})$`), live: /^live$/ }
 /** As the table wants it. */
 const KEY = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,199}$/
 

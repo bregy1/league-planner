@@ -26,7 +26,7 @@ import type { Clock } from '../sources/limiter'
 import type { Riot } from '../sources/riot'
 import { COURSES_KEPT } from './courseLoad'
 import type { KillLoad } from './killLoad'
-import { inRole, membersOfTeam, playerOfRole } from './roster'
+import { inRole, membersOfTeam, playerOfRole, seatedAs } from './roster'
 import type { Service } from './service'
 
 interface Parts {
@@ -164,7 +164,7 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
     async getTeamStrengths(teamId: string, lineup: string[]): Promise<TeamStrengths | null> {
       const team = (await store.teams.list()).find(({ id, kind }) => id === teamId || (teamId === OWN_TEAM && kind === 'own'))
       if (!team) return null
-      const members = await membersOfTeam(store, team)
+      const members = seatedAs(await membersOfTeam(store, team), new Set(lineup))
       const rows: TeamStrengths['rows'] = []
       for (const role of ROLES) {
         const member = playerOfRole(members, role, new Set(lineup))

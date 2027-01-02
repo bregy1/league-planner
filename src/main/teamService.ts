@@ -1,6 +1,7 @@
 // The calls behind SCR-teams. spec: SCOUT-001 to SCOUT-009, SCOUT-011, SCOUT-032
 import { lineupAccounts, multiSearch } from '../core/links'
-import type { Role } from '../core/match'
+import { ROLES, type Role } from '../core/match'
+import { rankValue } from '../core/rank'
 import {
   dayOf,
   isArchived,
@@ -11,6 +12,7 @@ import {
   topChampions,
   type ArchivedTeam,
   type SaveTeamResult,
+  type Squad,
   type Team,
   type TeamInput,
   type TeamPlayer,
@@ -23,7 +25,7 @@ import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
 import type { Riot } from '../sources/riot'
 import type { CounterLoad } from './counterLoad'
-import { endOf, enemiesInOrder, expectedOf, inRole, isAtWork, isOwnShown, membersOfTeam, outstanding, toTeamAccount, waitsSince, type Member } from './roster'
+import { endOf, enemiesInOrder, expectedOf, inRole, isAtWork, isOwnShown, membersOfTeam, outstanding, playerOfRole, seatedAs, toTeamAccount, waitsSince, type Member } from './roster'
 import { createLookUp, whileStill } from './service'
 import type { Sync } from './sync'
 import type { TeamLoad, TeamLoadState } from './teamLoad'
@@ -39,11 +41,13 @@ interface Parts {
   changed(): void
   /** spec: TEAM-003.S3 */
   shares?(): boolean
+  /** The own team may have another link at a league. spec: IMP-008.S1 */
+  linked?(): void
   /** An own account gets its new Riot ID the same way as from the sidebar. */
   reconnect(accountId: string, riotId: string): Promise<AddResult>
 }
 
-export function createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, changed, reconnect }: Parts) {
+export function createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, linked, changed, reconnect }: Parts) {
   const lookUp = createLookUp({ store, riot, clock, shares, changed })
 
   const nextOf = ({ matches }: StoredTeam) => matchOf(matches, dayOf(clock.now()))
@@ -159,6 +163,7 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
       if (problem) return problem
       const id = await whileStill(teamLoad, () => store.teams.save(input, clock.now(), before))
       ownTeamMayHaveChanged()
+      if (input.pages) linked?.()
       return { ok: true, id }
     },
 
@@ -188,6 +193,23 @@ export function createTeamService({ store, riot, sync, teamLoad, counterLoad, cl
     async loadSeason(teamId: string): Promise<void> {
       await teamLoad.renew(teamId, true)
       changed()
+    },
+
+    /** spec: IMP-005 */
+    async getSquad(teamId: string, lineup: string[]): Promise<Squad | null> {
+      const team = (await store.teams.list()).find(({ id }) => id === teamId)
+      if (!team || team.players.length <= ROLES.length) return null
+      const chosen = new Set(lineup)
+      const members = seatedAs(await membersOfTeam(store, team), chosen)
+      const five = ROLES.map((role) => playerOfRole(members, role, chosen))
+      return {
+        players: members.map((member) => {
+          const { id, name, captain } = member.player
+          const [rank = null] = member.accounts.flatMap(({ ranks }) => ranks.solo ?? []).toSorted((a, b) => rankValue(b) - rankValue(a))
+          return { id, name, role: member.place.role, captain, rank, plays: five.includes(member), chosen: chosen.has(id) }
+        }),
+        open: ROLES.filter((_, i) => !five[i]),
+      }
     },
 
     /** spec: SCOUT-004.S1, SCOUT-011.S2 */

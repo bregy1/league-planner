@@ -1,6 +1,7 @@
 // A match of the team in a league, with its games and drafts. In code it is a "fixture", because a "match" is one game from Riot.
 // spec: MATCH, DRAFT-009, DRAFT-011
 import type { DraftAdvice, Place, Step } from './advice'
+import type { FixturePage } from './leagueMatch'
 import { ROLES, type Role } from './match'
 import type { ComparisonPage } from './team'
 import type { PlansOfTen } from './tenPicks'
@@ -45,11 +46,15 @@ export interface Fixture {
   team: { id: string | null; name: string }
   /** YYYY-MM-DD */
   date: string
+  /** When it begins. Missing when nobody entered it. The moment and not the time of day, for a PC in another time zone. spec: IMP-003, A-463 */
+  startsAt?: number
   league: FixtureLeague
   withDraft: boolean
   fearless: boolean
-  /** Substitutes who play, by player id (SCOUT-020.S3). */
+  /** Players chosen for this match, by player id: five of a team are its line-up, fewer take the place of the starters. spec: SCOUT-020.S3, IMP-005 */
   lineup: string[]
+  /** What its league says about it. Missing without a page. spec: IMP-010 */
+  page?: FixturePage
   /** At least one. */
   games: FixtureGame[]
 }
@@ -59,6 +64,8 @@ export interface FixtureInput {
   id: string | null
   teamId: string
   date: string
+  /** Null: none. Missing: the time of day stays as it is. spec: IMP-003.S2, IMP-003.S4 */
+  startsAt?: number | null
   league: FixtureLeague
   withDraft: boolean
   fearless: boolean
@@ -75,6 +82,8 @@ export interface FixturesPage {
   teams: { id: string; name: string }[]
   /** By match, who writes it somewhere else right now, so that it can only be looked at here. spec: TEAM-008.S2 */
   writtenBy: Record<string, string>
+  /** Those the app found at a league and nobody has opened on this PC yet. spec: IMP-008.S10 */
+  fresh: string[]
   /** All champions that stand in a draft. */
   champions: Champion[]
   /** spec: MATCH-007 */

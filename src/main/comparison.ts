@@ -18,7 +18,7 @@ import type { Store } from '../data/store'
 import type { StoredTeam } from '../data/teams'
 import type { Clock } from '../sources/limiter'
 import type { CounterLoad } from './counterLoad'
-import { endOf, enemiesInOrder, expectedOf, isAtWork, membersOfTeam, oftenPlayed, outstanding, playerOfRole, toTeamAccount, waitsSince, type Member } from './roster'
+import { endOf, enemiesInOrder, expectedOf, chosenIn, isAtWork, membersOfTeam, oftenPlayed, outstanding, playerOfRole, seatedAs, toTeamAccount, waitsSince, type Member } from './roster'
 import { publicStateOf } from './service'
 import type { Sync } from './sync'
 import { draftSynergy } from './synergies'
@@ -97,9 +97,9 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
   /** Both teams with everybody in their place, and what is known about champions. Without an enemy only the own team. */
   async function bothTeams(enemy: Enemy | null, own: StoredTeam | undefined, lineupIds: string[], picked: number[]) {
     const load = await teamLoad.state()
-    const them = enemy ? await candidates(enemy, load) : []
-    const us = own ? await candidates(own, load) : []
     const chosen = new Set(lineupIds)
+    const them = enemy ? seatedAs(await candidates(enemy, load), chosen) : []
+    const us = own ? seatedAs(await candidates(own, load), chosen) : []
     const playing = ROLES.map((role) => ({ role, them: pick(them, role, chosen), us: pick(us, role, chosen) }))
     const lanes: Parameters<typeof compareTeams>[0]['lanes'] = []
     for (const lane of playing) {
@@ -115,7 +115,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
 
   /** One team with everybody in their place, or on the bench. */
   async function seated(team: StoredTeam, load: TeamLoadState, chosen: ReadonlySet<string>) {
-    const members = await candidates(team, load)
+    const members = seatedAs(await candidates(team, load), chosen)
     const five: Candidate[] = []
     const playing: TeamToAnalyse['playing'] = []
     for (const role of ROLES) {
@@ -170,8 +170,11 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
     }
   }
 
-  /** spec: SCOUT-011.S5 */
-  const unplaced = (members: Candidate[]) => members.filter(({ place }) => place.role === null).map(({ player }) => player.name)
+  /** Once all five places are taken, nobody else is missing in one. spec: SCOUT-011.S5, IMP-004.S4 */
+  const unplaced = (members: Candidate[]) => {
+    const isFull = ROLES.every((role) => members.some(({ place }) => place.role === role && !place.substitute))
+    return isFull ? [] : members.filter(({ place }) => place.role === null).map(({ player }) => player.name)
+  }
 
   async function teamsNow() {
     const teams = await store.teams.list()
@@ -236,7 +239,9 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
 
       const load = await teamLoad.state()
       const teams: Awaited<ReturnType<typeof seated>>[] = []
-      for (const team of shown) teams.push(await seated(team, load, new Set(lineupIds)))
+      // spec: IMP-004.S1 — of the own team alone nobody knows which match is meant.
+      const lineups = await chosenIn(store, shown, lineupIds, chosen[0]?.match ?? null)
+      for (const [i, team] of shown.entries()) teams.push(await seated(team, load, new Set(lineups[i])))
 
       const players = teams.flatMap(({ playing }) => playing.map(({ player }) => player))
       // spec: POOL-012.S6 — as on Counter pick, what is parked still counts.
@@ -256,7 +261,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
         ...analysis,
         teams: analysis.teams.map((found, i) => {
           const { id, name, match, lookedAt } = shown[i]!
-          return { ...found, id, name, match, loadedAt: lookedAt, loading: loading[i]! }
+          return { ...found, id, name, match, loadedAt: lookedAt, loading: loading[i]!, lineup: lineups[i]! }
         }),
         unplaced: { them: unplaced(them?.members ?? []), us: unplaced(us?.members ?? []) },
         met: resultsAgainst((us?.playing ?? []).map(({ role, player }) => ({ role, us: player })), met),
@@ -269,7 +274,8 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       const { own, enemies } = await teamsNow()
       const enemy = enemies.find(({ id }) => id === teamId)
       if (!own || !enemy) return null
-      const fixture = preparedFixture(await store.fixtures.list(), enemy, lineupIds, dayOf(clock.now()))
+      const lineup = (await chosenIn(store, [own, enemy], lineupIds, enemy.match)).flat()
+      const fixture = preparedFixture(await store.fixtures.list(), enemy, lineup, dayOf(clock.now()))
       const number = fixture.games.length
       const { advice, comparison } = await drafted(fixture, number, ownResults)
       return { fixture, number, advice, comparison: comparison! }

@@ -1,6 +1,7 @@
 // A stand-in for OP.GG, Lolalytics and metabot.gg with invented numbers. Without a wish, everything is even: 50% everywhere.
 // And one for Community Dragon, with what Riot's client says about the champions of the tests.
 import { ALL_CHAMPIONS, type Answer } from './fakeRiot'
+import { ALPINE_RULES, alpineMatchPage, alpineMatchPath, alpineTeamPage, type FakeAlpineMatch, type FakeAlpineTeam } from './leaguePages'
 
 const ROLES = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
 const OPGG_LANES = ['top', 'jungle', 'mid', 'adc', 'support']
@@ -171,6 +172,18 @@ export function createFakeSources(now: () => number = Date.now) {
       const { role, against } = leads.get(id) ?? { role: 'MIDDLE', against: Object.fromEntries(ALL_CHAMPIONS.flatMap(({ key }) => (Number(key) === id ? [] : [[key, [500, 0, 0, 0]]]))) }
       const body = lanePageOf(champion.id, role, against, fake.lanePatch)
       return { status: 200, body, headers: { 'content-type': 'text/html' }, ...fake.laneFault?.(id, body) }
+    },
+    /** The Alpine League: its teams with their matches, what it was asked, and a different answer for faults. The status 0 hangs up. */
+    alpine: { teams: [] as FakeAlpineTeam[], matches: [] as FakeAlpineMatch[], rules: ALPINE_RULES as string | null },
+    alpineRequests: [] as { path: string; headers: Record<string, string>; at: number }[],
+    alpineFault: undefined as ((path: string, body: string) => Partial<Answer> | undefined) | undefined,
+    alpinePage(path: string, headers: Record<string, string>): Answer {
+      const { teams, matches, rules } = fake.alpine
+      fake.alpineRequests.push({ path, headers, at: now() })
+      const team = teams.find(({ slug }) => path === `/team/${slug}`)
+      const match = matches.find(({ id }) => path === alpineMatchPath(id))
+      const body = path === '/robots.txt' ? rules : team ? alpineTeamPage(team, matches.filter(({ sides }) => sides.some((side) => side?.slug === team.slug))) : match ? alpineMatchPage(match) : null
+      return { status: body === null ? 404 : 200, body: body ?? '', headers: { 'content-type': 'text/html' }, ...fake.alpineFault?.(path, body ?? '') }
     },
     /** Champions asked for, without the list of all. */
     asked: (site?: Site) => fake.requests.filter((request) => request.champion > 0 && (!site || request.site === site)).map(({ champion }) => champion),

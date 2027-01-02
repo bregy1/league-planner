@@ -11,11 +11,13 @@ import { CHAT_LIMITS } from '../core/chat'
 import { FEEDBACK_LIMITS } from '../core/feedback'
 import { PROMPT_KINDS, PROMPT_LENGTH } from '../core/prompts'
 import { AI_LIMITS } from '../core/ownAi'
+import { PAGE_PARTS } from '../core/leagueMatch'
 import { REGION_IDS } from '../core/regions'
 import { DUO_QUEUES, LANE_IDS, type LaneId } from '../core/synergy'
 import { TEAM_KINDS } from '../core/team'
 import { TEAM_CHECKS } from '../core/teamCheck'
 import { ADDED_STATUSES, GOAL, MARKS, MATCHUP_NOTE_LENGTH, NOTE_LENGTH, PERIODS, POOL_STATUSES, PUBLIC_SOURCES, RESULTS } from '../core/types'
+import { startsAtForm, teamPagesForm } from '../data/leagues'
 
 const championId = z.number().int().positive()
 
@@ -134,6 +136,8 @@ const teamInput = z.object({
   kind: z.enum(TEAM_KINDS),
   name: text,
   region: z.enum(REGION_IDS),
+  /** spec: IMP-001, IMP-008 */
+  pages: teamPagesForm.optional(),
   players: z
     .array(
       z.object({
@@ -160,6 +164,7 @@ export const teamInputs = {
     z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('match'), id }), z.strictObject({ kind: z.literal('notes'), team: id })]).nullable(),
   ]),
   setPlayerRole: z.tuple([id, z.enum(ROLES).nullable()]),
+  getSquad: z.tuple([id, lineup]),
   correctRiotId: z.tuple([id, text]),
   getTeamChoices: z.tuple([]),
   getAnalysis: z.tuple([z.array(id).min(1).max(2), z.array(id).max(500), z.boolean()]),
@@ -231,6 +236,22 @@ export const preparationInputs = {
 const gameNumber = z.number().int().positive().max(100)
 const side = z.enum(['us', 'them'])
 
+/** Only these parts of a pasted page ever leave the window. spec: IMP-006.S5 */
+const pageKey = z.string().regex(/^\d{1,12}$/).nullable()
+const pageName = z.string().max(200)
+const pageTeam = z.strictObject({ key: pageKey, name: pageName, region: z.enum(REGION_IDS).nullable(), riotIds: z.array(text).max(100), five: z.array(text).max(5).nullable() })
+const pageMatch = z.strictObject({ key: pageKey, startsAt: startsAtForm.nullable(), bestOf: z.number().int().min(1).max(9).nullable(), teams: z.tuple([pageTeam, pageTeam]) })
+const pageOfTeam = z.strictObject({ key: pageKey, name: pageName, region: z.enum(REGION_IDS).nullable(), members: z.array(z.strictObject({ name: pageName, riotId: text.nullable() })).max(100) })
+const oursOf = z.union([z.literal(0), z.literal(1)])
+export const leagueInputs = {
+  previewMatchPage: z.tuple([pageMatch, oursOf.nullable()]),
+  saveMatchPage: z.tuple([
+    z.strictObject({ match: pageMatch, ours: oursOf, team: pageOfTeam.nullable(), date: text, startsAt: startsAtForm.nullable(), withDraft: z.boolean(), fearless: z.boolean() }),
+  ]),
+  followMatchPage: z.tuple([id, pageMatch, oursOf.nullable()]),
+  answerPage: z.tuple([id, z.enum(PAGE_PARTS), z.boolean()]),
+}
+
 /** spec: TEAM-007 */
 export const entryInputs = {
   entry: z.tuple([z.enum(BACK_KINDS), id]),
@@ -248,6 +269,7 @@ export const fixtureInputs = {
       teamId: id,
       /** Longer than a day, so that the core can say what is wrong with it. */
       date: text,
+      startsAt: startsAtForm.nullable().optional(),
       league: z.enum(FIXTURE_LEAGUES),
       withDraft: z.boolean(),
       fearless: z.boolean(),

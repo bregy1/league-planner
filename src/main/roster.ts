@@ -1,6 +1,7 @@
 // The players of a team with their games and roles, for everything that shows or uses a team.
 import { isKnown } from '../core/advice'
-import { lineup, type Place } from '../core/lineup'
+import { isWhole } from '../core/leagueMatch'
+import { lineup, type LineupPlayer, type Place } from '../core/lineup'
 import { ROLES, type Role } from '../core/match'
 import { FEW, type Game } from '../core/stats'
 import { gamesOfSeason, matchOf, TEAM_GAMES, type TeamAccount, type TeamMatch } from '../core/team'
@@ -49,13 +50,37 @@ export async function membersOfTeam(store: Store, team: StoredTeam): Promise<Mem
     const reachBack = new Set(stored.filter((game) => !counted.has(game)).map(({ accountId }) => accountId))
     members.push({ player, accounts, games, reachBack })
   }
-  const places = lineup(
-    members.map(({ player: { id, role, substitute }, games }) => {
-      const byRole = Object.fromEntries(ROLES.map((each) => [each, inRole({ games }, each).length]))
-      return { id, role, substitute, games: byRole }
-    }),
-  )
+  const places = lineup(members.map((member) => toPlace(member)))
   return members.map((member) => ({ ...member, place: places.get(member.player.id)! }))
+}
+
+function toPlace({ player: { id, role, substitute }, games }: Omit<Member, 'place'>, isPlaying = false): LineupPlayer {
+  const byRole = Object.fromEntries(ROLES.map((each) => [each, inRole({ games }, each).length]))
+  return { id, role, substitute: substitute && !isPlaying, games: byRole }
+}
+
+/**
+ * Five who were chosen are the line-up: they share the roles among themselves, and everybody else sits on the bench. With fewer,
+ * each only takes the place of a starter (`playerOfRole`). spec: IMP-004.S4, IMP-005.S5
+ */
+export function seatedAs<T extends Member>(members: T[], chosen: ReadonlySet<string>): T[] {
+  const playing = members.filter(({ player }) => chosen.has(player.id))
+  if (!isWhole(playing.length)) return members
+  const places = lineup(playing.map((member) => toPlace(member, true)))
+  return members.map((member) => ({ ...member, place: places.get(member.player.id) ?? { ...member.place, substitute: true } }))
+}
+
+/**
+ * By team, who was chosen to play: on the page, and otherwise the five of the next match, if they are known.
+ * `match`: the next one of these teams against each other. spec: IMP-004.S1
+ */
+export async function chosenIn(store: Store, teams: StoredTeam[], chosen: string[], match: TeamMatch | null): Promise<string[][]> {
+  const lined = match !== null && match.daysLeft >= 0 ? ((await store.fixtures.list()).find(({ id }) => id === match.id)?.lineup ?? []) : []
+  return teams.map(({ players }) => {
+    const of = (lineup: string[]) => lineup.filter((id) => players.some((player) => player.id === id))
+    const [here, there] = [of(chosen), of(lined)]
+    return here.length > 0 || !isWhole(there.length) ? here : there
+  })
 }
 
 /** spec: SCOUT-001.S1 — the next match first, then those without one, the newest first; past ones at the end, the latest first. */

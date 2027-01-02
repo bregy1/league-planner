@@ -13,6 +13,7 @@ import {
   type FixturesPage,
   type SaveFixtureResult,
 } from '../core/fixture'
+import { clockOf, momentOf } from '../core/leagueMatch'
 import { dayOf, isArchived } from '../core/team'
 import type { Champion } from '../core/types'
 import type { Store } from '../data/store'
@@ -58,14 +59,21 @@ export function createFixtures({ store, teamLoad, writers, clock, changed }: Par
       const named = (id: number): Champion => names.get(id) ?? { id, name: `#${id}` }
       const drafted = new Set(fixtures.flatMap(({ games }) => games.flatMap(({ log }) => log.flatMap(({ champion }) => champion ?? []))))
       const together = togetherOf(fixtures)
+      const opened = await store.leagues.opened()
       return {
         fixtures,
         own: own ? { id: own.id, name: own.name } : null,
         teams: enemies.toSorted((a, b) => archived(a) - archived(b)).map(({ id, name }) => ({ id, name })),
         champions: [...drafted].map(named).sort((a, b) => a.name.localeCompare(b.name)),
         writtenBy: writers?.others() ?? {},
+        fresh: fixtures.filter(({ id, page, date }) => page?.found && date >= today && !opened.has(id)).map(({ id }) => id),
         together: { ...together, picked: together.picked.map((each) => ({ ...each, champion: named(each.champion) })) },
       }
+    },
+
+    /** A match is open on the page. spec: IMP-008.S10 */
+    async noteOpened(id: string): Promise<void> {
+      if ((await store.fixtures.list()).some((each) => each.id === id && each.page?.found)) await store.leagues.noteOpened(id, clock.now())
     },
 
     /** spec: MATCH-001, MATCH-004 */
@@ -75,7 +83,11 @@ export function createFixtures({ store, teamLoad, writers, clock, changed }: Par
       const problem = fixtureProblem(input, { teams: new Set(enemies.map(({ id }) => id)), fixtures: new Set(fixtures.map(({ id }) => id)) })
       if (problem) return { ok: false, reason: problem }
       const { id: known, teamId, date, league, withDraft, fearless } = input
-      const values = { teamId, date, league, withDraft, fearless }
+      // spec: IMP-003.S4
+      const before = fixtures.find((each) => each.id === known)
+      const moved = before?.startsAt !== undefined && before.date !== date ? momentOf(date, clockOf(before.startsAt)) : undefined
+      const startsAt = input.startsAt !== undefined ? input.startsAt : moved
+      const values = { teamId, date, league, withDraft, fearless, ...(startsAt !== undefined && { startsAt }) }
       let id = known
       if (id !== null) writers?.enters(id)
       if (id === null) id = await store.fixtures.add(values, 'us', clock.now())

@@ -1,5 +1,6 @@
 // What the screens and the app core share about teams. spec: SCOUT
 import type { FixtureLeague } from './fixture'
+import type { TeamPages } from './leagueMatch'
 import { seasonOf, type Role } from './match'
 import type { RegionId } from './regions'
 import { parseRiotId } from './rules'
@@ -58,6 +59,8 @@ export interface TeamInput {
   /** Of all accounts that are new in this team. */
   region: RegionId
   players: PlayerInput[]
+  /** What the leagues call it. Missing: nothing about that is changed. spec: IMP-001, IMP-008 */
+  pages?: TeamPages
 }
 
 export type TeamProblem = 'name' | 'players' | 'tooMany' | 'playerName' | 'riotId'
@@ -132,7 +135,8 @@ export function mergeTeam(opened: TeamInput, entered: TeamInput, now: TeamInput)
   const [was, is] = [before, typed].map((team) => team.players[captainOf(team)])
   const isChosen = was?.id !== is?.id || (is !== undefined && is.id === null)
   const captain = isChosen ? is && (is.id === null ? all.find(({ name, riotIds }) => name === is.name && riotIds.join() === is.riotIds.join()) : find({ ...now, players: all }, is.id)) : find({ ...now, players: all }, now.players[captainOf(now)]?.id ?? null)
-  return { ...typed, name: pick(before.name, typed.name, now.name), players: all.map((player) => ({ ...player, captain: player === captain })) }
+  const pages = typed.pages && JSON.stringify(typed.pages) !== JSON.stringify(before.pages) ? typed.pages : now.pages
+  return { ...typed, ...(pages && { pages }), name: pick(before.name, typed.name, now.name), players: all.map((player) => ({ ...player, captain: player === captain })) }
 }
 
 /** Whether it is a day of the calendar, written like "2027-01-16". */
@@ -270,6 +274,22 @@ export interface Team {
 export interface ArchivedTeam extends Pick<Team, 'id' | 'name' | 'match' | 'loadedAt'> {
   /** How many. */
   players: number
+}
+
+/** Everybody of a team that has more than five, to choose who plays. spec: IMP-005 */
+export interface Squad {
+  players: {
+    id: string
+    name: string
+    role: Role | null
+    captain: boolean
+    rank: Rank | null
+    /** Plays as things stand, by choice or as a starter. */
+    plays: boolean
+    chosen: boolean
+  }[]
+  /** Nobody of those who play has them. */
+  open: Role[]
 }
 
 export interface TeamsPage {

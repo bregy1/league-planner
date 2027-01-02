@@ -36,6 +36,7 @@ it('creates a new file and keeps what was recorded', async () => {
     { source: 'lolalytics', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
     { source: 'communityDragon', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
     { source: 'metabot', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
+    { source: 'alpineLeague', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
     { source: 'shared', lastSuccessAt: null, lastErrorAt: null, lastError: null, version: null, versionAt: null },
   ])
   again.close()
@@ -50,6 +51,7 @@ it('@spec SET-005.S4 forgets the error of a source that answers again, and of no
     { source: 'riot', lastSuccessAt: 200, lastErrorAt: null, lastError: null },
     {},
     { source: 'opgg', lastSuccessAt: null, lastErrorAt: 100, lastError: 'limit' },
+    {},
     {},
     {},
     {},
@@ -291,8 +293,8 @@ it('@spec ACC-013.S1 SCOUT-024 a data file from before the captain keeps every t
   const store = open()
   const who = async () => (await store.teams.list()).map(({ id, players }) => [id, players.map(({ name, captain }) => [name, captain])])
   expect(await who()).toEqual([['own', [['Me', false], ['Kai', false]]], ['them', [['Owl', false]]]])
-  // Not a single value has changed, there is only one more.
-  expect(all()).toEqual([old[0]!.map((row) => ({ ...row, captain: null })), old[1]])
+  // Not a single value has changed, there are only two more.
+  expect(all()).toEqual([old[0]!.map((row) => ({ ...row, captain: null, pages: null })), old[1]])
   db.close()
   store.close()
 })

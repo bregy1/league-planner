@@ -12,6 +12,8 @@ import { createFeedback, type RatedAnswer } from '../../src/main/feedback'
 import { createFixtures } from '../../src/main/fixtures'
 import { createGaps, wantedGaps } from '../../src/main/gaps'
 import { createKeyStore, type Cipher } from '../../src/main/keyStore'
+import { createLeagueLook } from '../../src/main/leagueLook'
+import { createLeagues } from '../../src/main/leagues'
 import { createKillLoad } from '../../src/main/killLoad'
 import { createMinuteLoad } from '../../src/main/minuteLoad'
 import { createTournament } from '../../src/main/tournament'
@@ -33,6 +35,7 @@ import { createSynergies, keepPairs } from '../../src/main/synergies'
 import { createSync } from '../../src/main/sync'
 import { createTeamLoad } from '../../src/main/teamLoad'
 import { createWriters } from '../../src/main/writers'
+import { ALPINE_PAUSE, ALPINE_URL, createAlpineLeague } from '../../src/sources/alpineLeague'
 import { COMMUNITY_DRAGON_URL, createCommunityDragon } from '../../src/sources/communityDragon'
 import { createDataDragon, DATA_DRAGON_URL } from '../../src/sources/dataDragon'
 import { onlyKnownSources, type Fetch } from '../../src/sources/http'
@@ -90,8 +93,9 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       init?.signal?.throwIfAborted()
       return new Response(new Uint8Array(Buffer.from(body)), { status, headers })
     }
-    if (`https://${host}` === METABOT_URL) {
-      const { status, body, headers } = sources.lanePage(pathname + search, init?.headers as Record<string, string>)
+    if ([METABOT_URL, ALPINE_URL].includes(`https://${host}`)) {
+      const ask = `https://${host}` === METABOT_URL ? sources.lanePage : sources.alpinePage
+      const { status, body, headers } = ask(pathname + search, init?.headers as Record<string, string>)
       await new Promise((done) => setTimeout(done))
       if (status === 0) throw new TypeError('net::ERR_CONNECTION_RESET')
       world.answered?.()
@@ -132,7 +136,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
         time.now += ms
       },
     }
-    const guarded = onlyKnownSources(fetch, [...RIOT_ORIGINS, DATA_DRAGON_URL, OPGG_URL, LOLALYTICS_URL, COMMUNITY_DRAGON_URL, METABOT_URL])
+    const guarded = onlyKnownSources(fetch, [...RIOT_ORIGINS, DATA_DRAGON_URL, OPGG_URL, LOLALYTICS_URL, COMMUNITY_DRAGON_URL, METABOT_URL, ALPINE_URL])
     const client = createRiot({ fetch: guarded, clock, paused: changed })
     const opgg = createOpgg(guarded, 'Planner/1.0', OPGG_URL, createTurn(clock, PAUSE))
     const pastLoad = createPastLoad({ store, opgg, clock, changed })
@@ -218,11 +222,14 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     // Its clock is the one of the test, so each test says itself when it looks.
     const shortLook = createShortLook({ sharing, part: entries, writers, clock, idle, beside, isLive: async (match) => (await store.fixtures.live()) === match, isBack: () => exchange.isBack(), changed })
     const fixtures = createFixtures({ store, teamLoad: { start: () => {} }, writers, clock, changed })
+    const { take, sideOf, ...leagues } = createLeagues({ store, teamLoad, writers, clock, arrived: changed, changed })
+    const alpine = createAlpineLeague(guarded, 'Planner/1.0', createTurn(clock, ALPINE_PAUSE))
+    const leagueLook = createLeagueLook({ store, alpine, leagues: { take, sideOf }, ready: readyForTeams, loaded, clock, changed })
     const requests = createShareRequests({ store, riot: client, sync, teamLoad, clock, isOn: sharing.isOn, changed, hasNews: loaded })
     const shareMatches = createShareMatches({ store, clock, requests, changed })
     const exchange = createExchange({ sharing, parts: [shareMatches.names, entries, shareMatches, createShareAi({ store, clock })], clock, isUsed: () => (idle() ?? Infinity) < AWAY, isAnybodyNew: shareMatches.isAnybodyNew, agreed: requests, shortLook, changed })
     const feedback = createFeedback({ store, clock, version: '1.2.3', sharing, answers: [async (id) => world.answers.get(id) ?? null], hasNews: () => {}, changed })
-    return { store, sharing, feedback, requests, entries, writers, shortLook, fixtures, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, minuteLoad, tournament, riotClient: client }
+    return { store, sharing, feedback, requests, entries, writers, shortLook, fixtures, leagues, leagueLook, startLoad, shareMatches, exchange, refresh, rankLook, sync, service, strengths, gaps, synergies, counterLoad, teamLoad, kitLoad, laneLoad, pastLoad, normalLoad, killLoad, minuteLoad, tournament, riotClient: client }
   }
 
   const world = {
@@ -277,7 +284,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     async idle(withGold = true) {
       for (;;) {
         const { running, gold } = await world.sync.state()
-        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.minuteLoad.isRunning() && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning() && !world.shortLook.isLooking() && !world.rankLook.isRunning()) return
+        if (!running && !(withGold && gold) && !world.counterLoad.isRunning() && !world.counterLoad.isLoadingPairs() && !world.teamLoad.isRunning() && !world.normalLoad.isRunning() && !(withGold && world.killLoad.isRunning()) && !world.minuteLoad.isRunning() && !world.kitLoad.isRunning() && !world.laneLoad.isRunning() && !world.exchange.isRunning() && !world.shortLook.isLooking() && !world.rankLook.isRunning() && !world.leagueLook.isRunning()) return
         await new Promise((done) => setTimeout(done, 1))
       }
     },
@@ -297,7 +304,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
     },
     /** Like closing the app and opening it again. */
     async restart(withGold = true) {
-      await Promise.all([world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
+      await Promise.all([world.leagueLook.stop(), world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
       Object.assign(world, start())
       await world.service.open()
@@ -305,7 +312,7 @@ export function createWorld({ withSources = false, withTeams = false, withKits =
       await world.idle(withGold)
     },
     async close() {
-      await Promise.all([world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
+      await Promise.all([world.leagueLook.stop(), world.rankLook.stop(), world.sync.stop(), world.counterLoad.stop(), world.teamLoad.stop(), world.normalLoad.stop(), world.killLoad.stop(), world.minuteLoad.stop(), world.kitLoad.stop(), world.laneLoad.stop(), world.sharing.stop()])
       world.store.close()
     },
   }

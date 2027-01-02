@@ -74,7 +74,7 @@ import { logError } from './log'
 import type { LaneLoad } from './laneLoad'
 import type { NormalLoad } from './normalLoad'
 import type { PastLoad } from './pastLoad'
-import { enemiesInOrder, isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, playedMost, playerOfRole, withSolo, type RecordedAccount, type Member } from './roster'
+import { enemiesInOrder, isOwnShown, knownChampions, membersOfTeam, oftenPlayed, outstanding, playedMost, playerOfRole, seatedAs, withSolo, type RecordedAccount, type Member } from './roster'
 import type { Sync } from './sync'
 import type { TeamLoad } from './teamLoad'
 
@@ -950,8 +950,8 @@ export async function enemyPartners(store: Store, now: number): Promise<WantedPa
   const lineups = new Map(enemies.length === 0 ? [] : (await store.fixtures.list()).map(({ id, lineup }) => [id, lineup]))
   const found: WantedPartner[] = []
   for (const enemy of enemies) {
-    const members = await membersOfTeam(store, enemy)
     const chosen = new Set(lineups.get(enemy.match!.id))
+    const members = seatedAs(await membersOfTeam(store, enemy), chosen)
     for (const role of ROLES) {
       const member = playerOfRole(members, role, chosen)
       if (member) found.push(...playedMost(member).slice(0, MAIN_CHAMPIONS).map(({ championId }) => ({ championId, role })))

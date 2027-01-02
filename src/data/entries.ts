@@ -3,9 +3,10 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql, type AnyColumn } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { accountKey, BACK_DAYS, ENTRY_PAGES, entryId, isSameEntry, placesOf, samePlayers, sameTeam, teamOf, type DeletedEntry, type Entry, type EntryAccount, type EntryNews, type EntryOf, type EntryPage } from '../core/entry'
+import { accountKey, BACK_DAYS, ENTRY_PAGES, entryId, isSameEntry, LOOK_KEY, placesOf, samePlayers, sameTeam, teamOf, type DeletedEntry, type Entry, type EntryAccount, type EntryNews, type EntryOf, type EntryPage } from '../core/entry'
 import { mergeNotes } from '../core/preparation'
 import { entered, readIds, removeFixture, toGame } from './fixtures'
+import { readLook, readPage, readTeamPages, saveLook } from './leagues'
 import { readAnswers, removeNotesOf } from './preparation'
 import type { Renamed } from './renamed'
 import { account, aiAnalysis, answerRule, championLabel, fixture, fixtureGame, ownLabel, liveMatch, poolEntry, sharedEntry, sharedEntryPlace, team, teamAccount, teamCheckState, teamPlayer, teamPreparation } from './schema'
@@ -119,8 +120,9 @@ function readStanding(tx: Reader, kept: Map<string, Kept>, player: string | null
   const ofTeam = (column: AnyColumn) => part && eq(column, part.kind === 'team' ? part.id : '')
   const ofMatch = (column: AnyColumn) => part && eq(column, part.kind === 'match' ? part.id : '')
 
-  for (const { id, kind, name, createdAt, captain, updatedAt } of tx.select().from(team).where(ofTeam(team.id)).all()) {
-    add({ kind: 'team', key: id, value: { kind, name, createdAt: createdAt ?? 0, captain } }, updatedAt)
+  for (const { id, kind, name, createdAt, captain, updatedAt, ...row } of tx.select().from(team).where(ofTeam(team.id)).all()) {
+    const pages = readTeamPages(row.pages)
+    add({ kind: 'team', key: id, value: { kind, name, createdAt: createdAt ?? 0, captain, ...(pages && { pages }) } }, updatedAt)
   }
 
   const links = groupBy(
@@ -169,7 +171,8 @@ function readStanding(tx: Reader, kept: Map<string, Kept>, player: string | null
     const { team: teamId, teamName } = row.teamId === null && known?.team ? known : { team: row.teamId, teamName: row.teamName }
     const { date, league, withDraft, fearless } = row
     const value = { team: teamId, teamName, date, league, withDraft, fearless, lineup: readIds(row.lineup), riotGames: readIds(row.riotGames), games: theirs.map(toGame) }
-    add({ kind: 'match', key: row.id, value }, Math.max(row.updatedAt, ...theirs.map(({ updatedAt }) => updatedAt)))
+    const page = readPage(row.page)
+    add({ kind: 'match', key: row.id, value: { ...value, ...(row.startsAt !== null && { startsAt: row.startsAt }), ...(page && { page }) } }, Math.max(row.updatedAt, ...theirs.map(({ updatedAt }) => updatedAt)))
   }
 
   if (part) return found
@@ -183,6 +186,8 @@ function readStanding(tx: Reader, kept: Map<string, Kept>, player: string | null
   for (const { championId, label, value, updatedAt } of tx.select().from(championLabel).all()) add({ kind: 'label', key: `${championId}/${label}`, value: { value } }, updatedAt)
   for (const { id, they, we, deleted, updatedAt } of tx.select().from(answerRule).all()) add({ kind: 'rule', key: id, value: { they, we, deleted } }, updatedAt)
   for (const { id, off, updatedAt } of tx.select().from(teamCheckState).all()) add({ kind: 'check', key: id, value: { off } }, updatedAt)
+  const look = readLook(tx)
+  if (look) add({ kind: 'check', key: LOOK_KEY, value: look }, look.at)
   for (const { id, fixtureId, updatedAt } of tx.select().from(liveMatch).all()) add({ kind: 'live', key: id, value: { match: fixtureId } }, updatedAt)
   return found
 }
@@ -201,7 +206,7 @@ function isNothing(entry: Entry): boolean {
     case 'ownLabel':
       return entry.value.deleted
     case 'check':
-      return !entry.value.off
+      return !entry.value.off && entry.key !== LOOK_KEY
     default:
       return false
   }
@@ -275,8 +280,9 @@ function put(tx: Tx, entry: Entry, at: number, player: string | null): void {
   const isTeam = (id: string) => tx.select({ id: team.id }).from(team).where(eq(team.id, id)).get() !== undefined
   switch (entry.kind) {
     case 'team': {
-      const { kind, name, createdAt, captain } = entry.value
-      const values = { name, createdAt, captain, updatedAt: at }
+      const { kind, name, createdAt, captain, pages } = entry.value
+      // What an app of an older version left out stays, and is given once more.
+      const values = { name, createdAt, captain, ...(pages && { pages: JSON.stringify(pages) }), updatedAt: at }
       if (isTeam(key)) {
         tx.update(team).set(values).where(eq(team.id, key)).run()
         return
@@ -311,7 +317,7 @@ function put(tx: Tx, entry: Entry, at: number, player: string | null): void {
       return
     }
     case 'match': {
-      const { team: wanted, teamName, date, league, withDraft, fearless, lineup, riotGames, games } = entry.value
+      const { team: wanted, teamName, date, league, withDraft, fearless, lineup, riotGames, games, startsAt, page } = entry.value
       const before = tx.select({ date: fixture.date, teamId: fixture.teamId, riotGames: fixture.riotGames }).from(fixture).where(eq(fixture.id, key)).get()
       // Filled in from Riot here, while somebody entered something by hand: it is looked for once more. spec: TEAM-007.S11
       const isLost = before !== undefined && readIds(before.riotGames).some((game) => !riotGames.includes(game))
@@ -320,6 +326,9 @@ function put(tx: Tx, entry: Entry, at: number, player: string | null): void {
       const values = {
         ...{ teamId, teamName: gone?.kind === 'team' ? gone.value.name : teamName, date, league, withDraft, fearless, updatedAt: at },
         ...{ lineup: JSON.stringify(lineup), riotGames: JSON.stringify(riotGames) },
+        // As with the pages of a team.
+        ...(startsAt !== undefined && { startsAt }),
+        ...(page && { page: JSON.stringify(page) }),
         // spec: MATCH-011 — of another day or another team Riot has other games.
         ...(before && (before.date !== date || before.teamId !== teamId || isLost) && { lookedAt: null }),
       }
@@ -358,7 +367,9 @@ function put(tx: Tx, entry: Entry, at: number, player: string | null): void {
       return
     }
     case 'check': {
-      const values = { ...entry.value, updatedAt: at }
+      const { off } = entry.value
+      if (key === LOOK_KEY) return saveLook(tx, { ...entry.value, at: entry.value.at ?? at })
+      const values = { off, updatedAt: at }
       tx.insert(teamCheckState).values({ id: key, ...values }).onConflictDoUpdate({ target: teamCheckState.id, set: values }).run()
       return
     }
@@ -416,7 +427,7 @@ const settle = (tx: Tx, news: News, player: string | null) => (news.deleted ? ta
 function withNewer<Found extends News>(there: Found, here: Standing | undefined): Found | null {
   if (!here || here.at === null || here.at <= there.at) return null
   if (there.kind === 'team' && here.kind === 'team') {
-    return { ...there, at: here.at, value: { ...there.value, name: here.value.name || there.value.name, captain: here.value.captain ?? there.value.captain } }
+    return { ...there, at: here.at, value: { ...there.value, name: here.value.name || there.value.name, captain: here.value.captain ?? there.value.captain, ...(here.value.pages && { pages: here.value.pages }) } }
   }
   if (there.kind !== 'player' || here.kind !== 'player') return null
   const { name, role, substitute } = here.value
@@ -677,7 +688,7 @@ export function createEntryStore(db: Db, write: (change: () => void) => void, ch
 
     read: (kind, id) => write(() => void db.update(sharedEntry).set({ overtakenBy: null }).where(ofPart({ kind, id })).run()),
 
-    overtakenOn: (page) => db.select({ by: sharedEntry.overtakenBy }).from(sharedEntry).where(and(inArray(sharedEntry.kind, ENTRY_PAGES[page]), isNotNull(sharedEntry.overtakenBy))).get()?.by ?? null,
+    overtakenOn: (page) => db.select({ by: sharedEntry.overtakenBy }).from(sharedEntry).where(and(inArray(sharedEntry.kind, ENTRY_PAGES[page]), ne(sharedEntry.key, LOOK_KEY), isNotNull(sharedEntry.overtakenBy))).get()?.by ?? null,
 
     readOn: (page) => write(() => void db.update(sharedEntry).set({ overtakenBy: null }).where(inArray(sharedEntry.kind, ENTRY_PAGES[page])).run()),
 

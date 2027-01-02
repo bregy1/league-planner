@@ -18,6 +18,7 @@ import { createDataDragon, DATA_DRAGON_URL } from '../sources/dataDragon'
 import { onlyKnownSources } from '../sources/http'
 import { createTurn, type Clock } from '../sources/limiter'
 import { createRiot, riotAddress, RIOT_ORIGINS } from '../sources/riot'
+import { ALPINE_PAUSE, ALPINE_URL, createAlpineLeague } from '../sources/alpineLeague'
 import { createLolalytics, LOLALYTICS_URL } from '../sources/lolalytics'
 import { createMetabot, METABOT_URL } from '../sources/metabot'
 import { connectNeon } from '../sources/neon'
@@ -43,12 +44,14 @@ import { createWriters } from './writers'
 import { createFetching, watchGameData } from './fetching'
 import { createFixtures, type FixtureService } from './fixtures'
 import { createPreparation, type PreparationService } from './preparation'
-import { askInputs, chatInputs, counterInputs, entryInputs, feedbackInputs, filters, fixtureInputs, labelInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs, tournamentInputs } from './inputs'
+import { askInputs, chatInputs, counterInputs, entryInputs, feedbackInputs, filters, fixtureInputs, labelInputs, leagueInputs, linkInputs, ownAiInputs, poolInputs, preparationInputs, sharingInputs, strengthInputs, synergyInputs, teamInputs, profileInputs, tournamentInputs } from './inputs'
 import { createCodeStore } from './codeStore'
 import { createKeyStore, type Cipher } from './keyStore'
 import { createKitLoad } from './kitLoad'
 import { createLaneLoad } from './laneLoad'
 import { createKeyPrompt } from './keyPrompt'
+import { createLeagueLook, type LeagueLooker } from './leagueLook'
+import { createLeagues, type Leagues } from './leagues'
 import { createLanguageNote } from './language'
 import { createGaps, wantedGaps, type GapService } from './gaps'
 import { createLabels, type LabelService } from './labels'
@@ -187,12 +190,13 @@ function createWindow() {
 const ENTERS = new Set<keyof Api>([
   ...(['saveTeam', 'removeTeam', 'setPlayerRole', 'correctRiotId', 'bringBackEntry', 'addAccount', 'reconnectAccount', 'removeAccount'] as const),
   ...(['saveFixture', 'removeFixture', 'setFixtureLineup', 'addGame', 'removeGame', 'saveGame', 'setLive', 'savePreparationNotes'] as const),
+  ...(['saveMatchPage', 'followMatchPage', 'answerPage'] as const),
   ...(['rateChampion', 'setPoolStatus', 'addToPool', 'savePlan'] as const),
   ...(['saveRule', 'removeRule', 'restoreRules', 'setCheck', 'setLabel', 'resetLabels', 'saveOwnLabel', 'deleteOwnLabel'] as const),
 ])
 
 /** What the screens can ask of the core. */
-type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & PreparationService & RealityService & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & TournamentService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
+type Core = Service & Omit<SharingService, 'sharing' | 'glance'> & EntryService & StrengthService & GapService & TeamService & ComparisonService & FixtureService & Omit<Leagues, 'take' | 'sideOf'> & { getLeagueStatus: LeagueLooker['getLeagueStatus']; lookAtLeague: LeagueLooker['update'] } & PreparationService & RealityService & LabelService & SynergyService & AskService & ChatService & FeedbackService & { feedbackText(): Promise<string> } & TournamentService & Pick<ResultLoad, 'getResults' | 'lookNow'> & { answerForOthers: ShareRequests['answer']; exchangeNow(): Promise<void>; entered(): void; comesToFront(): void; showing(...page: Parameters<Api['showing']>): Promise<void>; writeMatch: ShortLook['write']; counts(): Promise<Stored>; sharing(): Sharing | null; fetching(): Promise<Fetching | null> }
 
 /** Everything that works with the data in one folder. */
 interface OpenData {
@@ -242,7 +246,8 @@ function start() {
   const lolalyticsUrl = testUrl('LTP_LOLALYTICS_URL') ?? LOLALYTICS_URL
   const communityDragonUrl = testUrl('LTP_COMMUNITY_DRAGON_URL') ?? COMMUNITY_DRAGON_URL
   const metabotUrl = testUrl('LTP_METABOT_URL') ?? METABOT_URL
-  const origins = [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl, opggUrl, lolalyticsUrl, communityDragonUrl, metabotUrl]
+  const alpineUrl = testUrl('LTP_ALPINE_URL') ?? ALPINE_URL
+  const origins = [...(riotUrl ? [riotUrl] : RIOT_ORIGINS), dataDragonUrl, opggUrl, lolalyticsUrl, communityDragonUrl, metabotUrl, alpineUrl]
   const fetch = onlyKnownSources(net.fetch, origins)
   // spec: ADR-0003 — the sources are told honestly which program asks.
   const program = `${app.getName().replaceAll(' ', '')}/${app.getVersion()}`
@@ -250,6 +255,7 @@ function start() {
   const lolalytics = createLolalytics(fetch, program, lolalyticsUrl)
   const communityDragon = createCommunityDragon(fetch, program, communityDragonUrl)
   const metabot = createMetabot(fetch, program, metabotUrl)
+  const alpine = createAlpineLeague(fetch, program, createTurn(clock, ALPINE_PAUSE), alpineUrl)
   const dataDragon = createDataDragon(fetch, dataDragonUrl)
   // Stays the same when the folder changes, because it counts the requests for Riot's limits.
   const riot = createRiot({
@@ -348,7 +354,7 @@ function start() {
     const reconnect = own.reconnectAccount
     // spec: TEAM-001
     const sharing = createSharing({ store, codes, connect: sharedUrl ? connectTest(sharedUrl, net.fetch) : connectNeon, clock, version: app.getVersion(), adopt: own.adoptAccounts, changed })
-    const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, changed, reconnect })
+    const teams = createTeamService({ store, riot, sync, teamLoad, counterLoad, clock, shares, linked: () => leagueLook.tick(), changed, reconnect })
     // spec: TEAM-008
     const writers = createWriters({ clock, isOn: () => sharing.isOn() })
     const results = createResultLoad({ store, riot, clock, isWrittenElsewhere: (match) => writers.otherOn(match) !== null, changed })
@@ -359,6 +365,17 @@ function start() {
       },
     }
     const matches = createFixtures({ store, teamLoad: daysChanged, writers, clock, changed })
+    // spec: IMP-002, IMP-008
+    const { take, sideOf, ...pages } = createLeagues({
+      ...{ store, teamLoad, writers, clock, changed },
+      arrived() {
+        daysChanged.start()
+        counterLoad.start()
+        changed()
+      },
+    })
+    const leagueLook = createLeagueLook({ store, alpine, leagues: { take, sideOf }, ready: readyForTeams, loaded, clock, changed })
+    const { getLeagueStatus, update: lookAtLeague } = leagueLook
     const { getResults, lookNow } = results
     const { stop: stopReality, ...reality } = createReality({ store, clock, more: normalLoad.state, changed, changedOften })
     const counts = (): Promise<Stored> => numbersOf(store)
@@ -390,9 +407,10 @@ function start() {
     const { stopChats, isChatWriting, answerInChat, ...chats } = createChats({ store, data: askData, service: own, strengths, ai, clock, changed })
     const feedback = createFeedback({ store, clock, version: app.getVersion(), sharing, answers: [answerInChat, answerOnFacts], hasNews: () => exchange.hasNews(), changed })
     const rankLook = createRankLook({ store, riot, sync, clock, changed })
-    const refresh = createRefresh({ store, sync, teamLoad, exchange, rankLook, clock })
-    const showing: Core['showing'] = (teamIds, playerIds, open) => {
+    const refresh = createRefresh({ store, sync, teamLoad, exchange, rankLook, leagueLook, clock })
+    const showing: Core['showing'] = async (teamIds, playerIds, open) => {
       shortLook.opens(open)
+      if (open?.kind === 'match') await matches.noteOpened(open.id)
       return refresh.show(teamIds, playerIds)
     }
     const comesToFront = () => {
@@ -407,6 +425,7 @@ function start() {
         ...counterLoad.fetching(),
         ...(pastLoad.isRunning() ? (['opgg'] as const) : []),
         ...(laneLoad.isFetching() ? (['metabot'] as const) : []),
+        ...(leagueLook.isFetching() ? (['alpineLeague'] as const) : []),
         ...(kitLoad.isFetching() ? (['communityDragon'] as const) : []),
         ...(gameData.isFetching() ? (['dataDragon'] as const) : []),
       ],
@@ -415,6 +434,7 @@ function start() {
       requests.update()
       // First, so that the update waits for it. spec: TEAM-011, TEAM-001.S5
       void exchange.run(true)
+      void lookAtLeague()
       await own.update()
       withoutKey()
     }
@@ -429,7 +449,7 @@ function start() {
       const now = sharing.sharing()
       return now && { ...now, progress: shareMatches.progress(), waitsSince: requests.ownWaitsSince(), forOthers: requests.page() }
     }
-    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), ...createTournament({ store, riot, minuteLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
+    const service = { fetching, ...own, update, ...sharing, sharing: howSharing, answerForOthers: requests.answer, enterCode, exchangeNow, ...entries, entered: shortLook.entered, comesToFront, showing, writeMatch: shortLook.write, ...strengths, ...createGaps({ store, counterLoad, select: own.select, clock, shipped: KITS }), ...teams, ...matches, ...pages, getLeagueStatus, lookAtLeague, ...createPreparation({ store, clock }), ...reality, ...labels, ...ask, ...chats, ...feedback, ...createSynergies({ store, counterLoad, teamLoad, clock, shipped: KITS }), ...createTournament({ store, riot, minuteLoad, clock, shipped: KITS }), getResults, lookNow, counts, ...createComparison({ store, sync, teamLoad, counterLoad, clock, shipped: KITS }) }
     // spec: DRAFT-016 — the damage of the matches that were stored before is counted in small steps, so that nothing waits.
     let counting: NodeJS.Timeout | undefined
     function countDamage(failedBefore = false): void {
@@ -486,6 +506,7 @@ function start() {
         shortLook.stop()
         await refresh.stop()
         await rankLook.stop()
+        await leagueLook.stop()
         await sharing.stop()
         await Promise.all([sync.stop(), pictures.stop(), counterLoad.stop(), kitLoad.stop(), laneLoad.stop(), teamLoad.stop(), normalLoad.stop(), killLoad.stop(), minuteLoad.stop(), pastLoad.stop(), results.stop(), stopReality(), stopAsking(), stopChats()])
         await Promise.allSettled(running)
@@ -507,6 +528,7 @@ function start() {
         shortLook.stop()
         void refresh.stop()
         void rankLook.stop()
+        void leagueLook.stop()
         void sharing.stop()
         void pictures.stop()
         void sync.stop()
@@ -915,6 +937,14 @@ function start() {
   handleData('addGame', fixtureInputs.fixture, (service, ...input) => service.addGame(...input))
   handleData('removeGame', fixtureInputs.game, (service, ...input) => service.removeGame(...input))
   handleData('saveGame', fixtureInputs.saveGame, (service, ...input) => service.saveGame(...input))
+  handleData('previewMatchPage', leagueInputs.previewMatchPage, (service, ...input) => service.previewMatchPage(...input))
+  handleData('saveMatchPage', leagueInputs.saveMatchPage, (service, entry) => service.saveMatchPage(entry))
+  handleData('followMatchPage', leagueInputs.followMatchPage, (service, ...input) => service.followMatchPage(...input))
+  handleData('getPageNews', fixtureInputs.fixture, (service, ...input) => service.getPageNews(...input))
+  handleData('answerPage', leagueInputs.answerPage, (service, ...input) => service.answerPage(...input))
+  handleData('getLeagueStatus', nothing, (service) => service.getLeagueStatus())
+  handleData('lookAtLeague', nothing, (service) => service.lookAtLeague())
+  handleData('getSquad', teamInputs.getSquad, (service, ...input) => service.getSquad(...input))
   handleData('getResults', fixtureInputs.fixture, (service, ...input) => service.getResults(...input))
   handleData('lookNow', fixtureInputs.fixture, (service, ...input) => service.lookNow(...input))
   handleData('getDraft', fixtureInputs.getDraft, (service, ...input) => service.getDraft(...input))

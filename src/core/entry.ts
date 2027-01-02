@@ -1,6 +1,7 @@
 // Everything that is entered by hand and is the same in all apps: one entry for each thing that is changed as a whole.
 // How it works: spec/tech/sharing.md, "What is entered by hand". spec: TEAM-007
 import type { FixtureGame, FixtureLeague } from './fixture'
+import type { FixturePage, TeamPages } from './leagueMatch'
 import type { Role } from './match'
 import type { PreparationNotes } from './preparation'
 import type { RegionId } from './regions'
@@ -16,7 +17,8 @@ export interface EntryAccount {
 
 /** The value of each kind. The key is the ID that the thing has in every app. */
 export interface EntryValues {
-  team: { kind: TeamKind; name: string; createdAt: number; captain: string | null }
+  /** `pages` came later: an app of an older version leaves it out, and then it is not known and not empty. So do two parts of a match. spec: IMP-001, IMP-008 */
+  team: { kind: TeamKind; name: string; createdAt: number; captain: string | null; pages?: TeamPages }
   /** `place`: in the order of the team. */
   player: { team: string; name: string; role: Role | null; substitute: boolean; place: number; accounts: EntryAccount[] }
   /** What was written down about an enemy. The key is the team. */
@@ -33,6 +35,9 @@ export interface EntryValues {
     /** Every game at Riot that was filled in, also those that were removed since (MATCH-010.S4). */
     riotGames: string[]
     games: FixtureGame[]
+    /** 0: it was taken out. spec: IMP-003 */
+    startsAt?: number
+    page?: FixturePage
   }
   /** One champion of a pool, without the note, which is private (A-362). The key is the player `/` the champion. */
   pool: { status: PoolStatus | null; role: Role | null; rating: number | null; goal: number | null; plannedAt: number | null }
@@ -40,13 +45,17 @@ export interface EntryValues {
   /** The key is the champion `/` the label. */
   label: { value: LabelChange['value'] | 'none' }
   rule: { they: string[]; we: string[]; deleted: boolean }
-  check: { off: boolean }
+  /** With the key `alpine` it is no check: when somebody looked at the Alpine League, and whether that refused. spec: IMP-009.S1 */
+  check: { off: boolean; at?: number; team?: string }
   /** The match that is live for all. There is one at most, with the key `live`. spec: TEAM-008.S1 */
   live: { match: string }
 }
 export type EntryKind = keyof EntryValues
 export type Entry = { [Kind in EntryKind]: { kind: Kind; key: string; value: EntryValues[Kind] } }[EntryKind]
 export type EntryOf<Kind extends EntryKind> = Extract<Entry, { kind: Kind }>
+
+/** The entry that says when somebody looked at the Alpine League. Apps of an older version do not take it. */
+export const LOOK_KEY = 'alpine'
 
 /** In the order in which they are stored: what others need comes first. */
 const ORDER: readonly EntryKind[] = ['team', 'player', 'note', 'match', 'live', 'pool', 'ownLabel', 'label', 'rule', 'check']
