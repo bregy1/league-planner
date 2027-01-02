@@ -1,6 +1,6 @@
 # CR-0120 Tournament games, one by one
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** every tournament game of a team stands in a list and opens like any other game.
 
 ## Why
@@ -39,3 +39,4 @@ Everything is stored already, so it costs no request.
 ## History
 
 - 2027-01-02 opened and approved: on the list of the boss, who wants the work to go on
+- 2027-01-02 verified
