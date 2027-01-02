@@ -104,8 +104,9 @@ const answers = (name: string) => say('comparison.answers', { name })
 const back = (page: Page) => page.getByRole('button', { name: say('nav.back') })
 const tabRow = (page: Page) => page.getByRole('navigation', { name: say('tabs.label') })
 
-test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S6 SCOUT-012.S7 SCOUT-012.S9 SCOUT-012.S10 SCOUT-012.S11 SCOUT-012.S18 ten players at a glance', async () => {
-  const withMastery = ENEMY.players.map((player) => (player.name === 'Nebelhorn' ? { ...player, mastery: { [ZED]: 250_000 } } : player))
+test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCOUT-012.S6 SCOUT-012.S7 SCOUT-012.S9 SCOUT-012.S10 SCOUT-012.S11 SCOUT-012.S18 SCOUT-012.S19 ten players at a glance', async () => {
+  const mastery: Record<string, Record<number, number>> = { Nebelhorn: { [ZED]: 250_000 }, Quarz: { [LUX]: 31_000 } }
+  const withMastery = ENEMY.players.map((player) => ({ ...player, mastery: mastery[player.name] }))
   const { app, page, stop } = await seedMatch([LATER, { ...ENEMY, players: withMastery }, OWN])
   await openAnalysis(page, 'players', 'Alpenfalken')
 
@@ -123,8 +124,9 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await expect(champion(page, 'Granitkopf', 'Darius')).not.toContainText('new')
   await expect(champion(page, 'Granitkopf', 'Yasuo')).toHaveAccessibleDescription(/Few games: under 10\./)
   await expect(champion(page, 'Granitkopf', 'Aatrox')).not.toHaveAccessibleDescription(/Few games/)
-  await expect(champion(page, 'Steinbock', 'Sylas', 'Our')).toHaveAccessibleDescription(/Both teams play it\./)
-  await expect(champion(page, 'Steinbock', 'Leona', 'Our')).not.toHaveAccessibleDescription(/Both teams play it\./)
+  await expect(champion(page, 'Steinbock', 'Sylas', 'Our')).toHaveAccessibleDescription(/Both teams have played it, but one of them hardly\./)
+  await expect(champion(page, 'Zimtstern', 'Lux', 'Our')).toHaveAccessibleDescription(/Both teams really play it: over 10 games or 30k mastery\./)
+  await expect(champion(page, 'Steinbock', 'Leona', 'Our')).not.toHaveAccessibleDescription(/Both teams/)
 
   // Who plays, side by side and without a verdict.
   await expect(head(page, 'Granitkopf')).toHaveText(/Granitkopf\s*Gold II · 40 games$/)
@@ -173,7 +175,10 @@ test('@spec SCOUT-012.S1 SCOUT-012.S2 SCOUT-012.S3 SCOUT-012.S4 SCOUT-012.S5 SCO
   await mark(page, 'oneTrick').click()
   await expect.poll(shown).toEqual(['Leona', 'Darius', 'Lux', 'Viktor'])
   await mark(page, 'both').click()
-  await expect.poll(shown).toEqual(['Sylas', 'Lux', 'Ahri', 'Ahri', 'Sylas', 'Lux'])
+  await expect.poll(shown).toEqual(['Sylas', 'Lux', 'Ahri', 'Lux', 'Ahri', 'Sylas'])
+  // What one of them has hardly played stands below, paler and without the sign.
+  await expect(list(page, 'Quarz').getByRole('button')).toHaveText([/⇄/, /^((?!⇄).)*$/, /^((?!⇄).)*$/])
+  await expect(list(page, 'Quarz').locator('.pale')).toHaveCount(2)
   await shoot(app, page, 'overview-both')
   await mark(page, 'mastery').click()
   // Played in another role only: it is in no list without the filter.
@@ -222,7 +227,7 @@ test('@spec SCOUT-012.S11 SCOUT-012.S15 SCOUT-012.S16 SCOUT-012.S17 NFR-ACC-001.
   await role(page, 'Top').click()
 
   // Games, win rate and mastery of every champion, and the share as a bar.
-  await expect(buttons('Steinbock', 'Our')).toHaveText([/^Leona\s*OTP\s*⇄\s*20\s*60%\s*300k$/, /^Sylas\s*⇄\s*10\s*30%\s*–$/])
+  await expect(buttons('Steinbock', 'Our')).toHaveText([/^Leona\s*OTP\s*⇄\s*20\s*60%\s*300k$/, /^Sylas\s*10\s*30%\s*–$/])
   await expect(champion(page, 'Steinbock', 'Leona', 'Our')).toHaveAccessibleName('Leona, one-trick, 20 games, 60% WR, mastery 300k')
   const box = async (each: Locator) => (await each.boundingBox())!
   const bar = async (player: string, name: string, side?: 'Our') => (await box(champion(page, player, name, side).locator('.ov-share > span'))).width
@@ -461,7 +466,7 @@ test('@spec SCOUT-020.S1 SCOUT-020.S2 SCOUT-014 DRAFT-008.S3 playing with a subs
   await expect(list(page, 'Lawine')).toHaveCount(0)
   await expect(head(page, 'Murmel')).toContainText('substitute')
   // Murmel and Zimtstern both play Ahri.
-  await expect(champion(page, 'Murmel', 'Ahri')).toHaveAccessibleDescription(/Both teams play it\./)
+  await expect(champion(page, 'Murmel', 'Ahri')).toHaveAccessibleDescription(/Both teams have played it/)
   await openPart(page, 'facts')
   await expect(note(page, 'If Lawine (Jungle) plays instead of Murmel (Jungle), expect')).toHaveCount(1)
   // Whoever does not play has a page all the same. spec: DRAFT-008.S3

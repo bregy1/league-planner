@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest'
-import type { ChampionUse } from '../../src/core/team'
+import type { ChampionUse, LanePlayer } from '../../src/core/team'
 import { isMarked } from '../../src/ui/comparison/marks'
 import { keyOf, makesRoom, opened, opensPlayer, withoutTab, withTab } from '../../src/ui/comparison/openPlayers'
+import { rowsOf } from '../../src/ui/comparison/rows'
 import { sortUses } from '../../src/ui/comparison/sortUses'
-import { FIRST_TEAM_VIEW, isChat, isGame, MARKED, profileOf, strengthsOf, type OpenChat, type OpenGame, type OpenPage, type OpenPlayer, type TabView, type TeamView } from '../../src/ui/teams'
+import { FIRST_TEAM_VIEW, isChat, isGame, MARKED, profileOf, strengthsOf, type Marked, type Order, type OpenChat, type OpenGame, type OpenPage, type OpenPlayer, type TabView, type TeamView } from '../../src/ui/teams'
 
 const player = (name: string, champion: number | null = null, team = 'owls'): OpenPlayer => ({ team, player: name, name, role: 'TOP', side: 'them', champion })
 const [first, second, third] = ['Granitkopf', 'Lawine', 'Quarz'].map((name) => player(name)) as [OpenPlayer, OpenPlayer, OpenPlayer]
@@ -95,7 +96,7 @@ it('@spec SCOUT-023.S3 Ctrl, Cmd and the middle button open behind the page, the
 
 const use = (name: string, change: Partial<ChampionUse> = {}): ChampionUse => ({
   ...{ champion: { id: name.length, name }, games: 10, wins: 5, share: 0.1, winRate: 50, mastery: 50_000, last14Days: 0, lastPlayedAt: null },
-  ...{ few: false, both: false, isNew: false, oneTrick: false, gone: false, estimate: 50, plays: 0 },
+  ...{ few: false, both: null, isNew: false, oneTrick: false, gone: false, estimate: 50, plays: 0 },
   ...change,
 })
 
@@ -104,7 +105,17 @@ it('@spec SCOUT-012.S10 SCOUT-012.S11 what the filters show: 40 games, 200,000 m
   expect(kept({ games: 39, mastery: 199_999 })).toEqual(['all'])
   expect(kept({ games: 40, mastery: 200_000 })).toEqual(['all', 'many', 'mastery'])
   expect(kept({ oneTrick: true, mastery: null })).toEqual(['all', 'oneTrick'])
-  expect(kept({ both: true })).toEqual(['all', 'both'])
+  expect(kept({ both: 'some' })).toEqual(['all', 'both'])
+})
+
+it('@spec SCOUT-012.S19 what both teams really play stands first, then paler what one of them has hardly played', () => {
+  const uses = [use('Darius', { both: 'some' }), use('Aatrox', { both: 'sure' }), use('Yasuo'), use('Ezreal', { both: 'sure', mastery: 90_000 })]
+  const more = { onlyMastery: [{ champion: { id: 1, name: 'Ahri' }, mastery: 80_000, both: 'some' }], elsewhere: [{ champion: { id: 2, name: 'Jax' }, mastery: null, games: 12, role: 'MIDDLE', both: 'sure' }] } as unknown as LanePlayer
+  const shown = (marked: Marked, order: Order) => rowsOf(uses, more, marked, order).map(({ champion, pale }) => (pale ? `(${champion.name})` : champion.name))
+  expect(shown('both', 'games')).toEqual(['Aatrox', 'Ezreal', 'Jax', '(Darius)'])
+  expect(shown('both', 'mastery')).toEqual(['Ezreal', 'Aatrox', 'Jax', '(Darius)'])
+  // Without the filter nothing is paler, and no champion of another role is there.
+  expect(shown('all', 'games')).toEqual(['Darius', 'Aatrox', 'Yasuo', 'Ezreal', 'Ahri'])
 })
 
 it('@spec SCOUT-023.S4 the champions of a player by every column, with unknown numbers at the end', () => {

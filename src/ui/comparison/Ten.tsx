@@ -12,6 +12,7 @@ import { Tip } from '../Tip'
 import { points } from '../values'
 import { isOpen, usesOf } from './chosen'
 import { Half, type HalfProps, type Pointed } from './Half'
+import { reallyPlayed } from './Use'
 
 export { useAbout } from './Use'
 
@@ -69,7 +70,7 @@ export function Ten({ marked: chosen, onMarked, lane, onLane, onOrder, ...props 
           <b>{t('over.otp')}</b> {t('over.otp.legend')}
         </span>
         <span>{t('over.mastery.legend')}</span>
-        {!isAlone && <span>{t('comparison.legend.both')}</span>}
+        {!isAlone && <span>{t('comparison.legend.both', reallyPlayed(t, locale))}</span>}
         <span>{t('over.few.legend', { few: FEW })}</span>
         {one && !isAlone && <span>{t('over.bar.legend')}</span>}
         {page.lanes.some((each) => page.teams.some(({ side }) => each[side]?.onlyMastery.length)) && <span>{t('only.legend', { n: points(t, locale, ONLY_MASTERY) })}</span>}

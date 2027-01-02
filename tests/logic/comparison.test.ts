@@ -480,7 +480,7 @@ it('@spec SCOUT-012.S12 the mastery points of all accounts of a player count tog
   person('Night', { [AATROX]: 20_000, [THRESH]: 60_000 })
   const id = await save([member('Owl', { riotIds: ['Owl#EUW', 'Night#EUW'] })])
   await loaded()
-  const wanted = [{ champion: { id: THRESH, name: 'Thresh' }, mastery: 60_000 }, { champion: { id: AATROX, name: 'Aatrox' }, mastery: 50_000 }]
+  const wanted = [{ champion: { id: THRESH, name: 'Thresh' }, mastery: 60_000, both: null }, { champion: { id: AATROX, name: 'Aatrox' }, mastery: 50_000, both: null }]
   expect((await analysis([id], [])).lanes[0]!.them!.onlyMastery).toEqual(wanted)
   expect((await lane('TOP')).them!.onlyMastery).toEqual(wanted)
 })

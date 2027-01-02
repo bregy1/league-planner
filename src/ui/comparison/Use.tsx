@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next'
 import type { ButtonHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ChampionUse, PlayedElsewhere } from '../../core/team'
+import { REALLY } from '../../core/compare'
+import type { Both, ChampionUse, PlayedElsewhere } from '../../core/team'
 import { FEW, type Held } from '../../core/types'
 import { Portrait } from '../Champion'
 import { HeldMark } from '../HeldMark'
@@ -12,7 +13,7 @@ import { points, show } from '../values'
 import { HIGH, isHigh, isMany } from './marks'
 
 /** One row of a player: a champion that was played, one that is known by its mastery only, or one of another role. */
-export type Row = { champion: ChampionUse['champion']; mastery: number | null; use: ChampionUse | null; held?: Held; elsewhere?: Pick<PlayedElsewhere, 'games' | 'role'> }
+export type Row = { champion: ChampionUse['champion']; mastery: number | null; both: Both | null; use: ChampionUse | null; held?: Held; elsewhere?: Pick<PlayedElsewhere, 'games' | 'role'>; pale?: boolean }
 
 interface Props {
   row: Row
@@ -29,7 +30,7 @@ interface Props {
 }
 
 /** One champion of a player. spec: SCOUT-012.S1, SCOUT-012.S4, SCOUT-012.S9, SCOUT-012.S12, SCOUT-012.S14 */
-export function Use({ row: { champion, mastery, use, held, elsewhere }, byMastery, twin, full, button, now, attempt, locale }: Props) {
+export function Use({ row: { champion, mastery, use, held, both, elsewhere, pale }, byMastery, twin, full, button, now, attempt, locale }: Props) {
   const { t } = useTranslation()
   const played = byMastery ? null : use
   const winRate = played && show(t, locale, 'winRate', played.winRate, 0)
@@ -44,7 +45,7 @@ export function Use({ row: { champion, mastery, use, held, elsewhere }, byMaster
     unplayed,
     mastery !== null && t('comparison.use.mastery', { n: points(t, locale, mastery) }),
   ]
-  const look = [full === undefined ? 'ov-use' : 'ov-use line', !use && 'only', played?.few && 'few', twin && 'twin']
+  const look = [full === undefined ? 'ov-use' : 'ov-use line', !use && 'only', played?.few && 'few', pale && 'pale', twin && 'twin']
   const many = played && isMany(played) ? 'high' : undefined
   const high = isHigh({ mastery }) ? 'high' : undefined
   return (
@@ -56,7 +57,7 @@ export function Use({ row: { champion, mastery, use, held, elsewhere }, byMaster
         <span>{champion.name}</span>
         {use?.oneTrick && <b className="ov-tag">{t('over.otp')}</b>}
         {use?.isNew && <b className="ov-tag">{t('comparison.mark.new')}</b>}
-        {use?.both && <span className="ov-both">⇄</span>}
+        {both === 'sure' && <span className="ov-both">⇄</span>}
         {/* spec: POOL-012.S6 */}
         <HeldMark held={held} />
       </span>
@@ -91,6 +92,10 @@ export function Use({ row: { champion, mastery, use, held, elsewhere }, byMaster
   )
 }
 
+/** spec: SCOUT-012.S19 */
+export const reallyPlayed = (t: TFunction, locale: string) => ({ games: REALLY.games, mastery: points(t, locale, REALLY.mastery) })
+export const bothMeaning = (t: TFunction, both: Both, locale: string) => t(both === 'sure' ? 'comparison.mark.both.meaning' : 'comparison.mark.both.some', reallyPlayed(t, locale))
+
 /** What is known in place of games in this role. spec: SCOUT-012.S12, SCOUT-012.S18 */
 export function withoutUse(t: TFunction, elsewhere: Row['elsewhere'], locale: string): string {
   if (!elsewhere) return t('only.none')
@@ -116,5 +121,5 @@ function aboutOf(t: TFunction, use: ChampionUse, byMastery: boolean, locale: str
         isNew && t('comparison.mark.new.meaning'),
         few && t('comparison.mark.few.meaning', { few: FEW }),
       ]
-  return [...parts, both && t('comparison.mark.both.meaning')].filter(Boolean).join(' ')
+  return [...parts, both && bothMeaning(t, both, locale)].filter(Boolean).join(' ')
 }

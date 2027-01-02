@@ -8,7 +8,7 @@ import { Accounts, Against, Answers, Good, Help, Takes } from '../comparison/Det
 import { isFocusLost } from '../comparison/focus'
 import { sortUses, USE_COLUMNS, type UseColumn } from '../comparison/sortUses'
 import { useAbout } from '../comparison/Ten'
-import { withoutUse } from '../comparison/Use'
+import { bothMeaning, withoutUse } from '../comparison/Use'
 import { usePlayer, type PlayerPage } from '../comparison/useAnalysis'
 import { HeldMark } from '../HeldMark'
 import { pictureAttempt } from '../PageBar'
@@ -206,7 +206,7 @@ interface UseProps {
 function LargeByMastery({ only, attempt, locale }: { only: OnlyMastery | PlayedElsewhere; attempt: string; locale: string }) {
   const { t } = useTranslation()
   const { champion, mastery, held } = only
-  const elsewhere = 'games' in only ? only : undefined
+  const elsewhere = 'games' in only && only.games > 0 ? only : undefined
   return (
     <div className="pl-shot">
       <Artwork key={champion.id} champion={champion} attempt={attempt} />
@@ -214,7 +214,7 @@ function LargeByMastery({ only, attempt, locale }: { only: OnlyMastery | PlayedE
         <h2>
           {champion.name} <HeldMark held={held} />
         </h2>
-        <p>{[withoutUse(t, elsewhere, locale), t('comparison.use.mastery', { n: points(t, locale, mastery) })].join(' · ')}</p>
+        <p>{[withoutUse(t, elsewhere, locale), mastery !== null && t('comparison.use.mastery', { n: points(t, locale, mastery) })].filter(Boolean).join(' · ')}</p>
         <p className="pl-about">{t(elsewhere ? 'only.elsewhere.meaning' : 'only.meaning')}</p>
       </div>
     </div>
@@ -233,7 +233,7 @@ function Large({ use, player, byMastery, attempt, locale }: UseProps) {
       <Artwork key={champion.id} champion={champion} attempt={attempt} />
       <div>
         <h2>
-          {champion.name} <Marks use={use} />
+          {champion.name} <Marks use={use} locale={locale} />
         </h2>
         <p>{[!byMastery && played, !byMastery && won, mastery !== null && t('comparison.use.mastery', { n: points(t, locale, mastery) })].filter(Boolean).join(' · ')}</p>
         <p className="pl-about">{about}</p>
@@ -242,7 +242,7 @@ function Large({ use, player, byMastery, attempt, locale }: UseProps) {
   )
 }
 
-function Marks({ use: { oneTrick, isNew, both, held } }: { use: ChampionUse & { held?: Held } }) {
+function Marks({ use: { oneTrick, isNew, both, held }, locale }: { use: ChampionUse & { held?: Held }; locale: string }) {
   const { t } = useTranslation()
   return (
     <>
@@ -250,8 +250,8 @@ function Marks({ use: { oneTrick, isNew, both, held } }: { use: ChampionUse & { 
       <HeldMark held={held} />
       {oneTrick && <span className="ov-tag solid">{t('over.otp')}</span>}
       {isNew && <span className="ov-tag">{t('comparison.mark.new')}</span>}
-      {both && (
-        <span className="ov-tag" role="img" aria-label={t('comparison.mark.both.meaning')}>
+      {both === 'sure' && (
+        <span className="ov-tag" role="img" aria-label={bothMeaning(t, both, locale)}>
           ⇄
         </span>
       )}
@@ -262,7 +262,7 @@ function Marks({ use: { oneTrick, isNew, both, held } }: { use: ChampionUse & { 
 interface ChampionsProps extends Omit<UseProps, 'use'> {
   /** Those that were played first. */
   rows: (ChampionUse | OnlyMastery)[]
-  chosen: ChampionUse | OnlyMastery | undefined
+  chosen: ChampionUse | OnlyMastery | PlayedElsewhere | undefined
   onChoose: ShownProps['onChoose']
 }
 
@@ -313,7 +313,7 @@ function Champions({ rows, chosen, player, byMastery, onChoose, attempt, locale 
               <tr key={champion.id} data-chosen={isChosen || undefined} data-few={(few && !byMastery) || undefined}>
                 <th scope="row">
                   {name}
-                  <Marks use={row} />
+                  <Marks use={row} locale={locale} />
                 </th>
                 <td className="number">{byMastery ? none : wholeNumber(locale, games)}</td>
                 <td className="number">{byMastery ? none : show(t, locale, 'winRate', 100 * share, 0)}</td>

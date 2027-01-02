@@ -9,5 +9,5 @@ export const isHigh = ({ mastery }: Pick<ChampionUse, 'mastery'>) => (mastery ??
 
 /** Whether a champion is shown. spec: SCOUT-012.S11 */
 export function isMarked(use: Pick<ChampionUse, 'games' | 'mastery' | 'oneTrick' | 'both'>, marked: Marked): boolean {
-  return { all: true, oneTrick: use.oneTrick, many: isMany(use), mastery: isHigh(use), both: use.both }[marked]
+  return { all: true, oneTrick: use.oneTrick, many: isMany(use), mastery: isHigh(use), both: use.both !== null }[marked]
 }

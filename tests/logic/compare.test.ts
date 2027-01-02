@@ -213,10 +213,10 @@ it('@spec SCOUT-012.S4 marks what both play, what has few games and what is new'
   const them = person('them', [...record('New', 8, 4, 'TOP', 13), ...record('New', 5, 2, 'TOP', 15), ...record('Old', 8, 4, 'TOP', 1), ...record('Old', 6, 2, 'TOP', 30), ...record('Shared', 9, 5, 'TOP', 20)])
   const us = person('us', [...record('Own', 20, 10), ...record('Shared', 1, 1, 'MIDDLE')])
   const found = inTop({ them, us })
-  expect(found.theirs('New')).toMatchObject({ isNew: true, last14Days: 8, few: false, both: false })
+  expect(found.theirs('New')).toMatchObject({ isNew: true, last14Days: 8, few: false, both: null })
   expect(found.theirs('Old')).toMatchObject({ isNew: false, last14Days: 8 })
-  expect(found.theirs('Shared')).toMatchObject({ both: true, few: true })
-  expect(found.ours('Own').both).toBe(false)
+  expect(found.theirs('Shared')).toMatchObject({ both: 'some', few: true })
+  expect(found.ours('Own').both).toBeNull()
 })
 
 it('@spec SCOUT-012.S4 nothing is new when only recent games are known, or when it was played as much before', () => {
@@ -619,13 +619,34 @@ it('@spec SCOUT-012.S12 champions without a ranked game in any role are listed f
   expect(inTop({ them: person('r', [], { mastery }) }).lane.them!.onlyMastery).toHaveLength(6)
 })
 
+it('@spec SCOUT-012.S19 both teams play it with more than 10 games or 30,000 mastery points on each side, in any role', () => {
+  const both = (theirs: [number, number], ours: [number, number]) => {
+    const of = (id: string, [games, mastery]: [number, number], role: 'TOP' | 'MIDDLE') => person(id, [...record('Fiora', 20, 10, role), ...(games > 0 ? record('Jax', games, 1, role) : [])], { mastery: points({ Jax: mastery }) })
+    const found = inTop({ them: of('them', theirs, 'TOP'), us: of('us', ours, 'TOP') })
+    return [found.lane.theirs, found.lane.ours].map((uses) => uses.find(({ champion }) => champion.name === 'Jax')?.both)
+  }
+  expect(both([11, 0], [11, 0])).toEqual(['sure', 'sure'])
+  expect(both([11, 0], [10, 30_000])).toEqual(['some', 'some'])
+  expect(both([11, 0], [1, 30_001])).toEqual(['sure', 'sure'])
+  // Mastery alone is enough for the other side, and somebody who never touched it is not.
+  expect(both([11, 0], [0, 30_001])).toEqual(['sure', undefined])
+  expect(both([11, 0], [0, 30_000])).toEqual([null, undefined])
+
+  // What is in no list of the role: with few points, or played in another one. Only when both really play it.
+  const us = person('us', record('Fiora', 20, 10), { mastery: points({ Jax: 40_000, Teemo: 40_000 }) })
+  const them = person('them', [...record('Garen', 20, 10), ...record('Jax', 12, 3, 'MIDDLE'), ...record('Teemo', 3, 1)])
+  const { lane } = inTop({ them, us })
+  expect(lane.us!.elsewhere).toEqual([{ champion: named('Jax'), mastery: 40_000, games: 0, role: null, both: 'sure' }])
+  expect(lane.them!.elsewhere).toEqual([{ champion: named('Jax'), mastery: null, games: 12, role: 'MIDDLE', both: 'sure' }])
+})
+
 it('@spec SCOUT-012.S18 what was played in another role only, with its games there and the role with the most', () => {
   const games = [...record('Fiora', 20, 10), ...record('Jax', 2, 1, 'MIDDLE'), ...record('Jax', 5, 2, 'JUNGLE'), ...record('Zed', 1, 0, null), ...record('Elise', 1, 1, 'JUNGLE')]
-  const mastery = points({ Jax: 250_000, Zed: 300_000, Fiora: 900_000, Aatrox: 800_000, Elise: 49_999 })
+  const mastery = points({ Jax: 250_000, Zed: 300_000, Fiora: 900_000, Aatrox: 800_000, Elise: 30_000 })
   const { lane } = inTop({ them: person('p', games, { mastery }), us: person('p', games, { mastery }) })
   const found = [
-    { champion: named('Zed'), mastery: 300_000, games: 1, role: null },
-    { champion: named('Jax'), mastery: 250_000, games: 7, role: 'JUNGLE' },
+    { champion: named('Zed'), mastery: 300_000, games: 1, role: null, both: 'sure' },
+    { champion: named('Jax'), mastery: 250_000, games: 7, role: 'JUNGLE', both: 'sure' },
   ]
   expect([lane.them!.elsewhere, lane.us!.elsewhere]).toEqual([found, found])
   // While the games are to come, nobody knows the role.

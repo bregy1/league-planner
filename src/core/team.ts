@@ -302,8 +302,7 @@ export interface ChampionUse {
   few: boolean
   /** Hardly played before the last 14 days (SCOUT-012.S4). */
   isNew: boolean
-  /** Both teams play it. */
-  both: boolean
+  both: Both | null
   /** Half of the games in the role or more, and 20 games on it or 200,000 mastery points (SCOUT-012.S9). */
   oneTrick: boolean
   /** How well the player plays it, in points around their own average (ADR-0009). Null without a game. */
@@ -382,7 +381,7 @@ export interface LanePlayer {
   also: { champion: Champion; role: Role; games: number } | null
   /** The most points first. Empty while `stage` is `mastery`: then the champions of the lane are those. No part in any number (SCOUT-012.S14). */
   onlyMastery: OnlyMastery[]
-  /** Played in another role only, with as many points as `onlyMastery`. Like those they have no part in any number. spec: SCOUT-012.S18 */
+  /** High mastery, or played by both teams, but not in this role. Like `onlyMastery` they have no part in any number. spec: SCOUT-012.S18, SCOUT-012.S19 */
   elsewhere: PlayedElsewhere[]
 }
 
@@ -390,14 +389,19 @@ export interface LanePlayer {
 export interface OnlyMastery {
   champion: Champion
   mastery: number
+  both: Both | null
   /** The player of the app does not want it. spec: POOL-012.S6 */
   held?: Held
 }
-export interface PlayedElsewhere extends OnlyMastery {
-  /** In all other roles together, and the one with the most of them. Null when Riot names none. */
+/** A champion that is in the list of its player only with a filter. */
+export interface PlayedElsewhere extends Omit<OnlyMastery, 'mastery'> {
+  mastery: number | null
+  /** In all other roles together, and the one with the most of them. Null when Riot names none, or without a game. */
   games: number
   role: Role | null
 }
+/** `sure`: this player really plays it, and somebody of the other team does. `some`: both have played it, one of them hardly. spec: SCOUT-012.S19 */
+export type Both = 'sure' | 'some'
 
 type LaneChoice = Pick<LanePlayer, 'id' | 'name' | 'captain'>
 

@@ -620,11 +620,11 @@ test('@spec SCOUT-012.S12 SCOUT-012.S13 SCOUT-012.S14 SCOUT-023.S2 SCOUT-023.S5 
   const theirs = page.getByRole('list', { name: 'Their champions: Granitkopf' }).getByRole('button')
   // After the played ones, the most points first. Nunu has fewer than 50,000 points.
   const played = [/^Darius/, /^Aatrox/, /^Yasuo/]
-  await expect(theirs).toHaveText([...played, /^Wukong\s*no ranked games\s*◆ 150k$/, /^Zed\s*no ranked games\s*◆ 70k$/, /^Lee Sin/])
+  await expect(theirs).toHaveText([...played, /^Wukong\s*⇄\s*no ranked games\s*◆ 150k$/, /^Zed\s*no ranked games\s*◆ 70k$/, /^Lee Sin/])
   await expect(main(page)).toContainText('The role is not known.')
   // In the view of the role as well, without games, share and win rate.
   await page.getByRole('group', { name: say('over.roles') }).getByRole('button', { name: 'Top' }).click()
-  await expect(theirs).toHaveText([...played, /^Wukong\s*no ranked games\s*150k$/, /^Zed/, /^Lee Sin/])
+  await expect(theirs).toHaveText([...played, /^Wukong\s*⇄\s*no ranked games\s*150k$/, /^Zed/, /^Lee Sin/])
 
   const order = page.getByRole('group', { name: say('only.order') })
   await expect(order.getByRole('button', { name: say('only.order.games') })).toHaveAttribute('aria-pressed', 'true')

@@ -5,12 +5,12 @@
 
 ## Why
 
-The boss, 2027-01-02: "the filters are good, but instead of highlighting it literally only shows those", "if high mastery is shown, champs don't show up since they weren't played recently. But it is good to know."
+The boss, 2027-01-02: "the filters are good, but instead of highlighting it literally only shows those", "if high mastery is shown, champs don't show up since they weren't played recently. But it is good to know." And: "it actually should only count a champion as played if there is more than 30K mastery OR more than 10 games. Order by that, and make all other played but not considered as played visible but a bit less highlighted."
 
 ## Affected
 
 - MODIFIED SCOUT-012 (CR-0023).
-- `product/assumptions.md`: A-436.
+- `product/assumptions.md`: A-436, A-437.
 
 ## Regression guards
 

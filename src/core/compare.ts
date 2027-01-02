@@ -4,7 +4,7 @@ import { ROLES, type Role } from './match'
 import { estimateOf, weigh } from './pool'
 import { rankValue } from './rank'
 import { FEW, type Game } from './stats'
-import { FEW_IN_ROLE, TEAM_FIRST, type Answer, type Answered, type Ban, type BanValue, type ChampionUse, type ComparisonPage, type Lane, type LanePlayer, type OnlyMastery, type PlayedElsewhere, type OurChampion, type TeamAccount, type TheirChampion } from './team'
+import { FEW_IN_ROLE, TEAM_FIRST, type Answer, type Answered, type Ban, type BanValue, type Both, type ChampionUse, type ComparisonPage, type Lane, type LanePlayer, type OnlyMastery, type PlayedElsewhere, type OurChampion, type TeamAccount, type TheirChampion } from './team'
 import { TIE, type Champion, type Rank } from './types'
 
 export interface ComparePlayer {
@@ -293,34 +293,37 @@ function alsoPlays({ player, role }: PlayerSide): LanePlayer['also'] {
 }
 
 /** spec: SCOUT-012.S12 */
-function onlyMastery({ player, stage }: PlayerSide, champions: CompareInput['champions']): OnlyMastery[] {
+function onlyMastery({ player, stage }: PlayerSide, champions: CompareInput['champions'], both: BothOf): OnlyMastery[] {
   if (stage === 'mastery') return []
   const played = new Set(player.games.map(({ champion }) => champion.id))
   return [...player.mastery]
     .flatMap(([id, mastery]) => {
       const champion = champions.get(id)
-      return champion && !played.has(id) && mastery >= ONLY_MASTERY ? [{ champion, mastery }] : []
+      return champion && !played.has(id) && mastery >= ONLY_MASTERY ? [{ champion, mastery, both: both(id) }] : []
     })
     .sort(byMastery)
 }
-const byMastery = (a: OnlyMastery, b: OnlyMastery) => b.mastery - a.mastery || a.champion.name.localeCompare(b.champion.name)
+const byMastery = <Row extends Pick<PlayedElsewhere, 'champion' | 'mastery'>>(a: Row, b: Row) => (b.mastery ?? 0) - (a.mastery ?? 0) || a.champion.name.localeCompare(b.champion.name)
 
-/** spec: SCOUT-012.S18 */
-function elsewhere({ player, role, stage }: PlayerSide, champions: CompareInput['champions']): PlayedElsewhere[] {
+/** spec: SCOUT-012.S18, SCOUT-012.S19 */
+function elsewhere({ player, role, stage }: PlayerSide, champions: CompareInput['champions'], both: BothOf): PlayedElsewhere[] {
   if (stage === 'mastery') return []
   const here = new Set(player.games.flatMap((game) => (game.role === role ? [game.champion.id] : [])))
-  return [...player.mastery]
-    .flatMap(([id, mastery]) => {
-      const [champion, games] = [champions.get(id), player.games.filter((game) => game.champion.id === id)]
-      if (!champion || here.has(id) || games.length === 0 || mastery < ONLY_MASTERY) return []
+  return [...new Set([...player.mastery.keys(), ...player.games.map(({ champion }) => champion.id)])]
+    .flatMap((id) => {
+      const [mastery, games] = [player.mastery.get(id) ?? null, player.games.filter((game) => game.champion.id === id)]
+      const champion = champions.get(id) ?? games[0]?.champion
+      const isHigh = (mastery ?? 0) >= ONLY_MASTERY
+      // Without a game and with so many points it is in `onlyMastery`.
+      if (!champion || here.has(id) || (isHigh ? games.length === 0 : both(id) !== 'sure')) return []
       const inRole = (each: Role) => games.filter((game) => game.role === each).length
       const most = ROLES.toSorted((a, b) => inRole(b) - inRole(a))[0]!
-      return [{ champion, mastery, games: games.length, role: inRole(most) > 0 ? most : null }]
+      return [{ champion, mastery, games: games.length, role: inRole(most) > 0 ? most : null, both: both(id) }]
     })
     .sort(byMastery)
 }
 
-function lanePlayer(side: PlayerSide, champions: CompareInput['champions']): LanePlayer {
+function lanePlayer(side: PlayerSide, champions: CompareInput['champions'], both: BothOf): LanePlayer {
   const { player, stage, gamesInRole } = side
   const { id, name, me, substitute, captain } = player
   return {
@@ -337,14 +340,38 @@ function lanePlayer(side: PlayerSide, champions: CompareInput['champions']): Lan
     stage,
     average: round(side.average),
     also: alsoPlays(side),
-    onlyMastery: onlyMastery(side, champions),
-    elsewhere: elsewhere(side, champions),
+    onlyMastery: onlyMastery(side, champions, both),
+    elsewhere: elsewhere(side, champions, both),
   }
 }
 
-/** The champions a line-up plays, for `both`. */
-const championsOf = (sides: (PlayerSide | null)[]) =>
-  new Set(sides.flatMap((side) => (!side ? [] : side.stage === 'mastery' ? side.uses : side.player.games).map(({ champion }) => champion.id)))
+/** From more games or more points on, in all roles together, somebody really plays a champion. Chosen by the boss. spec: SCOUT-012.S19, A-437 */
+export const REALLY = { games: 10, mastery: 30_000 }
+/** By the ID of a champion: whether the player really plays it, or has only touched it. */
+type Plays = Map<number, Both>
+function playsOf({ player, stage, uses }: PlayerSide): Plays {
+  const games = new Map<number, number>()
+  // As long as the games are to come, mastery stands for them.
+  for (const { champion } of stage === 'mastery' ? uses : player.games) games.set(champion.id, (games.get(champion.id) ?? 0) + 1)
+  const isReal = (id: number) => (stage !== 'mastery' && (games.get(id) ?? 0) > REALLY.games) || (player.mastery.get(id) ?? 0) > REALLY.mastery
+  const plays: Plays = new Map([...games.keys()].map((id) => [id, 'some']))
+  for (const id of [...games.keys(), ...player.mastery.keys()]) if (isReal(id)) plays.set(id, 'sure')
+  return plays
+}
+/** What anybody of a line-up plays. */
+function teamPlays(sides: (PlayerSide | null)[]): Plays {
+  const all: Plays = new Map()
+  for (const side of sides) if (side) for (const [id, plays] of playsOf(side)) if (all.get(id) !== 'sure') all.set(id, plays)
+  return all
+}
+type BothOf = (champion: number) => Both | null
+function bothOf(side: PlayerSide, others: Plays): BothOf {
+  const mine = playsOf(side)
+  return (id) => {
+    const [own, theirs] = [mine.get(id), others.get(id)]
+    return !own || !theirs ? null : own === 'sure' && theirs === 'sure' ? 'sure' : 'some'
+  }
+}
 
 /** The value of a champion for one player, and where that player is. */
 interface OfPlayer extends Valued {
@@ -421,11 +448,12 @@ export function compareTeams(all: CompareInput): Pick<ComparisonPage, 'lanes' | 
       us: lane?.us ? sideOf(lane.us, role, input, false) : null,
     }
   })
-  const [theirs, ours] = [championsOf(sides.map(({ them }) => them)), championsOf(sides.map(({ us }) => us))]
+  const [theirs, ours] = [teamPlays(sides.map(({ them }) => them)), teamPlays(sides.map(({ us }) => us))]
   const valued = new Map<number, { champion: Champion; players: OfPlayer[] }>()
 
   const lanes = sides.map(({ role, choice, them, us }): Lane => {
     const answer = us ? answering(us, input) : () => []
+    const [theirBoth, ourBoth] = [them ? bothOf(them, ours) : () => null, us ? bothOf(us, theirs) : () => null]
     const answers = new Map(them?.uses.filter(({ gone }) => !gone).map(({ champion }) => [champion.id, answer(champion)]))
     const values = them ? banValues(them, us, input, (enemy) => answers.get(enemy.id)!) : new Map<number, Valued>()
     for (const { champion } of them?.uses ?? []) {
@@ -438,11 +466,11 @@ export function compareTeams(all: CompareInput): Pick<ComparisonPage, 'lanes' | 
 
     return {
       role,
-      them: them && lanePlayer(them, input.champions),
-      us: us && lanePlayer(us, input.champions),
+      them: them && lanePlayer(them, input.champions, theirBoth),
+      us: us && lanePlayer(us, input.champions, ourBoth),
       theirs: (them?.uses ?? []).map((use) => ({
         ...use,
-        both: ours.has(use.champion.id),
+        both: theirBoth(use.champion.id),
         ban: values.has(use.champion.id) ? { ...values.get(use.champion.id)!.ban, shared: null } : null,
         answers: them!.stage === 'mastery' ? [] : (answers.get(use.champion.id) ?? []),
       })),
@@ -454,7 +482,7 @@ export function compareTeams(all: CompareInput): Pick<ComparisonPage, 'lanes' | 
           return row ? [{ champion: enemy, matchup: row.matchup, known: row.known, total: row.total }] : []
         })
         against.sort((a, b) => b.total - a.total || a.champion.name.localeCompare(b.champion.name))
-        return { ...use, both: theirs.has(use.champion.id), estimate: estimate === undefined ? null : round(estimate), against }
+        return { ...use, both: ourBoth(use.champion.id), estimate: estimate === undefined ? null : round(estimate), against }
       }),
       choice,
     }

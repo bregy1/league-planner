@@ -341,6 +341,18 @@
   font-weight: 400;
   color: var(--ink-head);
 }
+/* Both teams have played it, one of them hardly: readable, but behind the others. spec: SCOUT-012.S19 */
+.ov-use.pale:not(:hover, :focus-visible, .twin) {
+  .ov-face {
+    opacity: 0.45;
+  }
+  &,
+  * {
+    font-weight: 400;
+    color: var(--ink-mute);
+  }
+}
+
 /* One role: both players beside each other, one line for each champion. spec: SCOUT-012.S15 */
 .ov-one {
   display: grid;

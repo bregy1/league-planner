@@ -21,7 +21,7 @@ None.
   - **S8** Given an archived team that was chosen on SCR-teams, then it is compared like any other.
   - **S9** Given a champion with half of the player's games in the role or more, and 20 games on it or 200,000 mastery points, then it carries the label "OTP" (A-99); not as long as only the mastery is shown (SCOUT-013).
   - **S10** Given 40 games or more, or 200,000 mastery points or more, then this number stands out.
-  - **S11** Given "OTPs", "Many games", "High mastery" or "Both teams play it", then every list shows only the champions for which it holds, in the chosen order, and says so when there is none; "All" brings the others back. The size of the lists stays.
+  - **S11** Given "OTPs", "Many games", "High mastery" or "Both teams play it", then every list shows only the champions for which it holds, in the chosen order, and says so when there is none; "All" brings the others back. The place of every player stays.
   - **S12** Given champions without a ranked game in any role and with 50,000 mastery points or more, then they stand after the played ones, the most points first, with their points and "no ranked games". Mastery does not tell the role, and the page says so.
   - **S13** Given the order "Mastery", then all champions of every player stand by mastery points, the most first; at the start the order is "Games".
   - **S14** Given a champion of S12, then it has no share, no win rate, no ban value and no part in any advice.
@@ -29,6 +29,7 @@ None.
   - **S16** Given a champion both players of the chosen role play, then the pointer or the keyboard on one of the two lines makes the other one stand out too.
   - **S17** Given more lines than fit, then both lists scroll inside, and the names of the players stay.
   - **S18** Given "High mastery", then a champion with 200,000 mastery points or more that was played in another role only is in the list too, with its games and that role in place of a win rate, because that is good to know and hidden else; it has no part in any number, like those of S14.
+  - **S19** Given a champion, then "both teams play it" holds only when somebody of each team has more than 10 games on it, in all roles together, or more than 30,000 mastery points, and it carries the sign ⇄; with the filter these stand first, and below them, paler, the champions of the role that both have played and one of them hardly.
 
 ## REMOVED
 

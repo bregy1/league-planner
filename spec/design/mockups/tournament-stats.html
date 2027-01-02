@@ -74,6 +74,17 @@ small { font-size: 12px; color: var(--ink-dim); }
 .share i { display: block; height: 100%; border-radius: 2px; background: var(--c); } .v:not(.top) .share i { opacity: .62; }
 .share::after { content: ''; position: absolute; inset: -3px auto -3px 50%; width: 2px; margin-left: -1px; background: #e9ebee; opacity: .75; }
 
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.rec { display: grid; grid-template-columns: minmax(0, 1fr) 52px 44px; align-items: center; gap: 10px; }
+.rec .num { text-align: end; color: var(--ink-dim); } .rec .num b { color: var(--ink); font-weight: 500; } .rec.top .num b { color: var(--i); }
+.rec.thin .num b { color: var(--ink-dim); } .rec.thin .share i { opacity: .35; }
+.key td b { font-weight: 600; } .key .lift { color: var(--i); }
+.champs { display: grid; gap: 0; } .champs li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.champs li:first-child { border-top: 0; } .champs img { width: 24px; height: 24px; border-radius: 2px; display: block; background: #2a3240; }
+.champs .num { color: var(--ink-dim); } .champs .num b { color: var(--ink); font-weight: 500; } .champs b { font-weight: 600; }
+.lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .lists > section { padding: 8px 14px 12px; } .lists > section + section { border-left: 1px solid var(--line); }
+.lists h3 { margin-bottom: 4px; font-size: 12px; font-weight: 500; color: var(--ink-mute); }
+.box.us > header, .box.them > header { border-top: 3px solid var(--c); } .box:is(.us, .them) h2 { color: var(--i); }
 .carry { display: grid; grid-template-columns: 1fr 1fr; }
 .carry > section { padding: 10px 14px 12px; } .carry > section + section { border-left: 1px solid var(--line); }
 .carry h3 { font-size: 13px; font-weight: 600; color: var(--i); } .carry p { margin-top: 2px; }
@@ -82,7 +93,8 @@ small { font-size: 12px; color: var(--ink-dim); }
 .picks img { width: 24px; height: 24px; border-radius: 2px; display: block; background: #2a3240; }
 .none { color: var(--ink-dim); }
 .few { padding: 4px 9px; border: 1px solid #6c5a25; border-radius: 3px; color: #f0cf6b; background: #1d1908; font-size: 12px; }
-@media (width < 1100px) { .so { display: none; } .what { width: 112px; } .v { grid-template-columns: minmax(0, 1fr) 86px; } .v .num em { display: none; } }
+@media (width < 1250px) { .pair { grid-template-columns: 1fr; } }
+@media (width < 1100px) { .so { display: none; } .what { width: 112px; } .v { grid-template-columns: minmax(0, 1fr) 86px; } .v:not(.both) .num em { display: none; } .both .num em { display: block; font-size: 12px; } }
 .num em { font-style: normal; }
 </style>
 </head>
@@ -112,24 +124,34 @@ const img = (c) => `<img alt="" src="https://ddragon.leagueoflegends.com/cdn/16.
 const signed = (n) => `${n > 0 ? '+' : ''}${String(n).replace(/\B(?=(\d{3})+$)/g, "'")}`
 
 const US = {
+  kills: '18 : 15', pace: '1.1 both teams', vision: '6.6, theirs 6.3', pool: '34 in 12 games',
   name: 'Our team', games: 12, won: 8, minutes: 31,
   short: [
     ['Gets ahead', 'Mid and jungle', 'Mid 9 of 12 games, jungle 8 of 12'],
     ['Plays for', 'Drakes', '60% of the drakes, only 34% of the grubs'],
     ['Splitpush', 'Rarely', 'A late turret taken alone in 3 of 12 games'],
     ['Hypercarry', 'None', 'Damage is spread, one picked in 2 of 12 games'],
+    ['Wins by', 'The early lead', 'Ahead at 15: won 7 of 7. Behind: 0 of 3'],
   ],
+  at15: { Ahead: [7, 7], Even: [1, 2], Behind: [0, 3] }, length: { 'Under 28 min': [3, 3], '28 to 35 min': [4, 6], 'Over 35 min': [1, 3] }, side: { Blue: [5, 7], Red: [3, 5] },
+  first: { 'First turret': [6, 7, 2, 5], 'First Baron': [7, 7, 1, 5], 'First drake': [6, 8, 2, 4], 'First blood': [5, 6, 3, 6] },
+  picks: [['Orianna', 5, 4], ['Sejuani', 4, 3], ['Rakan', 4, 3]], bans: [['Fiora', 6], ['KSante', 5], ['Jinx', 4]], banned: [['Ahri', 9], ['Vi', 6], ['Rell', 4]],
   lanes: { Top: [5, 2, 180], Jungle: [8, 1, 520], Mid: [9, 1, 740], Bot: [6, 2, 90] },
   taken: { Drakes: [60, 26, 43], Grubs: [34, 12, 35], Herald: [45, 5, 11], 'First turret': [58, 7, 12], Baron: [56, 9, 16] },
 }
 const THEM = {
+  kills: '24 : 21', pace: '1.4 both teams', vision: '5.9, theirs 6.5', pool: '19 in 9 games',
   name: 'Nordwind', games: 9, won: 6, minutes: 34,
   short: [
     ['Gets ahead', 'Bot', '7 of 9 games, +1\'240 gold on average'],
     ['Plays for', 'Grubs and herald', '70% of the grubs, only 41% of the drakes'],
     ['Splitpush', 'Yes, top', 'A late turret taken alone in 6 of 9 games'],
     ['Hypercarry', 'Yes, ADC', '35% of the damage, usual is 26%'],
+    ['Wins by', 'Scaling', 'Over 35 min: won 4 of 4. Under 28: 0 of 2'],
   ],
+  at15: { Ahead: [2, 2], Even: [3, 4], Behind: [1, 3] }, length: { 'Under 28 min': [0, 2], '28 to 35 min': [2, 3], 'Over 35 min': [4, 4] }, side: { Blue: [4, 5], Red: [2, 4] },
+  first: { 'First turret': [4, 6, 2, 3], 'First Baron': [5, 5, 1, 4], 'First drake': [2, 3, 4, 6], 'First blood': [3, 4, 3, 5] },
+  picks: [['Jinx', 4, 4], ['Fiora', 3, 3], ['Lulu', 3, 3]], bans: [['Ahri', 7], ['Draven', 4], ['Vi', 3]], banned: [['Jinx', 5], ['Fiora', 4], ['Maokai', 3]],
   lanes: { Top: [5, 1, 310], Jungle: [3, 2, -260], Mid: [2, 2, -480], Bot: [7, 1, 1240] },
   taken: { Drakes: [41, 13, 32], Grubs: [70, 19, 27], Herald: [75, 6, 8], 'First turret': [67, 6, 9], Baron: [54, 7, 13] },
 }
@@ -137,6 +159,16 @@ const SO = {
   Top: '', Jungle: 'Your jungler is ahead more often: invade or take the first drake.', Mid: 'Your strongest lane into their weakest one.', Bot: 'Their lead comes from here: pick a safe bot lane, or path bot side.',
   Drakes: 'They give drakes away: stack from the first one.', Grubs: 'They want them at 8:00. Trade for drake and bot plates.', Herald: '', 'First turret': '', Baron: '',
 }
+const SO_FIRST = { 'First turret': '', 'First Baron': 'Without it they win 1 of 4: a ward and a body there from 20:00.', 'First drake': 'Not their plan: they win 4 of 6 without it.', 'First blood': '' }
+/** Won so many of so many: below 4 games it is pale, because that says little. */
+const rec = ([won, all], best) => all === 0 ? '<span class="none">no game</span>' : `<div class="rec ${best ? 'top' : ''} ${all < 4 ? 'thin' : ''}"><span class="share"><i style="width:${100 * won / all}%"></i></span><span class="num"><b>${won}/${all}</b></span><span class="num">${Math.round(100 * won / all)}%</span></div>`
+const records = (title, about, key, who, them, few) => `<section class="box"><header><h2>${title}</h2><small>${about}</small></header><table class="duel"><thead><tr><th class="what"></th><th class="us">Our team</th><th class="them">Nordwind</th></tr></thead><tbody>${Object.keys(who[key]).map((k) => `<tr><th class="what" scope="row"><span>${k}</span></th><td class="us">${rec(who[key][k], who[key][k][1] > 3 && who[key][k][0] / who[key][k][1] > .74)}</td><td class="them">${rec(them[key][k], !few && them[key][k][1] > 3 && them[key][k][0] / them[key][k][1] > .74)}</td></tr>`).join('')}</tbody></table></section>`
+/** Two numbers beside each other, without a verdict. */
+const fights = (who, them) => `<section class="box"><header><h2>How they fight</h2><small>On average in a game</small></header><table class="duel"><thead><tr><th class="what"></th><th class="us">Our team</th><th class="them">Nordwind</th></tr></thead><tbody>${[['Kills', 'kills'], ['Kills a minute', 'pace'], ['Vision a minute', 'vision'], ['Champions played', 'pool']].map(([name, key]) => `<tr><th class="what" scope="row"><span>${name}</span></th><td><span class="num">${who[key]}</span></td><td><span class="num">${them[key]}</span></td></tr>`).join('')}</tbody></table></section>`
+const champions = (who, side) => `<section class="box ${side}"><header><h2>${who.name}</h2><small>the last ${who.games} tournament games</small></header><div class="lists">
+  <section><h3>Picked most</h3><ul class="champs">${who.picks.map(([c, n, w]) => `<li>${img(c)}<b>${c}</b><span class="num"><b>${n}</b> · ${w} won</span></li>`).join('')}</ul></section>
+  <section><h3>They ban</h3><ul class="champs">${who.bans.map(([c, n]) => `<li>${img(c)}<b>${c}</b><span class="num"><b>${n}</b> of ${who.games}</span></li>`).join('')}</ul></section>
+  <section><h3>Banned against them</h3><ul class="champs">${who.banned.map(([c, n]) => `<li>${img(c)}<b>${c}</b><span class="num"><b>${n}</b> of ${who.games}</span></li>`).join('')}</ul></section></div></section>`
 /** One square is one game: ahead, even, behind. */
 function lane(side, [ahead, even, gold], games, best) {
   const squares = Array.from({ length: games }, (_, i) => `<i class="${i < ahead ? 'on' : i < ahead + even ? '' : 'off'}"></i>`).join('')
@@ -147,7 +179,8 @@ const team = (who, side, few) => `<section class="team ${side}"><header><h2>${wh
   ${few ? '<p class="few">Too few games to say how they play. From 5 tournament games on it stands here. The numbers of the 3 games are below.</p>' : `<ul>${who.short.map(([a, b, c]) => `<li class="${b === 'None' || b === 'Rarely' ? 'weak' : ''}"><span>${a}</span><div><b>${b}</b><small>${c}</small></div></li>`).join('')}</ul>`}</section>`
 
 function draw(few) {
-  const them = few ? { ...THEM, games: 3, lanes: { Top: [1, 1, -90], Jungle: [1, 0, -310], Mid: [1, 1, 60], Bot: [2, 0, 410] }, taken: { Drakes: [44, 4, 9], Grubs: [67, 6, 9], Herald: [67, 2, 3], 'First turret': [33, 1, 3], Baron: [50, 1, 2] } } : THEM
+  const them = few ? { ...THEM, games: 3, pool: '11 in 3 games', lanes: { Top: [1, 1, -90], Jungle: [1, 0, -310], Mid: [1, 1, 60], Bot: [2, 0, 410] }, taken: { Drakes: [44, 4, 9], Grubs: [67, 6, 9], Herald: [67, 2, 3], 'First turret': [33, 1, 3], Baron: [50, 1, 2] }, at15: { Ahead: [1, 1], Even: [0, 0], Behind: [0, 2] }, length: { 'Under 28 min': [0, 1], '28 to 35 min': [0, 1], 'Over 35 min': [1, 1] }, side: { Blue: [1, 2], Red: [0, 1] }, first: { 'First turret': [1, 1, 0, 2], 'First Baron': [1, 1, 0, 2], 'First drake': [0, 1, 1, 2], 'First blood': [1, 2, 0, 1] }, picks: [['Jinx', 2, 1], ['Lulu', 2, 1], ['Fiora', 1, 0]], bans: [['Ahri', 3], ['Draven', 2], ['Vi', 1]], banned: [['Jinx', 1], ['Fiora', 1], ['Maokai', 1]] } : THEM
+  const first = (who, key) => { const [w, n, w2, n2] = who.first[key]; return `<div class="v both"><span class="share" title="won ${w} of ${n} with it"><i style="width:${n ? 100 * w / n : 0}%"></i></span><span class="num"><b>${w}/${n}</b> <em>else ${w2}/${n2}</em></span></div>` }
   const head = (what, so) => `<thead><tr><th class="what">${what}</th><th class="us">Our team</th><th class="them">Nordwind</th><th class="so">${so}</th></tr></thead>`
   const so = (key) => `<td class="so ${!few && SO[key] ? 'call' : ''}">${few ? '' : SO[key]}</td>`
   const isTop = (who, key, kind) => kind === 'lanes' ? who.lanes[key][0] / who.games >= 0.6 : who.taken[key][0] >= 60
@@ -157,6 +190,11 @@ function draw(few) {
       <table class="duel">${head('Lane', 'So for you')}<tbody>${Object.keys(US.lanes).map((key) => `<tr><th class="what" scope="row"><span><svg viewBox="0 0 34 34">${ICONS[key]}</svg>${key}</span></th><td class="us">${lane('us', US.lanes[key], US.games, isTop(US, key, 'lanes'))}</td><td class="them">${lane('them', them.lanes[key], them.games, !few && isTop(them, key, 'lanes'))}</td>${so(key)}</tr>`).join('')}</tbody></table></section>
     <section class="box"><header><h2>What they play for</h2><small>Share of all that were taken in their games. The white line is half.</small></header>
       <table class="duel">${head('Objective', 'So for you')}<tbody>${Object.keys(US.taken).map((key) => `<tr><th class="what" scope="row"><span>${key}</span></th><td class="us">${share(US.taken[key], isTop(US, key))}</td><td class="them">${share(them.taken[key], !few && isTop(them, key))}</td>${so(key)}</tr>`).join('')}</tbody></table></section>
+    <div class="pair">${records('When they win', 'Won, by the gold of the whole team at 15 minutes', 'at15', US, them, few)}${records('How long', 'Won, by the length of the game', 'length', US, them, few)}</div>
+    <section class="box"><header><h2>What decides their games</h2><small>Won with it, then won without it</small></header>
+      <table class="duel">${head('They get', 'So for you')}<tbody>${Object.keys(US.first).map((key) => `<tr><th class="what" scope="row"><span>${key}</span></th><td class="us">${first(US, key)}</td><td class="them">${first(them, key)}</td><td class="so ${!few && SO_FIRST[key] ? 'call' : ''}">${few ? '' : SO_FIRST[key]}</td></tr>`).join('')}</tbody></table></section>
+    <div class="pair">${champions(US, 'us')}${champions(them, 'them')}</div>
+    <div class="pair">${records('Side', 'Won on blue and on red', 'side', US, them, few)}${fights(US, them)}</div>
     <section class="box"><header><h2>Splitpush</h2><small>Late turrets taken alone, and the share of the damage to turrets</small></header>
       <div class="carry"><section class="us"><h3>Our team</h3><p class="none">Nobody does it regularly: 3 of 12 games.</p></section>
       <section class="them"><h3>Nordwind</h3>${few ? '<p class="none">2 of 3 games, by top. Too few to rely on.</p>' : '<p><b>Top, in 6 of 9 games.</b> 44% of the damage to turrets, usual for top is 33%.</p><div class="picks"><span>' + img('Fiora') + '3 games</span><span>' + img('Camille') + '2 games</span><span>' + img('Jax') + '1 game</span></div>'}</section></div></section>
