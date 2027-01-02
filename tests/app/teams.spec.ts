@@ -515,11 +515,12 @@ test('@spec SCOUT-021.S3 SCOUT-021.S4 a box for the area and one for the library
   const pages = nav.locator('.ofArea .nav')
   const library = nav.locator('.library')
   const accounts = nav.getByRole('region', { name: say('account.list') })
-  await expect(pages).toHaveText(['Profile', 'Strengths', 'Reality check', 'Champion pool', 'Counter pick', 'Blind pick', 'Ask AI'])
+  await expect(pages).toHaveText(['Profile', 'Guests', 'Strengths', 'Unranked', 'Reality check', 'Champion pool', 'Counter pick', 'Blind pick', 'Live game', 'Ask AI'])
   for (const name of await pages.allInnerTexts()) {
     await press(name)
     await expect(nav.locator('[aria-current]')).toHaveText(name)
-    await expect(accounts).toBeVisible()
+    // The own accounts count nowhere on the page of the guests.
+    await expect(accounts).toBeVisible({ visible: name !== 'Guests' })
   }
   await accounts.getByRole('checkbox').uncheck()
   const bottom = async () => {
