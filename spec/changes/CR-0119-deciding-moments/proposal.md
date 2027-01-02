@@ -1,6 +1,6 @@
 # CR-0119 The moments that decided a game
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** "Over time" names the few minutes in which a game was won or lost, and what happened in them.
 
 ## Why
@@ -44,3 +44,4 @@ The boss, 2027-01-02: "a table with most important moments where most gold swapp
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for the table, and wants the work to go on
+- 2027-01-02 verified
