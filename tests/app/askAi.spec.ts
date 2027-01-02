@@ -210,7 +210,7 @@ test('@spec ASK-011.S1 ASK-011.S2 ASK-011.S3 ASK-011.S4 ASK-011.S5 ASK-010.S1 AS
   await title('Alpenfalken')
   await expect(field(page)).toHaveValue(idea('enemy.1'))
   await expect(text(page)).toContainText('Darius')
-  await openAnalysis(page, 'lanes', 'Alpenfalken')
+  await openAnalysis(page, 'tournament', 'Alpenfalken')
   await look(app, page, 'ask-on-face-off')
   await open().click()
   await expect(field(page)).toHaveValue(idea('match.1'))
@@ -219,7 +219,7 @@ test('@spec ASK-011.S1 ASK-011.S2 ASK-011.S3 ASK-011.S4 ASK-011.S5 ASK-010.S1 AS
   await look(app, page, 'chat-tab-match')
   await expect(page.locator('.tabRow > span')).toHaveCount(2)
   // Once more: the same tab.
-  await openAnalysis(page, 'lanes')
+  await openAnalysis(page, 'tournament')
   await open().click()
   await expect(page.locator('.tabRow > span')).toHaveCount(2)
   await openTeamPage(page, 'Matches')

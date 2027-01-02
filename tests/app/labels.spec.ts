@@ -360,38 +360,6 @@ const THEIRS: SeedTeam = {
   ],
 }
 
-test('@spec SCOUT-039.S4 the comparison follows a changed label', async () => {
-  const { page, stop } = await withSeed(async (folder, riot) => {
-    await seedTeams(folder, riot, [THEIRS, OURS])
-    await seedKits(folder)
-  })
-  const protect = () =>
-    page.getByRole('region', { name: say('brings.title') }).getByRole('row').filter({ has: page.getByRole('rowheader', { name: say('brings.protect'), exact: true }) })
-  const ours = () => protect().getByRole('button', { name: /Zimtstern \(Jungle\)/ })
-  await openAnalysis(page, 'lanes', 'Alpenfalken')
-  await expect(protect()).toBeVisible()
-  await expect(ours()).toHaveCount(0)
-
-  await openTeamPage(page, 'Champion labels')
-  await openChampion(page, 'Lux')
-  await adder(page, 'label').fill(name('protect'))
-  await adder(page, 'label').press('Enter')
-  await openTeamPage(page, 'Face-off')
-  await expect(ours()).toHaveCount(1)
-
-  // Alone, the plan is about what nobody of us brings.
-  const without = page.locator('.an-plan').nth(1)
-  await page.getByRole('button', { name: say('ana.remove.label', { name: 'Alpenfalken' }) }).click()
-  await expect(without).toBeVisible()
-  await expect(without).not.toContainText(say('alone.nobody.protect'))
-  await openTeamPage(page, 'Champion labels')
-  await page.getByRole('button', { name: say('labels.reset') }).click()
-  await page.getByRole('dialog').getByRole('button', { name: say('labels.reset') }).click()
-  await openTeamPage(page, 'Face-off')
-  await expect(without).toContainText(say('alone.nobody.protect'))
-  await stop()
-})
-
 test('@spec SCOUT-038.S2 SCOUT-038.S3 fits with every champion in one label and with 60 labels, in English and German', async () => {
   test.setTimeout(90_000)
   const { app, page, stop } = await withSeed(async (folder, riot) => {

@@ -45,6 +45,7 @@ interface FakeMatch {
   entries: FakeEntry[]
   bans: [number[], number[]]
   more: Record<string, unknown>[]
+  objectives: GameOptions['objectives']
   /** Riot IDs stay in a match as they were when it was played. */
   names: Map<string, string>
 }
@@ -77,6 +78,10 @@ export interface GameOptions {
   bans?: [number[], number[]]
   /** Further numbers in Riot's answer for the first players, or `undefined` for one that it leaves out. */
   more?: Record<string, unknown>[]
+  /** Of all ten players at 15 minutes, in place of `gold`. */
+  golds?: number[]
+  /** What both sides took by Riot's names, and who was first. Without it the answer says nothing about it. */
+  objectives?: Record<string, { blue: number; red: number; first?: 'blue' | 'red' }>
 }
 
 export interface Answer {
@@ -174,7 +179,7 @@ export function createFakeRiot(now: () => number = Date.now) {
           assists: (first ? options.assists : undefined) ?? (number + index) % 11,
           cs: (first ? options.cs : undefined) ?? 150 + ((number + index) % 60),
           vision: (first ? options.vision : undefined) ?? 20,
-          gold: 5_000 + (first ? (options.gold ?? 0) : 0),
+          gold: options.golds?.[index] ?? 5_000 + (first ? (options.gold ?? 0) : 0),
         }
       })
       const id = `${server.toUpperCase()}_${number}`
@@ -192,6 +197,7 @@ export function createFakeRiot(now: () => number = Date.now) {
         entries,
         bans: options.bans ?? [[], []],
         more: options.more ?? [],
+        objectives: options.objectives,
         names: new Map(own.map((player) => [player.id, `${player.name}#${player.tag}`])),
       })
       return id
@@ -250,7 +256,13 @@ export function createFakeRiot(now: () => number = Date.now) {
           tournamentCode: match.queue === TOURNAMENT ? 'EUW-TEST-CODE' : '',
           platformId: match.server.toUpperCase(),
           participants,
-          teams: match.bans.map((bans, i) => ({ teamId: 100 + 100 * i, bans: bans.map((championId, turn) => ({ championId, pickTurn: 2 * turn + i + 1 })) })),
+          teams: match.bans.map((bans, i) => ({
+            teamId: 100 + 100 * i,
+            bans: bans.map((championId, turn) => ({ championId, pickTurn: 2 * turn + i + 1 })),
+            ...(match.objectives && {
+              objectives: Object.fromEntries(Object.entries(match.objectives).map(([name, { blue, red, first }]) => [name, { kills: i ? red : blue, first: first === (i ? 'red' : 'blue') }])),
+            }),
+          })),
         },
       })
     },

@@ -72,7 +72,7 @@ interface Parts {
   counterLoad: Pick<CounterLoad, 'isRunning' | 'isLoadingPairs'>
   teamLoad: Pick<TeamLoad, 'state'>
   clock: Clock
-  /** What champions can do, as it comes with the app (SCOUT-028.S4). */
+  /** What champions can do, as it comes with the app (SCOUT-062.S3). */
   shipped: DatedKit[]
 }
 

@@ -1,18 +1,16 @@
-// One team before the draft, or two of them side by side: what they bring, where they are ahead, and what each player can play. spec: SCOUT-025, SCOUT-027 to SCOUT-030
+// One team before the draft, or two of them side by side: what each player can play, and what stands out. spec: SCOUT-025, SCOUT-029, SCOUT-030
 import { adviseBeforeDraft, LIKELY, matchupsOf, type DraftAdvice, type MatchupOf, type Option } from './advice'
 import { blindOf, blindRates, blindWord, type BlindOf, type BlindRow, type BlindWord } from './blind'
 import { compareTeams, round, type CompareInput, type ComparePlayer } from './compare'
 import { CLEAR_LANE, playedTogether, pulled, sharedGames, withHeld, type Fact, type PlayedPair } from './draft'
 import { factsByQuestion, factsOf, type FactInput, type FactQuestion } from './facts'
 import { ROLES, type Role } from './match'
-import { LANE_AHEAD, LEADS } from './plan'
 import { heldLast } from './pool'
 import { reasonsBefore, type EarlyReason } from './reasons'
 import { smurfPlayer, type PlayerSmurf } from './smurf'
 import { FEW, type Game } from './stats'
 import type { ComparisonPage, Lane, TeamMatch, TeamWait } from './team'
 import { between } from './tenPicks'
-import { BRINGS, type Brings, type Trait, type Traits } from './traits'
 import type { Champion, Held } from './types'
 
 type Side = 'us' | 'them'
@@ -36,7 +34,6 @@ export interface TeamToAnalyse {
 export interface AnalysisInput extends Pick<CompareInput, 'values' | 'strength' | 'champions' | 'now'> {
   /** One or two, in the order in which they are shown (SCOUT-025.S3). */
   teams: TeamToAnalyse[]
-  traits: Traits
   /** Whether the results of the players count in the value of a champion. The facts are about results, so they always have them. spec: SCOUT-034 */
   ownResults: boolean
   /** The champions the player of the app is bad at. They stay in every list, and nothing names them as ours to take. spec: POOL-012.S6 */
@@ -85,8 +82,6 @@ export interface TeamAnalysis {
   side: Side
   /** At least one game of somebody is there. */
   known: boolean
-  /** Enough to say what the team brings and what it lacks. spec: SCOUT-028.S5 */
-  enough: boolean
   /** Always the five roles from top to support. */
   pool: PlayerPool[]
   /** The known ones of `pool` with the numbers of everybody, by role. spec: SCOUT-035 */
@@ -96,38 +91,6 @@ export interface TeamAnalysis {
   onlyBadPairs: boolean
 }
 
-/** A lane of both teams, seen from the first one. spec: SCOUT-027 */
-export interface LaneEdge {
-  role: Role
-  /** By how many points the first team is ahead. Null: too little is known. */
-  points: number | null
-  word: 'even' | 'ahead' | 'behind' | null
-  /** What to do there: only for the best and the worst lane. */
-  advice: 'play' | 'hold' | null
-  /** The best known champion of each player, the first team first. */
-  best: [Champion | null, Champion | null]
-  /** Without what the player of the app is bad at nothing is left to compare. spec: POOL-012.S7 */
-  onlyBad: boolean
-}
-
-/** spec: SCOUT-028 */
-export interface BringsRow {
-  trait: Brings
-  /** For each team who usually plays such champions. */
-  who: Who[][]
-  /** Which team leads by two players or more. Then something follows from it (SCOUT-028.S3). Null when too little is known about one of them. */
-  leads: 0 | 1 | null
-}
-
-/** What a team is without another one beside it. spec: SCOUT-028.S6 */
-export interface Alone {
-  /** What three players or more bring. Null, like `nobody`, while too little is known. */
-  most: { trait: Brings; who: Who[] }[] | null
-  nobody: Brings[] | null
-  /** Players with fewer than three known champions. */
-  thin: { who: Who; known: number }[]
-}
-
 export interface AnalysedFact extends Fact {
   /** Which of the teams it is about. Null: both. */
   team: 0 | 1 | null
@@ -135,10 +98,6 @@ export interface AnalysedFact extends Fact {
 
 export interface Analysis extends Pick<ComparisonPage, 'lanes' | 'bans' | 'answered'> {
   teams: TeamAnalysis[]
-  brings: BringsRow[]
-  /** Null with one team, and `alone` with two. */
-  edges: LaneEdge[] | null
-  alone: Alone | null
   /** A question without a fact is left out. */
   facts: { question: FactQuestion; facts: AnalysedFact[] }[]
 }
@@ -189,12 +148,6 @@ export interface AnalysisPage extends Omit<Analysis, 'teams'>, Pick<ComparisonPa
   teams: AnalysedTeam[]
 }
 
-/** spec: SCOUT-028.S1 — the share of the games from which on a player usually plays such champions. */
-const USUALLY = 0.25
-/** So many players have to be known before a team is judged. spec: SCOUT-028.S5 */
-const ENOUGH = 3
-/** spec: SCOUT-028.S6 */
-const ALONE = { most: 3, known: 3 }
 /** spec: SCOUT-030.S1 */
 const PAIRS = 6
 
@@ -267,77 +220,10 @@ function pairsOf({ playing }: TeamToAnalyse, held: NonNullable<AnalysisInput['he
     .slice(0, PAIRS)
 }
 
-interface Abilities {
-  can(trait: Trait): Who[]
-  /** Enough players to judge the team, also by their mastery while the games are missing. spec: SCOUT-028.S5 */
-  enough: boolean
-}
-
-/** spec: SCOUT-028.S1, S2, S5 — while the games are missing, the mastery stands for them (SCOUT-013). */
-function abilitiesOf(lanes: Lane[], side: Side, traits: Traits): Abilities {
-  const players = lanes.flatMap((lane) => {
-    const player = lane[side]
-    if (!player) return []
-    const uses = side === 'us' ? lane.ours : lane.theirs
-    const played = uses.flatMap(({ champion, games, mastery }) => {
-      const can = traits.get(champion.id)
-      return can ? [{ can, games, count: player.stage === 'mastery' ? (mastery ?? 0) : games }] : []
-    })
-    const all = played.reduce((sum, { count }) => sum + count, 0)
-    const byGames = played.reduce((sum, { games }) => sum + games, 0) >= FEW
-    const known = byGames || (player.stage === 'mastery' && all > 0)
-    return [{ who: { id: player.id, name: player.name, role: lane.role }, played, all, known }]
-  })
-  return {
-    can: (trait) =>
-      players
-        .filter(({ played, all }) => all > 0 && played.reduce((sum, { can, count }) => sum + (can.has(trait) ? count : 0), 0) >= USUALLY * all)
-        .map(({ who }) => who),
-    enough: players.filter(({ known }) => known).length >= ENOUGH,
-  }
-}
-
-/** How far one best champion is ahead of the other, each with its value of the advice. */
-function aheadBy(a: Option, b: Option, role: Role, matchup: MatchupOf): number {
-  // In the values the lane is about all that the other one probably takes. Here it is about these two champions.
-  const [mine, theirs] = [a, b].map(({ value, against }) => value - (against.find((enemy) => enemy.role === role)!.value ?? 0)) as [number, number]
-  return mine - theirs + (between(matchup, role, a.champion.id, b.champion.id) ?? 0)
-}
-
-/** spec: SCOUT-027 */
-function edgesOf([first, second]: [DraftAdvice, DraftAdvice], matchup: MatchupOf): LaneEdge[] {
-  const lanes = ROLES.map((role): LaneEdge => {
-    const known = [first, second].map(({ picks }) => picks.find((each) => each.role === role)!.options.filter(({ known }) => known))
-    const [a, b] = known.map((options) => options.find(({ held }) => !held))
-    const points = a && b ? round(aheadBy(a, b, role, matchup)) : null
-    const word = points === null ? null : Math.abs(points) < LANE_AHEAD ? 'even' : points > 0 ? 'ahead' : 'behind'
-    return { role, points, word, advice: null, best: [a?.champion ?? null, b?.champion ?? null], onlyBad: points === null && known.every((options) => options.length > 0) }
-  })
-  const byPoints = lanes.filter(({ points }) => points !== null).toSorted((a, b) => b.points! - a.points!)
-  const [best, worst] = [byPoints[0], byPoints.at(-1)]
-  if (best?.word === 'ahead') best.advice = 'play'
-  if (worst?.word === 'behind') worst.advice = 'hold'
-  return lanes
-}
-
-/** spec: SCOUT-028.S6 */
-function aloneOf(abilities: Abilities, lanes: Lane[], side: Side, pool: PlayerPool[]): Alone {
-  const rows = abilities.enough ? BRINGS.map((trait) => ({ trait, who: abilities.can(trait) })) : null
-  return {
-    most: rows && rows.filter(({ who }) => who.length >= ALONE.most),
-    nobody: rows && rows.filter(({ who }) => who.length === 0).map(({ trait }) => trait),
-    thin: pool.flatMap(({ role, player, champions }) => {
-      const known = champions.filter(({ value }) => value !== null).length
-      const isLoaded = lanes.find((lane) => lane.role === role)![side]?.stage !== 'mastery'
-      return player && isLoaded && known < ALONE.known ? [{ who: { ...player, role }, known }] : []
-    }),
-  }
-}
-
 /** What factsOf asks of the advice, when there is no team of ours it could be about. */
 const NO_ADVICE: FactInput['advice'] = { picks: [], places: { us: [], them: [] }, risk: [] }
 
-export function analyse({ teams, traits, ownResults, held = new Map(), ...known }: AnalysisInput): Analysis {
+export function analyse({ teams, ownResults, held = new Map(), ...known }: AnalysisInput): Analysis {
   const [first, second] = teams as [TeamToAnalyse, TeamToAnalyse | undefined]
   const matchup = matchupsOf(known.values)
   const blind = blindOf(known.values)
@@ -357,7 +243,6 @@ export function analyse({ teams, traits, ownResults, held = new Map(), ...known 
   const playing = second || first.own ? lanesOf(first, second) : lanesOf(undefined, first)
   const found = compareTeams({ ...known, lanes: playing, gone: new Set() })
   const compared = { ...found, lanes: withHeld(found.lanes, held) }
-  const abilities = sides.map((side) => abilitiesOf(compared.lanes, side, traits))
 
   /** With `first` as "us", also when that is an enemy. */
   const both = () => {
@@ -395,17 +280,9 @@ export function analyse({ teams, traits, ownResults, held = new Map(), ...known 
       return {
         ...{ own: team.own, side: sides[i]!, pool: pools[i]!, pairs, blind: blindRowsOf(pools[i]!, pools[1 - i], blind, known.strength) },
         onlyBadPairs: pairs.length === 0 && held.size > 0 && pairsOf(team, new Map()).length > 0,
-        enough: abilities[i]!.enough,
         known: [...team.playing, ...team.bench].some(({ player }) => player !== null && player.games.length > 0),
       }
     }),
-    brings: BRINGS.map((trait): BringsRow => {
-      const who = abilities.map(({ can }) => can(trait))
-      const lead = second && abilities.every(({ enough }) => enough) ? who[0]!.length - who[1]!.length : 0
-      return { trait, who, leads: lead >= LEADS ? 0 : lead <= -LEADS ? 1 : null }
-    }),
-    edges: second ? edgesOf([advices[0]!, advices[1]!], matchup) : null,
-    alone: second ? null : aloneOf(abilities[0]!, compared.lanes, sides[0]!, pools[0]!),
     facts: factsByQuestion(facts, first.own && !second, first.own ? undefined : ({ team }) => team),
   }
 }

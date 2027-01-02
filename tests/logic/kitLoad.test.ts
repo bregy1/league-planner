@@ -208,7 +208,7 @@ it('goes on where it was stopped', async () => {
   expect(await source()).toMatchObject({ state: 'working', version: '16.24' })
 })
 
-it('@spec SCOUT-028.S4 what comes with the app is not asked for, only a later patch and a champion it does not have', async () => {
+it('@spec SCOUT-062.S3 what comes with the app is not asked for, only a later patch and a champion it does not have', async () => {
   const shipped = KITS.filter(({ championId }) => championId !== JINX)
   const own = createWorld({ withSources: true, withKits: true, shipped })
   await own.service.submitKey(KEY)
@@ -226,7 +226,7 @@ it('@spec SCOUT-028.S4 what comes with the app is not asked for, only a later pa
   await own.close()
 })
 
-it('@spec SCOUT-028.S4 of two answers about a champion the one of the later patch counts', () => {
+it('@spec SCOUT-062.S4 of two answers about a champion the one of the later patch counts', () => {
   const kit = (patch: string, damage: number) => ({ championId: JINX, damage, durability: 1, crowdControl: 1, ranged: true, tags: [], patch })
   const [old, list, late] = [kit('16.9', 1), kit('16.24', 2), kit('17.1', 3)]
   const damageOf = (stored: typeof old[]) => newestKits(stored, [list]).map(({ damage }) => damage)

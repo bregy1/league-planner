@@ -88,8 +88,9 @@ test('@spec ASK-002.S4 ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 AS
   test.setTimeout(240_000)
   const { app, page, folder, riot } = await withSeed((folder, riot) => seedTeams(folder, riot, [OURS, THEIRS]))
   await holdClipboard(app)
-  await openAnalysis(page, 'lanes', 'Alpenfalken')
-  const bansBefore = await main(page).locator('.comparison').innerText()
+  await openAnalysis(page, 'tournament', 'Alpenfalken')
+  await expect(main(page).locator('.tn-team')).toHaveCount(2)
+  const before = await main(page).locator('.comparison').innerText()
   await openPart(page, 'ai')
 
   // Nothing yet. Without a question there is nothing to copy.
@@ -180,8 +181,9 @@ test('@spec ASK-002.S4 ASK-001.S6 ASK-002.S1 ASK-002.S2 ASK-002.S3 ASK-003.S2 AS
   await look(app, page, 'en-analysis')
 
   // The analysis changes nothing of the app.
-  await openPart(page, 'lanes')
-  expect(await main(page).locator('.comparison').innerText()).toBe(bansBefore)
+  await openPart(page, 'tournament')
+  await expect(main(page).locator('.tn-team')).toHaveCount(2)
+  expect(await main(page).locator('.comparison').innerText()).toBe(before)
   await openPart(page, 'ai')
   await main(page).locator('.ask-summary').getByRole('button', { name: say('ask.player', { name: 'Granitkopf', role: 'Top' }) }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Granitkopf (Top)', exact: true })).toBeVisible()

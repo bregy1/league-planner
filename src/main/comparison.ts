@@ -30,7 +30,7 @@ interface Parts {
   teamLoad: Pick<TeamLoad, 'state'>
   counterLoad: Pick<CounterLoad, 'isRunning'>
   clock: Clock
-  /** What champions can do, as it comes with the app (SCOUT-028.S4). */
+  /** What champions can do, as it comes with the app (SCOUT-062.S3). */
   shipped: DatedKit[]
 }
 
@@ -188,16 +188,11 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
     return shares
   }
 
-  /** What the champions can do and are labelled as, with the changes by hand. */
+  /** What the champions can do and are labelled as, with the changes by hand. spec: SCOUT-039.S4, SCOUT-062 */
   async function labelled() {
     return { kits: newestKits(await store.kits(), shipped), changes: await store.labelChanges() }
   }
 
-  /** spec: SCOUT-028.S4, SCOUT-039.S4 */
-  async function abilities() {
-    const { kits, changes } = await labelled()
-    return traitsByChampion(kits, changes)
-  }
 
   /** What the advice about one game stands on: of the draft of a match, and of the preparation before one. */
   async function drafted(fixture: Fixture, number: number, ownResults: boolean) {
@@ -231,7 +226,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       }
     },
 
-    /** spec: SCOUT-025, SCOUT-027 to SCOUT-030, SCOUT-033, SCOUT-034, DRAFT-008, POOL-012 */
+    /** spec: SCOUT-025, SCOUT-029, SCOUT-030, SCOUT-033, SCOUT-034, DRAFT-008, POOL-012 */
     async getAnalysis(teamIds: string[], lineupIds: string[], ownResults: boolean): Promise<AnalysisPage | null> {
       const { own, enemies } = await teamsNow()
       const wanted = new Set(teamIds)
@@ -246,7 +241,7 @@ export function createComparison({ store, sync, teamLoad, counterLoad, clock, sh
       const players = teams.flatMap(({ playing }) => playing.map(({ player }) => player))
       // spec: POOL-012.S6 — as on Counter pick, what is parked still counts.
       const held = heldBack(await store.poolEntries(), ['bad'])
-      const analysis = analyse({ teams, traits: await abilities(), ownResults, held, ...(await knownAbout(players)) })
+      const analysis = analyse({ teams, ownResults, held, ...(await knownAbout(players)) })
       const { lanes } = analysis
       const [us, them] = (['us', 'them'] as const).map((side) => teams.find((_, i) => analysis.teams[i]!.side === side))
       const theirs = new Set(lanes.flatMap((lane) => lane.theirs.map(({ champion }) => champion.id)))

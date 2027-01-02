@@ -1,4 +1,4 @@
-// The team analysis before the draft (SCR-facts): one team or two, the lanes and the champions of every player.
+// The team analysis before the draft (SCR-facts): one team or two, and the champions of every player.
 import { expect, test, type Page } from '@playwright/test'
 import { openStore } from '../../src/data/store'
 import { readMatch } from '../../src/sources/riot'
@@ -74,24 +74,22 @@ test('@spec SCOUT-025.S1 SCOUT-025.S2 SCOUT-025.S3 SCOUT-025.S4 SCOUT-048.S1 SCO
   await openTeamPage(page, 'Face-off')
   await expect(chosen(page)).toHaveText([say('teams.own'), say('ana.compare')])
   const parts = page.getByRole('group', { name: say('ana.parts') }).getByRole('button')
-  await expect(parts).toHaveText([say('ana.part.players'), say('ana.part.lanes.alone'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.prep'), say('ana.part.ai')])
+  await expect(parts).toHaveText([say('ana.part.players'), say('ana.part.tournament'), say('ana.part.pool'), say('ana.part.facts'), say('ana.part.prep'), say('ana.part.ai')])
   await expect(parts.first()).toHaveAttribute('aria-pressed', 'true')
-  await openPart(page, 'lanes')
+  await openPart(page, 'tournament')
 
   // The team of the next match with one click, although another one was entered before it.
   await page.getByRole('button', { name: /^Alpenfalken, next match / }).click()
   await expect(chosen(page)).toHaveText([say('teams.own'), 'Alpenfalken'])
-  await expect(parts.nth(1)).toHaveText(say('ana.part.lanes'))
   await expect(main(page)).toContainText(/\w{3} \d+ \w{3}, in 7 days/)
 
   // Either of them can be another one. Without the own team both are called by their names.
   await first(page).selectOption({ label: 'Bergwoelfe' })
   await expect(chosen(page)).toHaveText(['Bergwoelfe', 'Alpenfalken'])
-  await expect(box(page, 'lanes.title')).not.toContainText(/\bWe\b/)
   await openPart(page, 'players')
   await expect(page.getByRole('list', { name: /^Their champions: (Fossil|Granitkopf)$/ })).toHaveCount(2)
   await expect(page.getByRole('list', { name: /^Our champions/ })).toHaveCount(0)
-  await openPart(page, 'lanes')
+  await openPart(page, 'tournament')
   // The own team always stands first.
   await second(page).selectOption({ label: say('teams.own') })
   await expect(chosen(page)).toHaveText([say('teams.own'), 'Bergwoelfe'])
@@ -202,64 +200,6 @@ test('@spec SCOUT-033.S1 SCOUT-033.S2 SCOUT-033.S3 SCOUT-033.S4 games that are s
   await stop()
 })
 
-test('@spec SCOUT-027.S1 SCOUT-027.S2 SCOUT-027.S3 SCOUT-028.S1 SCOUT-028.S3 SCOUT-028.S6 where to play and what each team brings', async () => {
-  // Their support wins 12 of 15 on Leona, so that lane is clearly theirs although few games count less (POOL-002).
-  const strong = { ...THEIRS, players: THEIRS.players.map((each) => (each.name === 'Nebelhorn' ? { ...each, games: [g(LEONA, 15, 12), g(LEBLANC, 10, 5)] } : each)) }
-  const { page, stop } = await start([LATER, strong, OURS])
-  await openAnalysis(page, 'lanes', 'Alpenfalken')
-  // No text is left with a place that nobody filled.
-  await expect(box(page, 'lanes.title')).toBeVisible()
-  await expect(main(page)).not.toContainText(/[{}]/)
-  // How to win is a question for the finished draft.
-  await expect(page.locator('.an-plan')).toHaveCount(0)
-
-  const lanes = box(page, 'lanes.title').locator('section')
-  await expect(lanes).toHaveCount(5)
-  await expect(lanes.filter({ hasText: say('lanes.play') })).toHaveText(/^Mid.*We are ahead/)
-  await expect(lanes.filter({ hasText: say('lanes.hold') })).toHaveText(/^Support.*Alpenfalken are ahead\D*\d+\.\d points/)
-  await expect(lanes.nth(1)).toHaveText(/^Jungle\s*Even/)
-
-  const brings = box(page, 'brings.title')
-  const row = (trait: string) => brings.getByRole('row').filter({ has: page.getByRole('rowheader', { name: say(`brings.${trait}`), exact: true }) })
-  await expect(row('catch').getByRole('button')).toHaveText([/^4/, /^2/])
-  await expect(row('catch')).toContainText(say('brings.say.catch', { other: 'Alpenfalken' }))
-  await expect(row('catch').getByRole('button').first()).toHaveAccessibleName(/4, Zimtstern \(Jungle\), Halm \(Mid\), Arve \(Bot\),? and Moos \(Support\)$/)
-  // As many on both sides: nothing follows from it.
-  await expect(row('front').getByRole('cell').last()).toHaveText('')
-
-  // Every name leads to its player, and back to where it was.
-  const halm = lanes.nth(2).getByRole('button', { name: 'Halm' })
-  await halm.click()
-  await expect(title(page, 'Halm (Mid)')).toBeVisible()
-  await closesTab(page).click()
-  await expect(halm).toBeFocused()
-
-  // A team of whom only one player is known: no lane is guessed.
-  await second(page).selectOption({ label: 'Bergwoelfe' })
-  await expect(lanes.filter({ hasText: say('lanes.unknown') })).toHaveCount(4)
-  await expect(lanes.nth(1)).toContainText(say('lanes.unknown.text'))
-
-  // Alone: what most of us bring, what nobody brings, and who knows few champions.
-  const plans = page.locator('.an-plan')
-  await page.getByRole('button', { name: say('ana.remove.label', { name: 'Bergwoelfe' }) }).click()
-  await expect(plans.nth(0).getByRole('heading')).toHaveText(say('alone.most.catch'))
-  await expect(plans.nth(1)).toContainText(say('alone.nobody.protect'))
-  await expect(plans.nth(1)).toContainText('Halm has only 2 practised champions.')
-  await expect(plans.nth(1)).not.toContainText('Steinbock')
-  await expect(box(page, 'lanes.title')).toHaveCount(0)
-  await stop()
-})
-
-test('@spec SCOUT-028.S5 too few known players: nothing is judged', async () => {
-  const two = (team: SeedTeam): SeedTeam => ({ ...team, together: [], players: team.players.slice(0, 2) })
-  const { page, stop } = await start([two(THEIRS), OURS])
-  await openAnalysis(page, 'lanes', 'Alpenfalken')
-  await expect(box(page, 'brings.title')).toContainText(say('brings.unknown'))
-  await page.getByRole('button', { name: say('ana.hide.label', { name: say('teams.own') }) }).click()
-  await expect(main(page)).toContainText(say('alone.few'))
-  await stop()
-})
-
 test('@spec SCOUT-023.S7 one of us has one tab against every enemy, and it stays without them', async () => {
   const { page, stop } = await start()
   const tabs = page.getByRole('navigation', { name: say('tabs.label') })
@@ -281,20 +221,6 @@ test('@spec SCOUT-023.S7 one of us has one tab against every enemy, and it stays
   await expect(title(page, 'Steinbock (Top)')).toBeVisible()
   await expect(page.locator('.pl-head')).not.toContainText('against')
   await expect(page.getByRole('table', { name: say('player.champions', { name: 'Steinbock' }) })).toContainText('Sylas')
-  await stop()
-})
-
-test('@spec SCOUT-028.S4 what champions can do is there without the source', async () => {
-  const { riot, page, stop } = await withSeed(async (folder, riot) => {
-    riot.sources.kitFault = () => ({ status: 503 })
-    await seedTeams(folder, riot, [THEIRS, OURS])
-    await seedPublic(folder, PUBLIC)
-  })
-  await openAnalysis(page, 'lanes', 'Alpenfalken')
-  const row = box(page, 'brings.title').getByRole('row').filter({ has: page.getByRole('rowheader', { name: say('brings.fight'), exact: true }) })
-  await expect(row.getByRole('button').first()).toBeVisible()
-  // For this patch nobody had to be asked.
-  expect(riot.sources.kitRequests).toEqual([])
   await stop()
 })
 
@@ -385,13 +311,10 @@ test('@spec POOL-012.S6 a champion I am bad at stays in the lists with its label
     )
     await seed(folder, riot, [me], ids)
   })
-  const lane = page.locator('.an-lane[data-role=TOP] .an-of.us')
   const blind = page.getByRole('region', { name: say('blind.title'), exact: true })
   /** What the facts say with one of our champions in it. */
   const facts = () => page.locator('.an-facts li').allInnerTexts()
-  await openAnalysis(page, 'lanes', 'Alpenfalken')
-  await expect(lane).toContainText('Aatrox')
-  await openPart(page, 'facts')
+  await openAnalysis(page, 'facts', 'Alpenfalken')
   const before = (await facts()).filter((text) => text.includes('Aatrox'))
   expect(before.length).toBeGreaterThan(0)
   await openPart(page, 'pool')
@@ -421,9 +344,6 @@ test('@spec POOL-012.S6 a champion I am bad at stays in the lists with its label
   }
   await page.getByRole('button', { name: say('can.filter.all'), exact: true }).click()
 
-  await openPart(page, 'lanes')
-  await expect(lane).toContainText('Sylas')
-  await shoot(app, page, 'faceoff-bad-lanes-en')
   await openPart(page, 'facts')
   // What is left about it is about their player alone.
   for (const text of await facts()) expect(text).not.toMatch(/(Steinbock|answer|Both teams|safe early).*Aatrox/s)
@@ -510,7 +430,6 @@ test('@spec POOL-012.S6 POOL-012.S7 where only what I am bad at would fit the se
   })
   const pairs = box(page, 'pairs.title')
   const empty = main(page).locator('section[data-role=TOP] .an-none')
-  const lane = page.locator('.an-lane[data-role=TOP]')
   const filter = (name: PoolFilter) => page.getByRole('button', { name: say(`can.filter.${name}`), exact: true }).click()
   await openAnalysis(page, 'pool', 'Alpenfalken')
   await expect(pairs).toContainText('Aatrox + Lux')
@@ -530,9 +449,6 @@ test('@spec POOL-012.S6 POOL-012.S7 where only what I am bad at would fit the se
   }
   await shoot(app, page, 'faceoff-onlybad-filter-en')
   await filter('all')
-  await openPart(page, 'lanes')
-  await expect(lane.locator('.word')).toContainText(say('lanes.unknown.onlyBad'))
-  await shoot(app, page, 'faceoff-onlybad-lane-en')
 
   // No ranked game and much mastery: the label is there as well, in the list and on the page of the player.
   await openPart(page, 'players')
@@ -557,11 +473,6 @@ test('@spec POOL-012.S6 POOL-012.S7 where only what I am bad at would fit the se
   await page.getByRole('navigation').first().getByRole('button', { name: de['nav.facts']!, exact: true }).click()
   await page.locator('#an-second').selectOption({ label: 'Alpenfalken' })
   const parts = page.getByRole('group', { name: de['ana.parts']! }).getByRole('button')
-  await parts.nth(1).click()
-  await expect(lane.locator('.word')).toContainText(de['lanes.unknown.onlyBad']!)
-  await shoot(app, page, 'faceoff-onlybad-lane-de')
-  await resize(app, 960, 700)
-  expect(await cutOff(page)).toEqual([])
   await parts.nth(2).click()
   await expect(page.getByRole('region', { name: de['pairs.title']! }).locator('.an-none')).toHaveText(de['pairs.onlyBad']!)
   await page.getByRole('button', { name: de['can.filter.blind']!, exact: true }).click()

@@ -9,6 +9,7 @@ import { CALL, chancesOf, ENOUGH as LANE_ENOUGH, PULL as LANE_PULL, SHOVES, VOLA
 import { ANSWER, COUNTS_FROM, DAMAGE_PLAYED, DAMAGE_WORTH, EVEN, LOOKED_UP, TYPICAL, WEAK } from '../../src/core/gaps'
 import { KITS, KIT_NAMES } from '../../src/core/kits'
 import { sourceLabels } from '../../src/core/labels'
+import { leadIn } from '../../src/core/lanesOfGame'
 import { FEW_LANES, OWN_WEIGHT } from '../../src/core/laneCounters'
 import { EXAMPLES, FIXED, GAP_LABELS, TOPICS, type Step, type Topic } from '../../src/core/maths'
 import { UNKNOWNS } from '../../src/ui/maths/Topic'
@@ -177,6 +178,20 @@ describe('@spec SET-018.S2 every step of an example comes from the functions of 
   })
 })
 
+it('@spec SET-018.S11 the tournament stats go from one lane to all of them, and on to what decides the games', () => {
+  const found = new Map(EXAMPLES.tournament().steps.map((step) => [step.id, step]))
+  const given = (id: string, name: string) => Number(found.get(id)!.in[name]!.v)
+  const out = (id: string) => found.get(id)!.out.map(({ v }) => v)
+  expect(out('lane')).toEqual([leadIn('BOTTOM', given('lane', 'mine') - given('lane', 'theirs'))])
+  expect(out('lanes')).toEqual([given('lanes', 'ahead') / (given('lanes', 'ahead') + given('lanes', 'even') + given('lanes', 'behind'))])
+  expect(out('objective')).toEqual([given('objective', 'taken') / given('objective', 'all')])
+  expect(out('gold')).toEqual([given('gold', 'ours') - given('gold', 'theirs')])
+  expect(out('baron')).toEqual([given('baron', 'won') / given('baron', 'games'), given('baron', 'otherWon') / given('baron', 'otherGames')])
+  expect(out('alone')[0]).toBeCloseTo((100 * given('alone', 'games')) / given('alone', 'all') - given('alone', 'usual'), 8)
+  expect(out('turrets')[0]).toBeCloseTo(given('turrets', 'share') - given('turrets', 'usual'), 8)
+  expect(out('carry')).toEqual([given('carry', 'all')])
+})
+
 it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both languages', () => {
   for (const files of [TEXTS.en, TEXTS.de]) {
     expect(texts(files)['maths.lanes.not.3']).toMatch(/49 (to|bis) 51/)
@@ -194,7 +209,7 @@ it('@spec SET-018.S10 one line of the topic "One game" says how the LP are worke
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Jinx'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })
@@ -277,7 +292,7 @@ it('@spec SET-019.S2 SET-019.S3 a measured number says with how many matches and
     const all = texts(files)
     for (const fixed of TOPICS.flatMap((topic) => FIXED[topic])) {
       expect(all[`maths.sure.${fixed.sure}`], fixed.id).toMatch(/\p{L}{4}/u)
-      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(3[,’](883|842|823|975)|4[,’](016|000)) [Mm]atches/)
+      if (fixed.sure === 'measured') expect(all[`maths.n.${fixed.id}.note`], fixed.id).toMatch(/(3[,’](883|842|823|975)|4[,’](016|000)) [Mm]atches|84 (tournament games|Turnierspiele), 168 [Tt]eams, ±[\d.]+/)
     }
     // Never the dash that the app does not use, and no ß.
     expect(Object.entries(all).filter(([key, text]) => key.startsWith('maths.') && /ß|—/.test(text))).toEqual([])

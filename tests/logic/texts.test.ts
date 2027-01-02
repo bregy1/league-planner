@@ -4,6 +4,7 @@ import { parseSync } from 'vite'
 import { expect, it } from 'vitest'
 import { FACT_KINDS, PAIR_IDS, QUESTIONS, type Fact, type FactKind } from '../../src/core/draft'
 import { FACT_QUESTIONS } from '../../src/core/facts'
+import { LANES } from '../../src/core/laning'
 import { COUNTED_QUEUES, ROLES } from '../../src/core/match'
 import { PLANS } from '../../src/core/plan'
 import { BRINGS, TRAITS } from '../../src/core/traits'
@@ -16,6 +17,7 @@ import { PARTS as SYNERGY_PARTS } from '../../src/ui/synergies/view'
 import { EXAMPLES, FIXED, TOPICS } from '../../src/core/maths'
 import { LANE_MOODS, SAID } from '../../src/core/statements'
 import { DEATH_KINDS, STRENGTH_GROUPS, STRENGTH_MEASURES } from '../../src/core/strengths'
+import { DECIDERS, OBJECTIVES } from '../../src/core/tournament'
 import { UNKNOWNS } from '../../src/ui/maths/Topic'
 import { ITEMS, TUTORIALS } from '../../src/ui/docs/Tutorial'
 import { POINTS } from '../../src/ui/pages/About'
@@ -223,11 +225,24 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...FACT_KINDS.flatMap((kind) => [`facts.${kind}`, ...(means[kind]?.map((each) => `facts.${kind}.why.${each}`) ?? [`facts.${kind}.why`])]),
     ...['loses', 'few', 'plain'].map((kind) => `advice.reason.${kind}`),
     ...FACT_QUESTIONS.map((question) => `ask.${question}`),
-    ...BRINGS.flatMap((trait) => ['brings', 'brings.say', 'brings.care', 'plan.reason.nobody', 'plan.reason.care', 'alone.most', 'alone.nobody'].map((part) => `${part}.${trait}`)),
+    ...BRINGS.flatMap((trait) => ['plan.reason.nobody', 'plan.reason.care'].map((part) => `${part}.${trait}`)),
     ...TRAITS.map((trait) => `plan.reason.can.${trait}`),
     ...PLANS.flatMap((plan) => [`plan.${plan}`, `plan.stop.${plan}`]),
     ...['ahead', 'split'].map((kind) => `plan.reason.${kind}`),
     ...PARTS.map((part) => `ana.part.${part}`),
+    ...['lanes', 'plays', 'split', 'carry', 'wins'].map((row) => `tn.short.${row}`),
+    ...['dragon', 'horde', 'riftHerald'].map((objective) => `tn.why.${objective}`),
+    ...['yes', 'usual', 'rarely'].map((word) => `tn.split.${word}`),
+    ...['yes', 'some', 'none'].map((word) => `tn.carry.${word}`),
+    ...['early', 'scaling', 'comebacks', 'open'].map((how) => `tn.wins.${how}`),
+    ...ROLES.map((role) => `tn.role.${role}`),
+    ...['invade', 'weakest', 'ours', 'both', ...LANES.map((lane) => `theirs.${lane}`)].map((so) => `tn.so.lane.${so}`),
+    ...OBJECTIVES.flatMap((objective) => [`tn.objective.${objective}`, `tn.so.${objective}.give`, `tn.so.${objective}.want`]),
+    ...DECIDERS.flatMap((what) => [`tn.first.${what}`, `tn.so.need.${what}`]),
+    ...['ahead', 'even', 'behind'].map((id) => `tn.when.${id}`),
+    ...['short', 'middle', 'long'].map((id) => `tn.length.${id}`),
+    ...['blue', 'red'].map((id) => `tn.sides.${id}`),
+    ...['kills', 'pace', 'vision', 'champions'].map((id) => `tn.fights.${id}`),
     ...ORDERS.flatMap((order) => [`only.order.${order}`, `only.said.${order}`]),
     ...['hard', 'easy'].map((kind) => `counter.kind.${kind}`),
     ...['mine', 'general', 'lane'].map((tab) => `counter.tab.${tab}`),
