@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face-off: tournament stats, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app (spec/design/tokens.md). No text under 12 px. All teams, players and numbers are invented. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-mute: #8791a0; --accent: #2cc4a5; --active: #0f3f38;
+  --us: #9a89f7; --us-ink: #a99bff; --us-ground: #1b1735; --them: #ee7d3f; --them-ink: #ff9d6b; --them-ground: #291811;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', 'Segoe UI', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+button { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 28px; padding: 0 10px; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+small { font-size: 12px; color: var(--ink-dim); }
+.num { font: 500 13px/1.3 'IBM Plex Mono', Consolas, monospace; white-space: nowrap; }
+.us { --c: var(--us); --i: var(--us-ink); --g: var(--us-ground); } .them { --c: var(--them); --i: var(--them-ink); --g: var(--them-ground); }
+
+.shell { display: grid; grid-template: 'side page' minmax(0, 1fr) / 204px minmax(0, 1fr); height: 100vh; }
+.side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.areas { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 8px; }
+.areas button { color: var(--ink-dim); background: none; } .areas .on { background: #14514a; border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.nav { text-align: start; background: none; border-color: transparent; color: var(--ink-dim); }
+.nav.on { background: var(--active); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 var(--accent); }
+.page { grid-area: page; overflow: auto; }
+.try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding: 8px; border: 1px dashed var(--line-strong); border-radius: 4px; }
+.try button { min-height: 26px; } .try [aria-pressed=true] { background: #3b4556; font-weight: 600; }
+
+.bar { position: sticky; top: 0; z-index: 3; background: var(--ground); }
+.title { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: linear-gradient(90deg, #0e3d37, #0b0a0f 55%); border-bottom: 2px solid var(--accent); }
+.title h1 { font-size: 20px; font-weight: 600; color: var(--accent); }
+.parts { display: flex; gap: 2px; padding: 10px 14px 0; border-bottom: 1px solid var(--line-strong); }
+.parts button { border-radius: 3px 3px 0 0; border-bottom: 0; background: none; border-color: transparent; color: var(--ink-dim); min-height: 32px; }
+.parts .on { background: var(--active); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.body { display: grid; gap: 12px; padding: 12px 14px 24px; }
+
+/* Both teams in short: what one says about them in one breath. */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.team { padding: 10px 14px 12px; border-radius: 5px; background: var(--g); border-top: 3px solid var(--c); }
+.team header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 8px; }
+.team h2 { font-size: 16px; font-weight: 600; color: var(--i); }
+.team li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 5px 0; border-top: 1px solid #ffffff14; }
+.team li > span { color: var(--ink-dim); } .team li b { font-weight: 600; } .team li small { display: block; }
+.team .weak b { font-weight: 400; color: var(--ink-dim); }
+
+.box { background: var(--panel); border-radius: 5px; overflow: hidden; }
+.box > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 7px 14px; background: var(--head); }
+.box h2 { font-size: 14px; font-weight: 600; }
+.duel { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.duel :is(th, td) { padding: 7px 14px; font-weight: 400; text-align: start; vertical-align: middle; }
+.duel thead th { padding: 6px 14px 2px; font-size: 12px; font-weight: 500; color: var(--ink-mute); }
+.duel thead .us, .duel thead .them { color: var(--i); }
+.duel tbody tr { border-top: 1px solid var(--line); }
+.duel tbody tr:first-child { border-top: 0; }
+.what { width: 128px; } .so { width: 31%; } .so small, td.so { color: var(--ink-dim); } td.so.call { color: var(--ink); }
+.what span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .what svg { width: 17px; height: 17px; fill: currentColor; color: var(--ink-dim); }
+
+/* One value of a team: the bar, then the number. */
+.v { display: grid; grid-template-columns: minmax(0, 1fr) 112px; align-items: center; gap: 10px; }
+.v .num { color: var(--ink-dim); } .v .num b { color: var(--ink); font-weight: 500; } .v.top .num b { color: var(--i); }
+.games { display: flex; gap: 2px; height: 14px; }
+.games i { flex: 1; border-radius: 2px; background: #2a3240; } .games .on { background: var(--c); } .games .off { background: none; border: 1px solid #47505f; }
+.v:not(.top) .on { opacity: .62; }
+.share { position: relative; height: 14px; border-radius: 2px; background: #0c0f14; }
+.share i { display: block; height: 100%; border-radius: 2px; background: var(--c); } .v:not(.top) .share i { opacity: .62; }
+.share::after { content: ''; position: absolute; inset: -3px auto -3px 50%; width: 2px; margin-left: -1px; background: #e9ebee; opacity: .75; }
+
+.carry { display: grid; grid-template-columns: 1fr 1fr; }
+.carry > section { padding: 10px 14px 12px; } .carry > section + section { border-left: 1px solid var(--line); }
+.carry h3 { font-size: 13px; font-weight: 600; color: var(--i); } .carry p { margin-top: 2px; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.picks span { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; border-radius: 3px; background: #0c0f14; }
+.picks img { width: 24px; height: 24px; border-radius: 2px; display: block; background: #2a3240; }
+.none { color: var(--ink-dim); }
+.few { padding: 4px 9px; border: 1px solid #6c5a25; border-radius: 3px; color: #f0cf6b; background: #1d1908; font-size: 12px; }
+@media (width < 1100px) { .so { display: none; } .what { width: 112px; } .v { grid-template-columns: minmax(0, 1fr) 86px; } .v .num em { display: none; } }
+.num em { font-style: normal; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side">
+    <div class="areas"><button>Solo</button><button class="on">Team</button></div>
+    <button class="nav">Teams</button><button class="nav">Matches</button><button class="nav on">Face-off</button><button class="nav">Synergies</button><button class="nav">Draft</button>
+    <div class="try"><small>Mockup: the other team has</small><button data-state="many" aria-pressed="true">9 games</button><button data-state="few" aria-pressed="false">3 games</button></div>
+  </nav>
+  <main class="page">
+    <div class="bar">
+      <div class="title"><h1>Face-off</h1><small>Our team against Nordwind</small></div>
+      <div class="parts"><button>Players</button><button class="on">Tournament stats</button><button>Champions</button><button>Facts</button><button>Draft preparation</button><button>AI analysis</button></div>
+    </div>
+    <div class="body" id="body"></div>
+  </main>
+</div>
+<script>
+const ICONS = {
+  Top: '<path d="M21 14h-7v7h7zm5-3v15H11.014l-4 4H30V7.016z" opacity=".5"/><path d="M4 4v24.045L9 23V9h14l5.045-4.997z"/>',
+  Jungle: '<path d="M25,3c-2.128,3.3-5.147,6.851-6.966,11.469A42.373,42.373,0,0,1,20,20a27.7,27.7,0,0,1,1-3C21,12.023,22.856,8.277,25,3ZM13,20c-1.488-4.487-4.76-6.966-9-9,3.868,3.136,4.422,7.52,5,12l3.743,3.312C14.215,27.917,16.527,30.451,17,31c4.555-9.445-3.366-20.8-8-28C11.67,9.573,13.717,13.342,13,20Zm8,5a15.271,15.271,0,0,1,0,2l4-4c0.578-4.48,1.132-8.864,5-12C24.712,13.537,22.134,18.854,21,25Z"/>',
+  Mid: '<path d="M30 12.968l-4 4V26h-9l-4 4h17zM16.979 8 21 4H4v16.977L8 17V8z" opacity=".5"/><path d="M25 4 4 25v5h5L30 9V4z"/>',
+  Bot: '<path d="M13 20h7v-7h-7zM4 4v22.984l4-4V8h14.986l4-4z" opacity=".5"/><path d="M29.997 5.955 25 11v14H11l-5.045 4.997L30 30z"/>',
+}
+const img = (c) => `<img alt="" src="https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/${c.replace(/[^A-Za-z]/g, '')}.png">`
+const signed = (n) => `${n > 0 ? '+' : ''}${String(n).replace(/\B(?=(\d{3})+$)/g, "'")}`
+
+const US = {
+  name: 'Our team', games: 12, won: 8, minutes: 31,
+  short: [
+    ['Gets ahead', 'Mid and jungle', 'Mid 9 of 12 games, jungle 8 of 12'],
+    ['Plays for', 'Drakes', '60% of the drakes, only 34% of the grubs'],
+    ['Splitpush', 'Rarely', 'A late turret taken alone in 3 of 12 games'],
+    ['Hypercarry', 'None', 'Damage is spread, one picked in 2 of 12 games'],
+  ],
+  lanes: { Top: [5, 2, 180], Jungle: [8, 1, 520], Mid: [9, 1, 740], Bot: [6, 2, 90] },
+  taken: { Drakes: [60, 26, 43], Grubs: [34, 12, 35], Herald: [45, 5, 11], 'First turret': [58, 7, 12], Baron: [56, 9, 16] },
+}
+const THEM = {
+  name: 'Nordwind', games: 9, won: 6, minutes: 34,
+  short: [
+    ['Gets ahead', 'Bot', '7 of 9 games, +1\'240 gold on average'],
+    ['Plays for', 'Grubs and herald', '70% of the grubs, only 41% of the drakes'],
+    ['Splitpush', 'Yes, top', 'A late turret taken alone in 6 of 9 games'],
+    ['Hypercarry', 'Yes, ADC', '35% of the damage, usual is 26%'],
+  ],
+  lanes: { Top: [5, 1, 310], Jungle: [3, 2, -260], Mid: [2, 2, -480], Bot: [7, 1, 1240] },
+  taken: { Drakes: [41, 13, 32], Grubs: [70, 19, 27], Herald: [75, 6, 8], 'First turret': [67, 6, 9], Baron: [54, 7, 13] },
+}
+const SO = {
+  Top: '', Jungle: 'Your jungler is ahead more often: invade or take the first drake.', Mid: 'Your strongest lane into their weakest one.', Bot: 'Their lead comes from here: pick a safe bot lane, or path bot side.',
+  Drakes: 'They give drakes away: stack from the first one.', Grubs: 'They want them at 8:00. Trade for drake and bot plates.', Herald: '', 'First turret': '', Baron: '',
+}
+/** One square is one game: ahead, even, behind. */
+function lane(side, [ahead, even, gold], games, best) {
+  const squares = Array.from({ length: games }, (_, i) => `<i class="${i < ahead ? 'on' : i < ahead + even ? '' : 'off'}"></i>`).join('')
+  return `<div class="v ${best ? 'top' : ''}" title="${ahead} ahead, ${even} even, ${games - ahead - even} behind"><span class="games">${squares}</span><span class="num"><b>${ahead}/${games}</b> <em>${signed(gold)}</em></span></div>`
+}
+const share = ([percent, mine, all], best) => `<div class="v ${best ? 'top' : ''}"><span class="share"><i style="width:${percent}%"></i></span><span class="num"><b>${percent}%</b> <em>${mine} of ${all}</em></span></div>`
+const team = (who, side, few) => `<section class="team ${side}"><header><h2>${who.name}</h2><small>${few ? '3 tournament games, 1 won' : `${who.games} tournament games, ${who.won} won, ${who.minutes} min on average`}</small></header>
+  ${few ? '<p class="few">Too few games to say how they play. From 5 tournament games on it stands here. The numbers of the 3 games are below.</p>' : `<ul>${who.short.map(([a, b, c]) => `<li class="${b === 'None' || b === 'Rarely' ? 'weak' : ''}"><span>${a}</span><div><b>${b}</b><small>${c}</small></div></li>`).join('')}</ul>`}</section>`
+
+function draw(few) {
+  const them = few ? { ...THEM, games: 3, lanes: { Top: [1, 1, -90], Jungle: [1, 0, -310], Mid: [1, 1, 60], Bot: [2, 0, 410] }, taken: { Drakes: [44, 4, 9], Grubs: [67, 6, 9], Herald: [67, 2, 3], 'First turret': [33, 1, 3], Baron: [50, 1, 2] } } : THEM
+  const head = (what, so) => `<thead><tr><th class="what">${what}</th><th class="us">Our team</th><th class="them">Nordwind</th><th class="so">${so}</th></tr></thead>`
+  const so = (key) => `<td class="so ${!few && SO[key] ? 'call' : ''}">${few ? '' : SO[key]}</td>`
+  const isTop = (who, key, kind) => kind === 'lanes' ? who.lanes[key][0] / who.games >= 0.6 : who.taken[key][0] >= 60
+  document.getElementById('body').innerHTML = `
+    <div class="two">${team(US, 'us')}${team(them, 'them', few)}</div>
+    <section class="box"><header><h2>Who gets ahead in lane</h2><small>At 15 minutes, one square is one game: filled ahead, grey even, empty behind. Then the average gold.</small></header>
+      <table class="duel">${head('Lane', 'So for you')}<tbody>${Object.keys(US.lanes).map((key) => `<tr><th class="what" scope="row"><span><svg viewBox="0 0 34 34">${ICONS[key]}</svg>${key}</span></th><td class="us">${lane('us', US.lanes[key], US.games, isTop(US, key, 'lanes'))}</td><td class="them">${lane('them', them.lanes[key], them.games, !few && isTop(them, key, 'lanes'))}</td>${so(key)}</tr>`).join('')}</tbody></table></section>
+    <section class="box"><header><h2>What they play for</h2><small>Share of all that were taken in their games. The white line is half.</small></header>
+      <table class="duel">${head('Objective', 'So for you')}<tbody>${Object.keys(US.taken).map((key) => `<tr><th class="what" scope="row"><span>${key}</span></th><td class="us">${share(US.taken[key], isTop(US, key))}</td><td class="them">${share(them.taken[key], !few && isTop(them, key))}</td>${so(key)}</tr>`).join('')}</tbody></table></section>
+    <section class="box"><header><h2>Splitpush</h2><small>Late turrets taken alone, and the share of the damage to turrets</small></header>
+      <div class="carry"><section class="us"><h3>Our team</h3><p class="none">Nobody does it regularly: 3 of 12 games.</p></section>
+      <section class="them"><h3>Nordwind</h3>${few ? '<p class="none">2 of 3 games, by top. Too few to rely on.</p>' : '<p><b>Top, in 6 of 9 games.</b> 44% of the damage to turrets, usual for top is 33%.</p><div class="picks"><span>' + img('Fiora') + '3 games</span><span>' + img('Camille') + '2 games</span><span>' + img('Jax') + '1 game</span></div>'}</section></div></section>
+    <section class="box"><header><h2>Hypercarry</h2><small>A champion with the label, or one player with far more of the damage than is usual in the role</small></header>
+      <div class="carry"><section class="us"><h3>Our team</h3><p class="none">None. Mid has 28% of the damage, usual is 26%.</p><div class="picks"><span>${img('Jinx')}2 games, 1 won</span></div></section>
+      <section class="them"><h3>Nordwind</h3>${few ? '<p class="none">1 of 3 games. Too few to rely on.</p>' : '<p><b>ADC, in 7 of 9 games.</b> 35% of the damage, usual is 26%. Won 6 of these 7.</p><div class="picks"><span>' + img('Jinx') + '4 games, 4 won</span><span>' + img('KogMaw') + '2 games, 1 won</span><span>' + img('Vayne') + '1 game, 1 won</span></div>'}</section></div></section>`
+}
+for (const button of document.querySelectorAll('[data-state]')) button.onclick = () => {
+  for (const each of document.querySelectorAll('[data-state]')) each.setAttribute('aria-pressed', String(each === button))
+  draw(button.dataset.state === 'few')
+}
+draw(false)
+</script>
+</body>
+</html>
