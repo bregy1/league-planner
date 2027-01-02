@@ -7,6 +7,7 @@ import { createFixtures } from '../../src/main/fixtures'
 import { fixtureInputs } from '../../src/main/inputs'
 import { createResultLoad, type ResultLoad } from '../../src/main/resultLoad'
 import { createTeamService } from '../../src/main/teamService'
+import { readMatch } from '../../src/sources/riot'
 import { TOURNAMENT, type FakePlayer, type GameOptions } from '../fakeRiot'
 import { primeMatchPage } from '../leaguePages'
 import { createWorld, DAY, HOUR, KEY, MINUTE, type World } from './world'
@@ -139,6 +140,44 @@ it('@spec MATCH-014.S1 MATCH-014.S3 MATCH-014.S4 a game that was just found can 
   expect(world.riot.matchRequests().toSorted()).toEqual([first, second].toSorted())
   const accounts = (await world.store.teams.followed()).map((account) => account.id)
   expect(await world.store.games(accounts)).toHaveLength(20)
+})
+
+it('@spec MATCH-014.S1 MATCH-014.S3 a game that came with the games of the enemy opens for the own team as well', async () => {
+  const id = await create()
+  const text = world.riot.matchText(play(), KEY)
+  const match = readMatch(text)
+  const followed = await world.store.teams.followed()
+  const links = THEIRS.map((name, i) => ({ accountId: followed.find((account) => account.name === name)!.id, number: i + 6 }))
+  await world.store.saveMatch(match, text, links, world.now())
+  await look()
+  expect((await world.tournament.getMatchGames(id)).games).toMatchObject([{ number: 1, from: { championId: 266, player: { name: 'a' } } }])
+  expect(world.riot.matchRequests()).toEqual([])
+})
+
+it('@spec MATCH-009.S1 a game that cannot be kept fills the match all the same, and is not asked for again', async () => {
+  await create()
+  const riotGame = play({ win: true })
+  const broken = vi.spyOn(world.store, 'saveMatch').mockRejectedValue(new Error('disk full'))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await look()
+  expect(broken).toHaveBeenCalledTimes(1)
+  expect(await outcome()).toEqual(['won'])
+  world.pass(HOUR)
+  await look()
+  expect(world.riot.matchRequests()).toEqual([riotGame])
+  vi.restoreAllMocks()
+})
+
+it('@spec MATCH-014.S1 opens from our side also when one of us played for them back then', async () => {
+  const id = await create()
+  play({ win: true })
+  await look()
+  // Two of the enemies are ours now, and only one of our players of then is left.
+  const [own] = (await world.store.teams.list()).filter(({ kind }) => kind === 'own')
+  const people = [member('a'), member('v'), member('w')]
+  const result = await teams().saveTeam({ id: own!.id, kind: 'own', name: '', region: 'euw1', players: people })
+  expect(result.ok).toBe(true)
+  expect((await world.tournament.getMatchGames(id)).games).toMatchObject([{ from: { championId: 266, player: { name: 'a' } } }])
 })
 
 it('@spec MATCH-014.S2 MATCH-014.S5 a game that was entered by hand, or that is not on this PC, cannot be opened', async () => {

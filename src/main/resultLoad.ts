@@ -128,6 +128,17 @@ export function createResultLoad({ store, riot, clock, isWrittenElsewhere, chang
     return { ids, problem }
   }
 
+  /** It is a game of the players as well, and can be opened at once. Without that the result is there all the same. spec: MATCH-014.S3 */
+  async function keep(id: string, match: Match, unknown: string | null) {
+    try {
+      const links = linksTo(match, await store.allAccounts())
+      if (unknown === null) await store.linkMatch(id, links, clock.now())
+      else await store.saveMatch(match, unknown, links, clock.now())
+    } catch (error) {
+      logError('data', error)
+    }
+  }
+
   /** Null when Riot does not deliver it. */
   async function gameOf(id: string, account: AccountRow, signal: AbortSignal) {
     const known = read.get(id)
@@ -137,10 +148,7 @@ export function createResultLoad({ store, riot, clock, isWrittenElsewhere, chang
       const stored = await store.rawMatch(id)
       const text = stored ?? (await riot.match(regionOfMatch(id, account.region), id, { signal, once: true }))
       const game = { match: readMatch(text), bans: readBans(text) }
-      // It is a game of the players as well, and can be opened at once. spec: MATCH-014.S3
-      const links = linksTo(game.match, await store.allAccounts())
-      if (stored !== null) await store.linkMatch(id, links, clock.now())
-      else if (game.match.id === id) await store.saveMatch(game.match, text, links, clock.now())
+      await keep(id, game.match, stored === null ? text : null)
       read.set(id, game)
       return game
     } catch (error) {

@@ -17,9 +17,10 @@ const CHAMPIONS = { champions: [62, 64, 103, 222, 412], against: { TOP: 122, JUN
 const dayIn = (days: number) => addDays(dayOf(Date.now() - 6 * 60 * 60_000), days)
 
 /** Both teams with a match on the given day, and a way to let them play. */
-async function matchDay(days: number, before: (play: (options: GameOptions) => string, riot: FakeRiot) => void = () => {}) {
+async function matchDay(days: number, before: (play: (options: GameOptions, top?: string) => string, riot: FakeRiot) => void = () => {}) {
   let everybody: FakePlayer[] = []
-  let play: (options: GameOptions) => string
+  /** `top`: who plays there instead of our own one. */
+  let play: (options: GameOptions, top?: string) => string
   const running = await withSeed(async (folder, riot) => {
     everybody = [...OURS, ...THEIRS].map((name) => riot.player(name))
     const team = (kind: SeedTeam['kind'], name: string, players: FakePlayer[]): SeedTeam => ({
@@ -33,7 +34,7 @@ async function matchDay(days: number, before: (play: (options: GameOptions) => s
     const teamId = (await teams.list()).find(({ name }) => name === FOE)!.id
     await fixtures.add({ teamId, date: dayIn(days), league: 'alpine', withDraft: true, fearless: true }, 'us', Date.now())
     close()
-    play = (options) => riot.play(everybody, { queue: TOURNAMENT, startedAt: Date.now(), ...CHAMPIONS, ...options })
+    play = (options, top) => riot.play(top ? [riot.player(top), ...everybody.slice(1)] : everybody, { queue: TOURNAMENT, startedAt: Date.now(), ...CHAMPIONS, ...options })
     before(play, riot)
   })
   return { ...running, play: play! }
@@ -88,7 +89,8 @@ test('@spec MATCH-009.S1 MATCH-012.S1 MATCH-012.S4 DRAFT-009.S9 the games of tod
 test('@spec MATCH-014.S1 MATCH-014.S2 MATCH-014.S4 MATCH-014.S6 a game from Riot opens in a tab, and the match stays as it was', async () => {
   const { app, page, stop } = await matchDay(0, (play) => {
     play({ win: true, startedAt: Date.now() - 60 * 60_000 })
-    play({ win: false })
+    // Somebody else is top in the second one.
+    play({ win: false }, 'Ersatz')
   })
   await open(page)
   await expect(line(page)).toContainText(say('match.riot.found', { n: 2 }))
@@ -102,10 +104,12 @@ test('@spec MATCH-014.S1 MATCH-014.S2 MATCH-014.S4 MATCH-014.S6 a game from Riot
   await details.click()
   const facts = page.locator('.gd-line').filter({ visible: true })
   await expect(page.locator('.bar h1').filter({ visible: true })).toHaveText('Wukong against Darius')
+  await expect(page.locator('.tabRow > span:has([aria-current])')).toContainText(/Wukong vs Darius \d+\/\d+\/\d+/)
   await expect(facts).toContainText(say('stat.win'))
   await expect(facts).toContainText('Steinbock')
   await page.getByRole('button', { name: say('game.newer'), exact: true }).click()
   await expect(facts).toContainText(say('stat.loss'))
+  await expect(facts).toContainText('Zimtstern')
   await closesTab(page).click()
   await expect(gameButtons(page).nth(0)).toHaveAttribute('aria-pressed', 'true')
   await expect(details).toBeFocused()

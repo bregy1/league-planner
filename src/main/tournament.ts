@@ -99,19 +99,24 @@ export function createTournament({ store, riot, minuteLoad, clock, shipped }: Pa
 
     /** spec: MATCH-014 */
     async getMatchGames(fixtureId: string): Promise<MatchGames> {
-      const filled = (await store.fixtures.list()).find(({ id }) => id === fixtureId)?.games.filter(({ riotGame }) => riotGame !== undefined) ?? []
+      const fixture = (await store.fixtures.list()).find(({ id }) => id === fixtureId)
+      const filled = fixture?.games.filter(({ riotGame }) => riotGame !== undefined) ?? []
       const stored = await store.teams.list()
       const own = stored.find(({ kind }) => kind === 'own')
       if (filled.length === 0 || !own) return { games: [], champions: [] }
       const openers = await openersOf(own)
-      const accountIds = new Set(openers.flatMap(({ accountIds }) => accountIds))
-      const isOurs = ({ accountId }: Seat) => accountId !== null && accountIds.has(accountId)
+      const enemy = stored.find(({ id }) => id === fixture!.team?.id)
+      const isOneOf = (people: Opener[]) => {
+        const accountIds = new Set(people.flatMap(({ accountIds }) => accountIds))
+        return ({ accountId }: Seat) => accountId !== null && accountIds.has(accountId)
+      }
+      const [isOurs, isTheirs] = [isOneOf(openers), isOneOf(enemy ? await openersOf(enemy) : [])]
       const seats = await store.tournament.seats(filled.map(({ riotGame }) => riotGame!))
       const role = await myRole(stored)
       const games = filled.toReversed().flatMap(({ number, riotGame }) => {
         const all = seats.get(riotGame!) ?? []
-        const count = (side: number) => all.filter((seat) => seat.side === side && isOurs(seat)).length
-        // Somebody of ours can have helped out on the other side.
+        // Somebody of ours can have helped out on the other side, or have played for them back then.
+        const count = (side: number) => all.filter((seat) => (seat.side === side ? isOurs(seat) : isTheirs(seat))).length
         const side = [...new Set(all.map((seat) => seat.side))].reduce((most, each) => (count(each) > count(most) ? each : most), 0)
         const from = entryOf(all.filter((seat) => seat.side === side), all.filter((seat) => seat.side !== side), openers, role)
         return from ? [{ number, from }] : []

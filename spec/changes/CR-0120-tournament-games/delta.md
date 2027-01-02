@@ -8,7 +8,7 @@
 - **Rationale:** The boss, 2027-01-01: "Tournament match history". What a team picked and how it lost its last game says more before a match day than an average.
 - **Scenarios:**
   - **S1** Given tournament games of a team (SCOUT-054.S2), then each is a line, the newest first, with won or lost seen from this team, the day, the five champions of this team and the five against them in the order of the lanes, the kills of both, the lead in gold at 15 minutes and the length.
-  - **S2** Given more than five games, then the newest five are there and "Show all" brings the others, in this box only.
+  - **S2** Given more than five games, then the newest five are there, "Show all" brings the others, in this box only, and the same button takes them away again.
   - **S3** Given a line, when it is clicked anywhere or chosen with the keyboard, then the game opens in a tab as GAME-001 says; with Ctrl or the middle mouse button the tab opens behind the page.
   - **S4** Given the own team and a game I played in, then it opens as my game; given any other, then it opens from the player of this team in my role, and without them from the first one of the team who played, top to support; the tab names the champions and the score as always, and the page names this player.
   - **S5** Given the open game, then "Older" and "Newer" go through the games of this team.

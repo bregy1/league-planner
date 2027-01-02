@@ -266,8 +266,10 @@ const byRole = <T extends Seat>(seats: readonly T[]) => {
 
 /** `role`: the one of the player of the app. Null: nobody of the team is known to have played. spec: SCOUT-063.S4 */
 export function entryOf(ours: readonly Seat[], theirs: readonly Seat[], team: readonly Opener[], role: Role | null): GameEntry | null {
+  // An account can be entered for two, and mine is mine.
+  const people = team.toSorted((a, b) => Number(b.me) - Number(a.me))
   const known = byRole(ours).flatMap((seat) => {
-    const player = team.find(({ accountIds }) => seat.accountId !== null && accountIds.includes(seat.accountId))
+    const player = people.find(({ accountIds }) => seat.accountId !== null && accountIds.includes(seat.accountId))
     return player ? [{ seat, player }] : []
   })
   const from = known.find(({ player }) => player.me) ?? known.find(({ seat }) => role !== null && seat.role === role) ?? known[0]

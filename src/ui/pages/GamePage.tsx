@@ -37,7 +37,7 @@ export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props
   const now = useNow()
   const heading = useRef<HTMLHeadingElement>(null)
   const { id, list, of } = open
-  const answer = useAnswer(async () => ({ id, game: await window.api.getGame(id, of ? { player: of.player, off: of.off } : undefined) }), [id, accounts])
+  const answer = useAnswer(async () => ({ id, who: of?.name, game: await window.api.getGame(id, of ? { player: of.player, off: of.off } : undefined) }), [id, accounts])
   useLayoutEffect(() => {
     document.querySelector('.page')?.scrollTo({ top: 0 })
   }, [])
@@ -49,7 +49,7 @@ export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props
     if (activeElement === document.body || !activeElement?.checkVisibility()) heading.current?.focus({ preventScroll: true })
   }, [there])
   if (!answer) return null
-  const { game } = answer
+  const { game, who } = answer
   const me = game?.players.find(({ number }) => number === game.me)
   const enemy = game && me ? opponentOf(game, me) : null
   const at = list.findIndex((each) => each.id === id)
@@ -65,7 +65,7 @@ export function GamePage({ open, onOpen, accounts, status, sync, locale }: Props
       <header ref={stays} className="bar">
         <div className="top">
           <PageName page="overview" name={title} heading={heading} />
-          {game && me && <Line {...{ game, locale, now }} who={of?.name} score={me.numbers} won={game.won === me.side} role={me.role} />}
+          {game && me && <Line {...{ game, who, locale, now }} score={me.numbers} won={game.won === me.side} role={me.role} />}
         </div>
       </header>
       <div className="gd-tools">
