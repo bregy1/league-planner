@@ -1,6 +1,6 @@
 # CR-0113 The big reality check
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** SCR-reality becomes a fun and very eye-opening walk through everything the player ever did in this game, in chapters with one large number and one large picture each.
 
 ## Why
@@ -13,7 +13,7 @@ Mockup: `spec/design/mockups/reality-check.html`, reviewed twice (`notes/2027-01
 
 ## Affected
 
-- MODIFIED REAL-001, REAL-002, REAL-004 (CR-0033), REAL-003 (living spec), ACC-017 (CR-0059).
+- MODIFIED REAL-001, REAL-002, REAL-004 (CR-0033), REAL-003 (living spec), ACC-017 (CR-0059), SET-018 (CR-0107).
 - ADDED REAL-005 to REAL-012.
 - **Screens:** SCR-reality.
 
@@ -36,7 +36,7 @@ Mockup: `spec/design/mockups/reality-check.html`, reviewed twice (`notes/2027-01
 - `design/screens.md`: SCR-reality with its chapters.
 - `product/other-modes.md`, MODE-002.S2 (draft): SCR-reality counts all modes itself.
 - `product/assumptions.md`: A-124 is replaced by A-454 to A-460.
-- Docs: what the reality check counts, and how the guess is made.
+- `product/reality-check.md`, "Out of scope": "An estimate for normal games, ARAM and earlier years" goes, REAL-011 makes one.
 
 ## Impact
 
@@ -45,3 +45,4 @@ Mockup: `spec/design/mockups/reality-check.html`, reviewed twice (`notes/2027-01
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it, with the order "make a mockup, then let a subagent look over it …, do some iteration and go for it"
+- 2027-01-02 verified

@@ -40,7 +40,9 @@ import { type BanValue, type TeamPlayer, type TeamProblem, type TeamWait } from 
 import { ENTRY_PAGES } from '../../src/core/entry'
 import { FIXTURE_LEAGUES } from '../../src/core/fixture'
 import { MARKED, ORDERS, PARTS } from '../../src/ui/teams'
-import { REALITY_NAMES, SCALES, SENTENCES } from '../../src/core/reality'
+import { BEST_NAMES, PLAY_MODES, REALITY_NAMES, SCALES, SENTENCES, type SentenceName } from '../../src/core/reality'
+import { LANDMARKS } from '../../src/core/realityPictures'
+import { CHAPTERS } from '../../src/ui/reality/Chapter'
 import { startI18n, TEXTS } from '../../src/ui/i18n'
 import { ago, date, dateTime, day, decimal, wholeNumber } from '../../src/ui/time'
 
@@ -213,7 +215,15 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ]),
     ...BUILT_IN.flatMap((id) => [`label.${id}`, `label.${id}.meaning`]),
     ...['empty', 'long', 'taken'].map((problem) => `labels.problem.${problem}`),
-    ...REALITY_NAMES.flatMap((name) => [`reality.${name}`, ...SCALES[name].sizes.flatMap((_, size) => Array.from({ length: SENTENCES }, (_, i) => `reality.${name}.${size}.${i}`))]),
+    ...REALITY_NAMES.map((name) => `reality.${name}`),
+    ...(Object.keys(SCALES) as SentenceName[]).flatMap((name) => SCALES[name].sizes.flatMap((_, size) => Array.from({ length: SENTENCES }, (_, i) => `reality.${name}.${size}.${i}`))),
+    ...CHAPTERS.flatMap((id) => [`reality.chapter.${id}`, `reality.kicker.${id}`]),
+    ...['everything', 'best'].map((id) => `reality.said.${id}`),
+    ...PLAY_MODES.map((mode) => `reality.mode.${mode}`),
+    ...BEST_NAMES.map((name) => `reality.best.${name}`),
+    ...LANDMARKS.map(([name]) => `reality.landmark.${name}`),
+    ...['night', 'morning', 'afternoon', 'evening'].map((part) => `reality.part.${part}`),
+    ...['soloKills', 'narrow', 'outnumbered', 'damage', 'flash', 'dodged', 'hit', 'controlWards', 'stolen', 'onMyWay', 'getBack', 'assistMe'].map((name) => `reality.fact.${name}`),
     ...['days', 'hours', 'minutes'].map((unit) => `reality.${unit}`),
     ...QUESTIONS.flatMap((ask) => (ask === 'pair' ? PAIR_IDS.map((id) => `draft.ask.pair.${id}`) : [ask === 'counter' ? 'draft.ask.counter.none' : `draft.ask.${ask}`])),
     ...PAIR_IDS.map((id) => `draft.pair.${id}`),

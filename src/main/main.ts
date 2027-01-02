@@ -360,7 +360,7 @@ function start() {
     }
     const matches = createFixtures({ store, teamLoad: daysChanged, writers, clock, changed })
     const { getResults, lookNow } = results
-    const { stop: stopReality, ...reality } = createReality({ store, clock, changed, changedOften })
+    const { stop: stopReality, ...reality } = createReality({ store, clock, more: normalLoad.state, changed, changedOften })
     const counts = (): Promise<Stored> => numbersOf(store)
     // spec: TEAM-007
     const entries = createShareEntries({
@@ -845,7 +845,7 @@ function start() {
   handleData('loadPastRanks', z.tuple([id, z.boolean()]), (service, ...input) => service.loadPastRanks(...input))
   handleData('getOverview', z.tuple([filters, positive, profileInputs.of, z.boolean()]), (service, ...input) => service.getOverview(...input))
   handleData('getSideBySide', z.tuple([filters, profileInputs.of]), (service, ...input) => service.getSideBySide(...input))
-  handleData('loadNormals', z.tuple([profileInputs.of]), (service, of) => service.loadNormals(of))
+  handleData('loadNormals', z.tuple([profileInputs.of, z.boolean()]), (service, of, all) => service.loadNormals(of, all))
   handleData('stopNormals', z.tuple([profileInputs.of]), (service, of) => service.stopNormals(of))
   handleData('getStrengths', strengthInputs.ofPage, (service, ...input) => service.getStrengths(...input))
   handleData('loadKills', strengthInputs.ofPage, (service, ...input) => service.loadKills(...input))

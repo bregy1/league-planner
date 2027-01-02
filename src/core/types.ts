@@ -358,6 +358,8 @@ export interface NormalsState {
   /** With those still to come. */
   expected: number
   doneAt: number | null
+  /** All were asked for, and how many there are is not known yet. spec: ACC-017.S7 */
+  listing: boolean
   /** What can be loaded next: how many games at most, and how long that takes, in milliseconds. Null when Riot has no more. */
   next: { games: number; ms: number } | null
 }
@@ -821,7 +823,7 @@ export interface Api {
   /** Like `getOverview`, also for the accounts that are not ticked. spec: STAT-038 */
   getSideBySide(filters: Filters, of?: ProfileChoice): Promise<SideBySide>
   /** The newest of each ticked account, or more of them. spec: ACC-017 */
-  loadNormals(of?: ProfileChoice): Promise<void>
+  loadNormals(of?: ProfileChoice, all?: boolean): Promise<void>
   /** What is loaded stays. spec: ACC-017.S2 */
   stopNormals(of?: ProfileChoice): Promise<void>
   /** Asks OP.GG for the past ranks of an account when it is due, or at once when the player tries again. spec: STAT-030 */

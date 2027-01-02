@@ -1,29 +1,36 @@
 import type { TFunction } from 'i18next'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { comparisonsOf, durationParts, isDuration, sentenceOf, type RealityCheck, type RealityNumber } from '../../core/reality'
-import type { PageProps } from '../PageBar'
+import type { RealityCheck, RealityResult } from '../../core/reality'
+import { pictureAttempt, type PageProps } from '../PageBar'
 import { PageName } from '../PageName'
 import { PageSymbol } from '../PageSymbol'
+import { Chapter, chaptersOf, duration, knownOf, shortOf, type ChapterId } from '../reality/Chapter'
+import { GetAll } from '../reality/GetAll'
 import { stays } from '../stays'
 import { count, date, dateTime, wholeNumber } from '../time'
 import { useAnswer } from '../useAnswer'
 
-/** SCR-reality. spec: REAL-001 to REAL-004 */
-export function Reality({ accounts, sync, locale, onAdd }: Pick<PageProps, 'accounts' | 'sync' | 'locale' | 'onAdd'>) {
-  const { t } = useTranslation()
+/** SCR-reality. spec: REAL-001 to REAL-012 */
+export function Reality({ accounts, sync, status, locale, onAdd }: Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale' | 'onAdd'>) {
+  const { t, i18n } = useTranslation()
   const check = useAnswer(() => window.api.getReality(), [accounts, sync])
   if (!check) return null
-  const { games, result } = check
+  const { games, result, worked, ticked } = check
+  // spec: REAL-002.S7
+  const none = worked && !result ? t(ticked.length === 0 ? 'stat.empty.noneTicked' : 'reality.none') : null
   return (
-    <div className="reality">
+    <>
       <header ref={stays} className="bar">
         <div className="top">
           <PageName page="reality" />
           {result && (
-            <p className="hint">
-              {t('reality.from', { ...count(locale, result.games), at: dateTime(locale, result.at), since: date(locale, result.since) })}
+            // spec: REAL-004
+            <p className="hint" title={t('reality.at', { at: dateTime(locale, result.at) })}>
+              {t('reality.from', { ...count(locale, result.games), accounts: named(t, i18n.language, locale, check), since: date(locale, result.since) })}
             </p>
           )}
+          {result && <Work check={check} locale={locale} />}
         </div>
       </header>
       {games === 0 && !result ? (
@@ -34,71 +41,53 @@ export function Reality({ accounts, sync, locale, onAdd }: Pick<PageProps, 'acco
             {t('account.add')}
           </button>
         </section>
+      ) : result ? (
+        <Book key={result.at} result={result} check={check} locale={locale} attempt={pictureAttempt(status, sync)} />
       ) : (
-        <>
-          <Life check={check} locale={locale} />
-          {result && <Others numbers={result.numbers.slice(1)} at={result.at} games={result.games} locale={locale} />}
-        </>
+        <section className="rc-before" aria-label={t('reality.title')}>
+          <PageSymbol page="reality" />
+          <h2>{t('reality.title')}</h2>
+          <p>{none ?? t('reality.what')}</p>
+          <Work check={check} locale={locale} />
+        </section>
       )}
-    </div>
+      <p className="said" role="status">
+        {said(t, locale, check, none)}
+      </p>
+    </>
   )
 }
 
-/** The time in the game, or before the first click what the page does; then the button. */
-function Life({ check, locale }: { check: RealityCheck; locale: string }) {
-  const { t, i18n } = useTranslation()
-  const { games, fresh, worked, ticked, result, working, failed } = check
-  // It is known in every game, so it is always there and the first one.
-  const time = result?.numbers[0]
-  // spec: REAL-002.S7
-  const none = worked && !result ? t(ticked.length === 0 ? 'stat.empty.noneTicked' : 'reality.none') : null
+/** In quarters, so that it does not talk all the time. */
+function said(t: TFunction, locale: string, { working, failed, result }: RealityCheck, none: string | null): string | null {
+  if (working) return t('reality.said', { n: 25 * Math.floor((4 * working.done) / working.all) })
+  if (failed) return t('reality.failed')
+  const time = result && knownOf(result).get('time')
+  return time ? t('reality.done', { time: duration({ t, locale, language: '' }, time.sum) }) : none
+}
+
+/** The button, how far it is, and what is new since. */
+function Work({ check: { games, fresh, worked, working, failed }, locale }: { check: RealityCheck; locale: string }) {
+  const { t } = useTranslation()
   return (
-    <section className="life" aria-label={t(time ? 'reality.time' : 'reality.title')}>
-      <PageSymbol page="reality" />
-      {time ? (
-        <>
-          <h2>{t('reality.time')}</h2>
-          <p className="total">{show(t, locale, time, time.sum)}</p>
-          <p className="joke">{joke(t, locale, time, result!.at)}</p>
-          <p className="hint">{t('reality.only', { accounts: named(t, i18n.language, locale, check) })}</p>
-          <p className="hint">{t('reality.longest', { n: show(t, locale, time, time.most!) })}</p>
-        </>
-      ) : (
-        <>
-          <h2 className="question">{t('reality.title')}</h2>
-          <p className="what">{none ?? t('reality.what')}</p>
-        </>
+    <div className="rc-work">
+      {working && (
+        <label>
+          <progress max={working.all} value={working.done} />
+          {t('reality.progress', { n: wholeNumber(locale, working.done), all: wholeNumber(locale, working.all) })}
+        </label>
       )}
-      {/* One button for all states, so that the keyboard stays on it. */}
-      <div className="work">
-        <button
-          className={worked && fresh === 0 ? undefined : 'primary'}
-          type="button"
-          aria-disabled={working !== null || games === 0}
-          onClick={() => !working && games > 0 && void window.api.workOutReality()}
-        >
-          {t(worked ? 'reality.again' : 'reality.start')}
-        </button>
-        {working && (
-          <label>
-            <progress max={working.all} value={working.done} />
-            {t('reality.progress', { n: wholeNumber(locale, working.done), all: wholeNumber(locale, working.all) })}
-          </label>
-        )}
-        {!working && failed && <span className="error">{t('reality.failed')}</span>}
-        {!working && fresh > 0 && <span>{t('reality.fresh', count(locale, fresh))}</span>}
-      </div>
-      {/* In quarters, so that it does not talk all the time. */}
-      <p className="said" role="status">
-        {working
-          ? t('reality.said', { n: 25 * Math.floor((4 * working.done) / working.all) })
-          : failed
-            ? t('reality.failed')
-            : time
-              ? t('reality.done', { time: show(t, locale, time, time.sum) })
-              : none}
-      </p>
-    </section>
+      {!working && failed && <span className="error">{t('reality.failed')}</span>}
+      {!working && fresh > 0 && worked && <span>{t('reality.fresh', count(locale, fresh))}</span>}
+      <button
+        className={worked && fresh === 0 ? undefined : 'primary'}
+        type="button"
+        aria-disabled={working !== null || games === 0}
+        onClick={() => !working && games > 0 && void window.api.workOutReality()}
+      >
+        {t(worked ? 'reality.again' : 'reality.start')}
+      </button>
+    </div>
   )
 }
 
@@ -112,50 +101,65 @@ function named(t: TFunction, language: string, locale: string, { own, ticked }: 
   return t('reality.accounts.more', { names: ticked.slice(0, NAMED).join(', '), ...count(locale, ticked.length - NAMED) })
 }
 
-interface OthersProps {
-  numbers: RealityNumber[]
-  at: number
-  games: number
-  locale: string
-}
+/** What was opened since the last click, until the app is closed (A-459). spec: REAL-005.S2 */
+let read: { at: number; seen: ChapterId[]; shown: ChapterId } = { at: 0, seen: [], shown: 'time' }
 
-/** No table: the numbers are of different kinds, so sorting them would mean nothing. */
-function Others({ numbers, at, games, locale }: OthersProps) {
-  const { t } = useTranslation()
+const withOne = (seen: ChapterId[], id: ChapterId) => (seen.includes(id) ? seen : [...seen, id])
+
+/** One chapter at a time, with the list of them. spec: REAL-005 */
+function Book({ result, check, locale, attempt }: { result: RealityResult; check: RealityCheck; locale: string; attempt: string }) {
+  const { t, i18n } = useTranslation()
+  const words = { t, locale, language: i18n.language }
+  const [{ seen, shown }, setRead] = useState(() => (read.at === result.at ? read : { at: result.at, seen: [], shown: 'time' as const }))
+  const ids = chaptersOf(result)
+  // Another account may not have this one.
+  const id = ids.includes(shown) ? shown : 'time'
+  const stage = useRef<HTMLDivElement>(null)
+  const chosen = useRef(false)
+  useEffect(() => {
+    read = { at: result.at, shown: id, seen: withOne(seen, id) }
+    if (stage.current) stage.current.scrollTop = 0
+    // The button of the first click is gone.
+    if (document.activeElement === document.body) stage.current?.querySelector('h2')?.focus({ preventScroll: true })
+  }, [id])
+  const open = (next: ChapterId) => {
+    chosen.current = true
+    // Also when the next click comes before the page was drawn.
+    setRead((now) => ({ at: result.at, seen: withOne(now.seen, now.shown), shown: next }))
+  }
+  const at = ids.indexOf(id)
+  const next = ids[at + 1]
   return (
-    <section className="panel flush" aria-label={t('reality.list')}>
-      <header>
-        <h2>{t('reality.list')}</h2>
-      </header>
-      <dl>
-        {numbers.map((number) => (
-          <div key={number.name}>
-            <dt>{t(`reality.${number.name}`)}</dt>
-            <dd className="sum">{show(t, locale, number, number.sum)}</dd>
-            <dd className="most">
-              {number.most !== null && <span>{t('reality.most', { n: show(t, locale, number, number.most) })}</span>}
-              {number.games < games && (
-                <span>{t('stat.part', { n: wholeNumber(locale, number.games), ...count(locale, games, 'all') })}</span>
-              )}
-            </dd>
-            <dd className="joke">{joke(t, locale, number, at)}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <div className="rc-book">
+      <nav aria-label={t('reality.chapters')}>
+        <ol>
+          {ids.map((each, i) => (
+            <li key={each}>
+              <button type="button" aria-current={each === id ? 'page' : undefined} data-nr={i + 1} onClick={() => open(each)}>
+                <b>{t(`reality.chapter.${each}`)}</b>
+                <span className="mono">{each === id || seen.includes(each) ? shortOf(words, each, result) : '?'}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="rc-stage" ref={stage}>
+        <Chapter
+          key={id}
+          {...{ id, result, locale, attempt }}
+          fresh={!seen.includes(id)}
+          takesFocus={chosen.current}
+          foot={
+            <>
+              <button type="button" className="rc-next" onClick={() => open(next ?? ids[0]!)}>
+                {next ? t(`reality.chapter.${next}`) : t('reality.once')} {next && <span aria-hidden="true">→</span>}
+              </button>
+              <span>{t('reality.nr', { n: at + 1, all: ids.length })}</span>
+              {(at === 0 || !next) && check.more && <GetAll more={check.more} locale={locale} />}
+            </>
+          }
+        />
+      </div>
+    </div>
   )
-}
-
-/** spec: REAL-002.S5 */
-function show(t: TFunction, locale: string, { name }: RealityNumber, value: number): string {
-  if (!isDuration(name)) return wholeNumber(locale, value)
-  const parts = durationParts(value).map(([unit, amount]) => t(`reality.${unit}`, count(locale, amount)))
-  return parts.join(' ') || t('reality.minutes.none')
-}
-
-/** spec: REAL-003 */
-function joke(t: TFunction, locale: string, number: RealityNumber, at: number): string {
-  const compared: Record<string, string> = {}
-  for (const [gap, value] of Object.entries(comparisonsOf(number.name, number.sum))) compared[gap] = wholeNumber(locale, value)
-  return t(sentenceOf(number, at), compared)
 }

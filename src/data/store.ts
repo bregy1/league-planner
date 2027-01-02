@@ -883,7 +883,7 @@ function createStore(sqlite: Database.Database): Store {
     preparation: createPreparationStore(db, (change) => writeFor([], change), renamed),
     entries: createEntryStore(db, (change) => writeFor([], change), () => (lastCourses = undefined), renamed),
     laneLeads: createLaneStore(db, (change) => writeFor([], change)),
-    reality: createRealityStore(db, (change) => writeFor([], change)),
+    reality: createRealityStore(db, (change) => writeFor([], change), championNames),
     details: createGameStore(db, MAX_TRIES),
     strengths,
     tournament: createTournamentStore(db, MAX_TRIES),

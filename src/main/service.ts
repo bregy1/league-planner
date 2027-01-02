@@ -435,7 +435,7 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     },
 
     /** spec: ACC-017 */
-    loadNormals: async (of?: ProfileChoice | null) => normalLoad.load(await tickedOf(of)),
+    loadNormals: async (of?: ProfileChoice | null, all = false) => normalLoad.load(await tickedOf(of), all),
     stopNormals: async (of?: ProfileChoice | null) => normalLoad.cancel(await tickedOf(of)),
 
     /** spec: STAT-030.S2, STAT-030.S3 */

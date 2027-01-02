@@ -424,3 +424,4 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-458 | A day and an hour follow the clock of the PC, a day ends at midnight, and the night shift is midnight to 5:00 | That is how one remembers it | Small |
 | A-459 | Which chapters were opened is forgotten when the app is closed | The surprise may come back | Small |
 | A-460 | Tournament games, Clash and Ranked 5s are one group of the reality check, "Team games" | Each alone is small, and they are the games one plays with the own team | Small |
+| A-461 | The time spent dead counts without Arena | Measured: in Arena Riot's number is on average about four fifths of the game and often longer than it, up to three and a half times. In every other mode it never passes the length of a game | None |

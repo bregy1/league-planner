@@ -12,6 +12,8 @@ import type { TeamLoad } from './teamLoad'
 const DAY = 24 * 60 * 60 * 1000
 /** spec: ACC-017 — so many games of each account with one click. */
 const NORMALS = 100
+/** More than Riot has of anybody. spec: ACC-017.S7 */
+const ALL = 100_000
 /** Like in the own update: so many faults in a row mean that Riot as a whole is not working. */
 const MAX_FAULTS = 4
 
@@ -83,7 +85,7 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
   }
 
   /** Puts those of its newest normals on the list that are missing. The queue of a match is only known when it is loaded. */
-  async function list({ id, region, puuid, normalsWanted }: AccountRow, signal: AbortSignal): Promise<void> {
+  async function list({ id, region, puuid, normalsWanted, normalsEnd }: AccountRow, signal: AbortSignal): Promise<void> {
     const { normals, others } = await store.normalIds(id)
     const ranked = new Set<string>()
     const fresh: string[] = []
@@ -99,7 +101,9 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
       }
       const found = page.filter((matchId) => normals.has(matchId) || (!others.has(matchId) && !ranked.has(matchId)))
       fresh.push(...found.slice(0, missing).filter((matchId) => !normals.has(matchId)))
-      end = page.length < LIST_SIZE && found.length <= missing
+      // Listed to the end before: whatever is older than a page without anything new is known as well. spec: ACC-017.S8
+      const isKnown = normalsEnd && page.every((matchId) => normals.has(matchId) || others.has(matchId) || ranked.has(matchId))
+      end = (page.length < LIST_SIZE && found.length <= missing) || isKnown
       missing -= found.length
     }
     // Stopped or deleted in the meantime.
@@ -217,13 +221,13 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
     /** Goes on with what is left, and looks for new normals of the accounts that were updated. */
     start,
 
-    /** The player asks for the newest normals of these accounts, for more of them, or tries again. spec: ACC-017.S1, ACC-017.S4 */
-    async load(accounts: AccountRow[]): Promise<void> {
+    /** The player asks for the newest normals of these accounts, for more or all of them, or tries again. spec: ACC-017.S1, ACC-017.S4, ACC-017.S7 */
+    async load(accounts: AccountRow[], all = false): Promise<void> {
       const amounts = await amountsOf(accounts)
       for (const account of loadable(accounts)) {
         const amount = amounts.get(account.id)!
-        if (isLeft(account, amount) || !hasMore(account)) continue
-        const normalsWanted = account.normalsWanted === 0 ? NORMALS : Math.max(account.normalsWanted, amount.stored) + NORMALS
+        if (all ? account.normalsWanted === ALL || !hasMore(account) : isLeft(account, amount) || !hasMore(account)) continue
+        const normalsWanted = all ? ALL : account.normalsWanted === 0 ? NORMALS : Math.max(account.normalsWanted, amount.stored) + NORMALS
         await store.changeAccount(account.id, { normalsWanted, normalsEnd: false }, clock.now())
       }
       start()
@@ -244,9 +248,10 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
       const asked = accounts.some(({ normalsWanted }) => normalsWanted > 0)
       const left = accounts.some((account) => isLeft(account, amounts.get(account.id)!))
       const hasKey = riot.canAsk()
+      const listing = accounts.some((account) => account.normalsWanted === ALL && !account.normalsEnd)
       const expectedOf = (account: AccountRow) => {
         const { stored, open } = amounts.get(account.id)!
-        return isShort(account, { stored, open }) ? account.normalsWanted : stored + open
+        return isShort(account, { stored, open }) && account.normalsWanted < ALL ? account.normalsWanted : stored + open
       }
       const sum = (of: (account: AccountRow) => number) => accounts.reduce((all, account) => all + of(account), 0)
       /** How long so many games of each account take. Servers of different parts of the world are asked at the same time. */
@@ -268,7 +273,8 @@ export function createNormalLoad({ store, riot, sync, teamLoad, clock, changed }
         hasKey,
         loaded: sum(({ id }) => amounts.get(id)!.stored),
         expected: sum(expectedOf),
-        doneAt: loading && !waiting ? clock.now() + time((account) => expectedOf(account) - amounts.get(account.id)!.stored) : null,
+        listing: loading && listing,
+        doneAt: loading && !waiting && !listing ? clock.now() + time((account) => expectedOf(account) - amounts.get(account.id)!.stored) : null,
         next: sum(next) > 0 ? { games: sum(next), ms: time(next) } : null,
       }
     },

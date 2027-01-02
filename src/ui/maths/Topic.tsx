@@ -12,6 +12,7 @@ import { PULL } from '../../core/pool'
 import { OWN_WEIGHT } from '../../core/laneCounters'
 import { AGAINST, gamesFor, MOST_POINTS, STRENGTH_RULE } from '../../core/strengths'
 import { SYNERGY_HALF } from '../../core/synergy'
+import { POINTS_A_GAME } from '../../core/reality'
 import { CARRY, ENOUGH as GAMES_ENOUGH, SPLIT } from '../../core/tournament'
 import { Portrait } from '../Champion'
 import { decimal, wholeNumber } from '../time'
@@ -79,9 +80,15 @@ const FORMULAS: Record<Id, string[][]> = {
     ['alone', '+', 'turrets', '=', 'split'],
     ['damage', '=', 'carry'],
   ],
+  reality: [
+    ['lengths', '=', 'time'],
+    ['time', '÷', 'games', '=', 'average'],
+    ['points', '÷', 'each', '=', 'guessed'],
+    ['guessed', '×', 'average', '=', 'life'],
+  ],
 }
 /** How many things each topic does not know. */
-export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, gaps: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 5, game: 6, tournament: 5 }
+export const UNKNOWNS: Record<Id, number> = { pool: 3, counters: 5, blind: 4, gaps: 4, bans: 4, pick: 4, lanes: 4, synergies: 4, strengths: 5, game: 6, tournament: 5, reality: 5 }
 /** The mark stands beside the word, so that the colour is never alone. spec: SET-019.S3 */
 const MARKS: Record<Sure, string> = { measured: '●', study: '◐', judgement: '◇' }
 
@@ -112,7 +119,7 @@ const values = (t: TFunction, locale: string, all: Record<string, Num>) => Objec
 export function Topic({ topic, locale, attempt }: { topic: Id; locale: string; attempt: string }) {
   const { t } = useTranslation()
   const { champion, steps } = EXAMPLES[topic]()
-  const inFormula = { pull: wholeNumber(locale, PULL), luck: wholeNumber(locale, LUCK), pool: POOL, needed: decimal(locale, AHEAD, 1), strong: STRONG.winRate, public: wholeNumber(locale, PULL_PUBLIC), worth: WORTH_A_BAN, numbers: INTO_NUMBERS, lane: LANE_PULL.won, ownLanes: OWN_WEIGHT, half: wholeNumber(locale, SYNERGY_HALF), enough: STRENGTH_RULE.games, solo: gamesFor('soloKills'), distance: decimal(locale, STRENGTH_RULE.distance, 2), most: MOST_POINTS, met: AGAINST.pull, answer: decimal(locale, ANSWER, 1, true), damage: DAMAGE_WORTH, label: decimal(locale, TYPICAL.worth, 1), times: decimal(locale, TYPICAL.times, 1), games: GAME_USUAL.games, from: GAME_USUAL.from, usualAlone: SPLIT.alone, usualTurrets: SPLIT.turrets, carry: CARRY.above, few: GAMES_ENOUGH }
+  const inFormula = { pull: wholeNumber(locale, PULL), luck: wholeNumber(locale, LUCK), pool: POOL, needed: decimal(locale, AHEAD, 1), strong: STRONG.winRate, public: wholeNumber(locale, PULL_PUBLIC), worth: WORTH_A_BAN, numbers: INTO_NUMBERS, lane: LANE_PULL.won, ownLanes: OWN_WEIGHT, half: wholeNumber(locale, SYNERGY_HALF), enough: STRENGTH_RULE.games, solo: gamesFor('soloKills'), distance: decimal(locale, STRENGTH_RULE.distance, 2), most: MOST_POINTS, met: AGAINST.pull, answer: decimal(locale, ANSWER, 1, true), damage: DAMAGE_WORTH, label: decimal(locale, TYPICAL.worth, 1), times: decimal(locale, TYPICAL.times, 1), games: GAME_USUAL.games, from: GAME_USUAL.from, usualAlone: SPLIT.alone, usualTurrets: SPLIT.turrets, carry: CARRY.above, few: GAMES_ENOUGH, perGame: wholeNumber(locale, POINTS_A_GAME) }
   const unknown = Array.from({ length: UNKNOWNS[topic] }, (_, i) => i + 1)
   const byMaths = { points: BY_MATHS.points, luck: wholeNumber(locale, BY_MATHS.luck), highest: decimal(locale, BY_MATHS.highest, 2) }
   const follow = topic === 'counters' ? ['points'] : topic === 'blind' ? ['points', 'luck', 'highest'] : []

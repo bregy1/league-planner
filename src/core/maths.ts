@@ -14,6 +14,7 @@ import type { Role } from './match'
 import { leadOver } from './minutes'
 import { LEAD, leadIn } from './lanesOfGame'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
+import { comparisonsOf, createSums, NIGHT, OFTEN, POINTS_A_GAME, resultOf, SWORD, WORTH_A_GUESS, type PlayMode } from './reality'
 import { Z, type Game } from './stats'
 import { STATEMENT_RULE } from './statements'
 import { AGAINST, compareWithOpponents, gamesFor, LATELY, MOST_POINTS, opponentsMet, rounded, STRENGTH_RULE, STRENGTHS, USUAL_PART, workOnFirst, type LaneGame, type Measured } from './strengths'
@@ -23,7 +24,7 @@ import { CARRY, DECIDES, ENOUGH as GAMES_ENOUGH, HABIT, LENGTH, PALE, percent as
 import { ENOUGH, FEW, TIE, type Champion } from './types'
 import { CAN_CARRY, DRAKES, FIRST_DRAKE, LANES_WON } from './winCondition'
 
-export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'tournament'] as const
+export const TOPICS = ['pool', 'counters', 'blind', 'gaps', 'bans', 'pick', 'lanes', 'synergies', 'strengths', 'game', 'tournament', 'reality'] as const
 export type Topic = (typeof TOPICS)[number]
 
 /**
@@ -557,7 +558,34 @@ function tournamentGames(): Example {
   }
 }
 
-export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, tournament: tournamentGames }
+/** 120 ranked games and 80 of ARAM, and mastery points from many more. */
+function realityCheck(): Example {
+  const sums = createSums()
+  const play = (mode: PlayMode, games: number, seconds: number) => {
+    for (let i = 0; i < games; i++) sums.add({ id: `${mode}-${i}`, mode, startedAt: NOW - i * DAY, seconds, people: [], players: [{ account: 'example', champion: AHRI, win: true, gold: 10_500 }] })
+  }
+  play('solo', 120, 1_800)
+  play('aram', 80, 1_200)
+  const { games, modes, life, numbers } = resultOf(sums.result(NOW, { example: 600_000 })!, ['example'])!
+  const sum = (name: 'time' | 'gold') => numbers.find((each) => each.name === name)!.sum
+  const [solo, aram] = modes
+  const hours = (seconds: number) => one(seconds / 3_600)
+  const average = one(sum('time') / games / 60)
+  return {
+    champion: AHRI,
+    steps: [
+      step('time', { ranked: int(solo!.games), rankedHours: hours(solo!.seconds), aram: int(aram!.games), aramHours: hours(aram!.seconds) }, hours(sum('time'))),
+      step('average', { hours: hours(sum('time')), games: int(games) }, average),
+      step('games', { points: int(life!.points), each: int(POINTS_A_GAME) }, int(life!.games)),
+      step('life', { games: int(life!.games), minutes: average }, hours(life!.seconds)),
+      step('days', { hours: hours(life!.seconds) }, one(life!.seconds / 86_400)),
+      step('share', { hours: hours(sum('time')), all: hours(life!.seconds) }, chance(sum('time') / life!.seconds)),
+      step('swords', { gold: int(sum('gold')), price: int(SWORD) }, int(comparisonsOf('gold', sum('gold')).swords!)),
+    ],
+  }
+}
+
+export const EXAMPLES: Record<Topic, () => Example> = { pool, counters, blind, gaps, bans, pick, lanes, synergies, strengths: ownStrengths, game: oneGame, tournament: tournamentGames, reality: realityCheck }
 
 /** measured: tested with stored matches. study: from a study, ours or another. judgement: chosen. */
 export type Sure = 'measured' | 'study' | 'judgement'
@@ -686,6 +714,13 @@ export const FIXED: Record<Topic, Fixed[]> = {
     fix('tnAlone', 'measured', shares(Object.values(USUAL_SHARES.alone))),
     fix('tnSplit', 'judgement', { a: int(SPLIT.alone), b: int(SPLIT.turrets) }),
     fix('tnCarry', 'judgement', { a: int(CARRY.above), b: int(CARRY.often), c: int(CARRY.seldom) }),
+  ],
+  reality: [
+    fix('rcPoints', 'study', { a: int(POINTS_A_GAME) }),
+    fix('rcGuess', 'judgement', { a: int(Math.round(100 * (WORTH_A_GUESS - 1))) }),
+    fix('rcNight', 'judgement', { a: int(NIGHT) }),
+    fix('rcOften', 'judgement', { a: int(OFTEN) }),
+    fix('rcSword', 'judgement', { a: int(SWORD) }),
   ],
 }
 

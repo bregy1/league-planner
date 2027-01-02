@@ -1,100 +1,649 @@
-/* SCR-reality. The one page that may smile, in the same plain boxes as all others. spec: REAL */
-.reality {
-  display: grid;
-  gap: 14px;
+/* SCR-reality, after spec/design/mockups/reality-check.html. Its names begin with "rc". Nothing here is red, and nothing judges. spec: REAL */
+[data-page='reality'] {
+  /* One colour for each mode, apart from each other for everybody. */
+  --rc-solo: #199e70;
+  --rc-flex: #8f7df0;
+  --rc-team: #c98500;
+  --rc-normal: #3987e5;
+  --rc-aram: #d55181;
+  --rc-arena: #86a51c;
+  --rc-other: #6c7788;
+  --rc-stage: #0c0f15;
+  --rc-off: #151a22;
 }
-/* The eye-catcher: a large number, and the hourglass in place of a champion. */
-.reality .life {
-  position: relative;
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: 4px;
-  min-height: 240px;
-  margin: -14px -14px 0;
-  padding: 18px 14px 16px;
-  overflow: hidden;
-  background: #0b0d18;
-}
-.life > :not(.symbol, .said) {
-  position: relative;
-}
-.life > .symbol {
-  position: absolute;
-  top: 50%;
-  right: 40px;
-  width: 230px;
-  height: 230px;
-  color: var(--page-ground);
-  stroke-width: 1;
-  transform: translateY(-50%) rotate(14deg);
-}
-.life h2 {
-  font-size: 16px;
-  font-weight: 500;
-  color: #d4dae2;
-}
-.life .question {
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--ink);
-}
-.life .total {
-  font: 600 60px/1.05 'IBM Plex Sans', sans-serif;
-  letter-spacing: -0.02em;
-}
-.life .joke {
-  margin: 4px 0 6px;
-  font-size: 15px;
-  color: var(--page);
-}
-.life .hint,
-.life .what {
-  max-width: 78ch;
-  color: #c3cad4;
-}
-.life .work {
+
+/* The button, how far it is, and what is new. */
+.rc-work {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  margin-top: 10px;
+  gap: 4px 12px;
 }
-.life button[aria-disabled='true'] {
+.bar .rc-work {
+  margin-inline-start: auto;
+}
+.rc-work label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rc-work button[aria-disabled='true'] {
   cursor: default;
   color: var(--ink-dim);
   background: var(--raise);
   border-color: var(--line-strong);
 }
-.life label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.life progress {
-  width: 200px;
+:is(.rc-work, .rc-more) progress {
+  width: 150px;
   height: 8px;
   overflow: hidden;
   appearance: none;
   border-radius: 2px;
 }
-.life progress::-webkit-progress-bar {
+:is(.rc-work, .rc-more) progress::-webkit-progress-bar {
   background: var(--raise);
 }
-.life progress::-webkit-progress-value {
+:is(.rc-work, .rc-more) progress::-webkit-progress-value {
   background: var(--page);
 }
-.reality .flush {
-  --head: #3b4d1c;
+
+/* Before the first click: a large hourglass and a promise. */
+.rc-before {
+  position: relative;
+  flex: 1 0 auto;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 12px;
+  min-height: 320px;
+  margin: -14px;
+  padding: 20px 40px;
+  overflow: hidden;
+  background: radial-gradient(900px 480px at 82% 20%, color-mix(in srgb, var(--page) 16%, transparent), transparent 70%), var(--rc-stage);
 }
+.rc-before > :not(.symbol) {
+  position: relative;
+}
+.rc-before > .symbol {
+  position: absolute;
+  top: 50%;
+  right: 5%;
+  width: min(44vh, 30vw);
+  height: min(44vh, 30vw);
+  color: var(--page-ground);
+  stroke-width: 1;
+  transform: translateY(-50%) rotate(14deg);
+}
+.rc-before h2 {
+  max-width: 14ch;
+  font-size: clamp(38px, 6.4vw, 76px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.rc-before p {
+  max-width: 58ch;
+  font-size: 15px;
+  color: #c3cad4;
+}
+.rc-before .rc-work button {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+
+/* It fills the page, so that the way to the next chapter is always there. spec: REAL-005.S7 */
+.rc-book {
+  flex: 1 0 340px;
+  height: 0;
+  min-height: 340px;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  margin: -14px;
+}
+.rc-book > nav {
+  padding: 10px 8px;
+  overflow: auto;
+  border-inline-end: 1px solid var(--line);
+}
+.rc-book > nav ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rc-book > nav button {
+  display: grid;
+  width: 100%;
+  height: auto;
+  padding: 5px 10px;
+  line-height: 1.35;
+  text-align: start;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+}
+.rc-book > nav button:hover {
+  background: var(--raise);
+}
+.rc-book > nav b {
+  font-weight: 500;
+}
+.rc-book > nav .mono {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  color: var(--ink-mute);
+}
+.rc-book > nav [aria-current] {
+  color: var(--ink);
+  background: var(--page-ground);
+  box-shadow: inset 3px 0 var(--page);
+}
+.rc-book > nav [aria-current] .mono {
+  color: var(--page);
+}
+
+.rc-stage {
+  min-width: 0;
+  overflow: auto;
+  background: var(--rc-stage);
+  container: stage / size;
+}
+.rc-chapter {
+  --glow: var(--page);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100%;
+  padding: 22px 34px 0;
+  background: radial-gradient(1100px 520px at 78% -8%, color-mix(in srgb, var(--glow) 20%, transparent), transparent 70%);
+}
+.rc-chapter[data-chapter='time'] {
+  --glow: #199e70;
+}
+.rc-chapter[data-chapter='champions'] {
+  --glow: #d55181;
+}
+.rc-chapter:is([data-chapter='kills'], [data-chapter='gold']) {
+  --glow: #c98500;
+}
+.rc-chapter[data-chapter='people'] {
+  --glow: #8f7df0;
+}
+.rc-chapter:is([data-chapter='hour'], [data-chapter='best']) {
+  --glow: #3987e5;
+}
+.rc-chapter > * {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.rc-kicker {
+  font-size: 16px;
+  color: #c3cad4;
+}
+.rc-chapter h2 {
+  font-size: clamp(44px, min(15cqh, 10.5cqw), 150px);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  outline: none;
+}
+.rc-chapter h2 small {
+  font-size: 0.42em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink-dim);
+}
+.rc-chapter header .joke {
+  margin-top: 6px;
+  font-size: 18px;
+  color: var(--page);
+  text-wrap: balance;
+}
+.rc-caption {
+  font-size: 14px;
+  color: #c3cad4;
+  text-wrap: pretty;
+}
+.rc-caption b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.rc-figure {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+.rc-canvas {
+  position: relative;
+  flex: 1;
+  min-height: clamp(150px, 34cqh, 420px);
+}
+.rc-canvas > svg:not(.rc-mountain) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rc-split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
+  gap: 36px;
+}
+.rc-aside {
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.rc-chapter > footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: auto;
+  padding: 10px 0 12px;
+  color: var(--ink-dim);
+  background: var(--rc-stage);
+  border-top: 1px solid var(--line);
+}
+button.rc-next {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #11170a;
+  background: var(--page);
+  border-color: var(--page);
+}
+.rc-more {
+  display: flex;
+  flex: 1 1 380px;
+  align-items: center;
+  justify-content: end;
+  gap: 12px;
+}
+
+/* A few further numbers: the number first, and what it is below. */
+.rc-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+.rc-facts > div {
+  display: grid;
+  align-content: start;
+  max-width: 290px;
+}
+.rc-facts dd {
+  order: -1;
+  margin: 0;
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.rc-facts dt {
+  font-size: 14px;
+  color: #c3cad4;
+  text-wrap: pretty;
+}
+.rc-aside .rc-facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rc-facts[data-loud] dd {
+  font-size: 64px;
+  line-height: 1;
+  color: var(--page);
+}
+
+.rc-modes {
+  display: grid;
+  grid-template-columns: 12px 1fr auto auto;
+  gap: 0 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rc-modes li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rc-modes i {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+.rc-modes b {
+  font-size: 15px;
+  font-weight: 500;
+}
+/* The list takes what it needs, and the squares the rest. */
+.rc-split:has(.rc-modes) {
+  grid-template-columns: minmax(0, 1fr) fit-content(340px);
+}
+.rc-modes :is(b, .mono) {
+  white-space: nowrap;
+}
+.rc-modes .mono {
+  text-align: end;
+}
+.rc-modes .mono:last-child {
+  color: var(--ink-dim);
+}
+.rc-modes .mono:nth-child(3) {
+  font-size: 15px;
+}
+
+/* Champions behind a text. */
+.rc-art {
+  position: absolute;
+  inset: 0;
+  background: #1d232d;
+}
+.rc-art .artwork {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-position: 50% 18%;
+  mask: none;
+}
+.rc-on {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  padding: 24px 10px 7px;
+  text-align: start;
+  background: linear-gradient(transparent, rgb(5 6 10 / 0.9) 55%);
+}
+.rc-on > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rc-on b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.rc-on .mono {
+  font-size: 13px;
+  color: var(--page);
+}
+:is(.rc-map, .rc-pentas, .rc-cards) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rc-map {
+  position: absolute;
+  inset: 0;
+}
+.rc-map li {
+  container-type: size;
+  position: absolute;
+  overflow: hidden;
+  border: 2px solid var(--rc-stage);
+  border-radius: 6px;
+}
+
+/* What fits into a small one. */
+@container (max-width: 120px) {
+  .rc-map .rc-on {
+    padding-inline: 6px;
+  }
+  .rc-map .rc-on > * {
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.rc-pyramid {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+}
+.rc-pentas {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.rc-pentas li {
+  position: relative;
+  flex: 0 1 150px;
+  height: clamp(70px, 17cqh, 150px);
+  overflow: hidden;
+  border-radius: 6px;
+}
+.rc-empty {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: min(280px, 100%);
+  height: clamp(60px, 14cqh, 110px);
+  padding: 8px;
+  font-size: 15px;
+  text-align: center;
+  color: var(--page);
+  border: 2px dashed color-mix(in srgb, var(--page) 60%, transparent);
+  border-radius: 6px;
+}
+.rc-pyramid ol {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rc-pyramid ol li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: var(--w);
+  min-height: clamp(36px, 7.4cqh, 70px);
+  font-size: 15px;
+  border-radius: 6px;
+}
+.rc-pyramid ol b {
+  font-size: 26px;
+  font-weight: 600;
+}
+/* From the widest step at the bottom to the highest one. */
+.rc-pyramid [data-step='1'] {
+  background: #33421f;
+}
+.rc-pyramid [data-step='2'] {
+  background: #4b6229;
+}
+.rc-pyramid [data-step='3'] {
+  color: #11170a;
+  background: #7f9f45;
+}
+.rc-pyramid [data-step='4'] {
+  color: #11170a;
+  background: var(--page);
+}
+
+.rc-keys {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rc-keys li {
+  position: relative;
+  flex: 1 1 0;
+  max-width: min(168px, 38cqh);
+  aspect-ratio: 0.86;
+  overflow: hidden;
+  background: #161b24;
+  border: 2px solid #3c4656;
+  border-bottom-width: 9px;
+  border-radius: 14px;
+}
+/* The spells stand apart, as on the keyboard of the game. */
+.rc-keys li[data-key='r'] + li {
+  margin-inline-start: 18px;
+}
+.rc-keys li::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--h);
+  background: #5c7433;
+}
+.rc-keys b {
+  position: absolute;
+  top: 6px;
+  inset-inline-start: 12px;
+  font-size: clamp(26px, 6.6cqh, 46px);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.rc-keys .mono {
+  position: absolute;
+  bottom: 8px;
+  inset-inline-start: 12px;
+  font-size: 15px;
+}
+
+/* To scale: the ground is the lower edge. */
+.rc-tower {
+  border-bottom: 2px solid #3a4454;
+}
+.rc-tower > * {
+  position: absolute;
+}
+.rc-mountain {
+  bottom: 0;
+  left: 4%;
+  width: 24%;
+  fill: #2a3442;
+}
+.rc-mountain .rc-snow {
+  fill: #dfe6ee;
+}
+.rc-mark {
+  left: 0;
+  width: 59%;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: end;
+  white-space: nowrap;
+  color: #c3cad4;
+  border-bottom: 1px dashed #5a6779;
+}
+.rc-blade {
+  bottom: 0;
+  left: 61%;
+  display: flex;
+  align-items: end;
+  width: 30px;
+  height: 100%;
+  overflow: hidden;
+}
+/* A blade with its point up. */
+.rc-blade i {
+  width: 100%;
+  background: linear-gradient(90deg, #7f9f45, var(--page) 45%, #d5f09a 50%, var(--page) 55%, #7f9f45);
+  clip-path: polygon(50% 0, 78% 22px, 78% 100%, 22% 100%, 22% 22px);
+}
+.rc-height {
+  left: calc(61% + 42px);
+  display: grid;
+  max-width: calc(39% - 42px);
+  font-size: 14px;
+  color: #c3cad4;
+  transform: translateY(50%);
+}
+.rc-height b {
+  font-size: clamp(18px, 2.7cqw, 28px);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.rc-canvas text {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--page);
+}
+.rc-canvas text.rc-faint {
+  fill: #3a4454;
+}
+
+.rc-week {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 4px;
+  max-height: 460px;
+}
+.rc-week > div {
+  display: grid;
+  grid-template-columns: 92px repeat(var(--parts), minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+.rc-week span {
+  font-size: 14px;
+  color: #c3cad4;
+}
+.rc-week i {
+  height: 100%;
+  background: color-mix(in srgb, var(--page) var(--k), var(--rc-off));
+  border-radius: 4px;
+}
+.rc-week i[data-most] {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.rc-week small {
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink-dim);
+}
+/* Wider than its hour. */
+.rc-week[style*='--parts: 24'] small {
+  width: 0;
+  justify-self: center;
+  display: flex;
+  justify-content: center;
+}
+
 /* The number stands before its name, as one would say it. */
-.reality dl {
+.rc-everything {
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr);
   margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
-.reality dl > div {
+.rc-everything > div {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
@@ -103,47 +652,235 @@
   column-gap: 14px;
   padding: 6px 14px;
 }
-.reality dl > div + div {
+.rc-everything > div + div {
   border-top: 1px solid var(--line);
 }
-.reality dd {
+.rc-everything dd {
   margin: 0;
 }
-.reality dt {
+.rc-everything dt {
   grid-area: name;
 }
-.reality .sum {
+.rc-everything .sum {
   grid-area: sum;
   font: 500 15px 'IBM Plex Mono', monospace;
   text-align: end;
 }
-.reality .most {
+.rc-everything .most {
   grid-area: most;
   font-size: 12px;
   color: var(--ink-mute);
 }
-.reality .most span {
+.rc-everything .most span {
   display: block;
 }
-.reality dl .joke {
+.rc-everything .joke {
   grid-area: joke;
   padding-inline-start: 10px;
   /* Between the text and the colour of the page. */
   color: #cfdcb0;
 }
-@media (max-width: 1180px) {
-  /* Cut off by the window rather than behind the text. */
-  .life > .symbol {
-    right: -50px;
+
+.rc-cards {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(150px, 1fr);
+  gap: 12px;
+}
+.rc-cards li {
+  display: grid;
+}
+/* The seven of them fill the rows. */
+.rc-cards li:first-child {
+  grid-column: span 2;
+}
+.rc-cards :is(button, div) {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.rc-cards button:hover {
+  border-color: var(--page);
+}
+.rc-cards .rc-on {
+  padding: 40px 14px 12px;
+}
+.rc-cards .rc-on > * {
+  white-space: normal;
+}
+.rc-cards b {
+  font-size: 34px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.rc-cards .rc-on > span {
+  font-size: 14px;
+}
+.rc-cards small {
+  font-size: 13px;
+  color: #c3cad4;
+}
+
+/* Everything builds itself up once. spec: REAL-005.S4 */
+@keyframes rc-late {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
-  .life .hint,
-  .life .what {
-    max-width: 62ch;
+}
+@keyframes rc-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
   }
-  .reality dl {
+}
+@keyframes rc-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes rc-fill {
+  from {
+    height: 0;
+  }
+}
+@keyframes rc-climb {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes rc-light {
+  from {
+    opacity: 0.25;
+  }
+}
+@keyframes rc-zoom {
+  from {
+    transform: scale(var(--zoom));
+  }
+}
+[data-fresh] {
+  header .joke {
+    animation: rc-late 0.5s 0.9s both;
+  }
+  .rc-reveal {
+    animation: rc-reveal 1.3s ease-out both;
+  }
+  .rc-map li,
+  .rc-cards li {
+    animation: rc-pop 0.45s calc(var(--n) * 90ms) both;
+  }
+  .rc-pyramid ol li {
+    animation: rc-late 0.4s calc(var(--n) * 220ms) both;
+  }
+  .rc-pentas,
+  .rc-empty {
+    animation: rc-pop 0.5s 1.2s both;
+  }
+  .rc-keys li::before {
+    animation: rc-fill 1s ease-out both;
+  }
+  .rc-week i {
+    animation: rc-pop 0.3s calc(var(--n) * 22ms) both;
+  }
+  .rc-blade i {
+    animation: rc-climb 2s linear both;
+  }
+  /* Each one when the point passes it. */
+  .rc-mark {
+    animation: rc-light 0.3s calc(var(--at) * 2s) both;
+  }
+  .rc-height {
+    animation: rc-light 0.4s 2s both;
+  }
+  /* spec: REAL-011.S4 */
+  .rc-zoom {
+    transform-origin: 0 50%;
+    animation: rc-zoom 2.4s 0.8s ease-in-out both;
+  }
+  &[data-chapter='life'] :is(header .joke, .rc-caption, .rc-facts) {
+    animation: rc-late 0.6s 3.6s both;
+  }
+}
+.rc-canvas:has(> .rc-zoom) {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-fresh] * {
+    animation: none !important;
+  }
+  .rc-keys li::before {
+    animation: none !important;
+  }
+}
+
+/* The chapters as numbers above, in a narrow window. spec: REAL-005.S1 */
+@media (max-width: 1100px) {
+  .rc-book {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .rc-book > nav {
+    padding: 6px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .rc-book > nav ol {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .rc-book > nav button {
+    display: block;
+    min-width: 30px;
+    padding: 3px 8px;
+    text-align: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+  }
+  .rc-book > nav button::before {
+    content: attr(data-nr);
+  }
+  .rc-book > nav [aria-current]::before {
+    content: attr(data-nr) ' · ';
+  }
+  .rc-book > nav [aria-current] {
+    box-shadow: none;
+    border-color: var(--page);
+  }
+  /* Still there for a screen reader. */
+  .rc-book > nav button:not([aria-current]) b,
+  .rc-book > nav .mono {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rc-chapter {
+    gap: 12px;
+    padding: 14px 20px 0;
+  }
+  .rc-split {
+    gap: 24px;
+  }
+  .rc-split:not(:has(.rc-modes)) {
+    grid-template-columns: minmax(0, 1.5fr) minmax(250px, 1fr);
+  }
+  .rc-modes li {
+    padding: 4px 0;
+  }
+  .rc-everything {
     grid-template-columns: auto minmax(0, 200px) minmax(0, 1fr);
   }
-  .reality dl > div {
+  .rc-everything > div {
     grid-template-areas: 'sum name joke' '. most joke';
   }
 }

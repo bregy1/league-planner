@@ -412,7 +412,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Reached from:** the sidebar, both areas, heading "Library"; "Why a key?" at a field for the key
 - **Requirements:** SET-018, SET-019, SET-032
 - **States:**
-  - **default:** on the left the topics under two headings, "Tutorials" (Riot key, my own AI, where my data is, backup, shared team) and "Maths" (the nine of SCR-maths), one at a time; on the right the topic. A tutorial: the why as its first sentences, then at most five steps or facts, then a button to the place in the app
+  - **default:** on the left the topics under two headings, "Tutorials" (Riot key, my own AI, where my data is, backup, shared team) and "Maths" (the topics of SCR-maths), one at a time; on the right the topic. A tutorial: the why as its first sentences, then at most five steps or facts, then a button to the place in the app
   - **not in the app yet:** the topic says so at its head, in words
   - **opened from a field for the key:** the tutorial "Riot key" with "Back"
   - **offline, no account, no team:** same as default

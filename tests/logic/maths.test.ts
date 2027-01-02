@@ -193,6 +193,25 @@ it('@spec SET-018.S11 the tournament stats go from one lane to all of them, and 
   expect(out('carry')).toEqual([given('carry', 'all')])
 })
 
+it('@spec SET-018.S12 the reality check goes from the counted games to the guess, and names what is rough and what is left out', () => {
+  const steps = new Map(EXAMPLES.reality().steps.map((step) => [step.id, step]))
+  const given = (id: string, name: string) => Number(steps.get(id)!.in[name]!.v)
+  const out = (id: string) => Number(steps.get(id)!.out[0]!.v)
+  expect([...steps.keys()].slice(0, 4)).toEqual(['time', 'average', 'games', 'life'])
+  expect(out('time')).toBeCloseTo(given('time', 'rankedHours') + given('time', 'aramHours'), 8)
+  expect(out('average')).toBeCloseTo((60 * given('average', 'hours')) / given('average', 'games'), 8)
+  expect(out('games')).toBe(given('games', 'points') / given('games', 'each'))
+  expect(out('life')).toBeCloseTo((given('life', 'games') * given('life', 'minutes')) / 60, 2)
+  expect(out('days')).toBeCloseTo(out('life') / 24, 8)
+  expect(out('share')).toBeCloseTo(out('time') / out('life'), 8)
+  expect(out('swords')).toBe(given('swords', 'gold') / given('swords', 'price'))
+  for (const [files, rough, arena] of [[TEXTS.en, /rough/, /Arena.*left out/], [TEXTS.de, /grob/, /Arena.*fehlt/]] as const) {
+    const unknown = Object.entries(texts(files)).flatMap(([key, text]) => (key.startsWith('maths.reality.not.') ? [text] : []))
+    expect(unknown).toHaveLength(UNKNOWNS.reality)
+    for (const said of [rough, arena]) expect(unknown.some((text) => said.test(text))).toBe(true)
+  }
+})
+
 it('@spec SET-018.S8 the lanes say what was tested and did not hold, in both languages', () => {
   for (const files of [TEXTS.en, TEXTS.de]) {
     expect(texts(files)['maths.lanes.not.3']).toMatch(/49 (to|bis) 51/)
@@ -210,7 +229,7 @@ it('@spec SET-018.S10 one line of the topic "One game" says how the LP are worke
 })
 
 it('@spec SET-018.S5 the champions of the examples are real, the players and numbers are marked as invented in both languages', () => {
-  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Jinx'])
+  expect(TOPICS.map((topic) => EXAMPLES[topic]().champion.name)).toEqual(['Ahri', 'Ahri', 'Ahri', 'Ahri', 'Yasuo', 'Ahri', 'Darius', 'Jinx', 'Viktor', 'Viktor', 'Jinx', 'Ahri'])
   expect(texts(TEXTS.en)['maths.invented']).toContain('invented')
   expect(texts(TEXTS.de)['maths.invented']).toContain('erfunden')
 })

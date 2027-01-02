@@ -25,3 +25,17 @@ Taken over:
 9. Milder words where a joke could read as a judgement.
 
 Not taken over: the name of the person met most often. The page counts people, and only the own team is known by name; "You know who" is the joke.
+
+## Second round of the review
+
+1. **The zoom of the finale** starts with the squares one knows from the first chapter, and then moves away.
+2. **The question marks form one giant question mark** instead of a field of small ones.
+3. **The tower climbs,** and each landmark lights up as it is passed.
+4. **"Everything" is a receipt:** all numbers in one list, each with its sentence, "Paid in full. Thank you, come again."
+5. Champions as pictures whose area is their share of the hours, never as a strip.
+6. Sentences that counted something up as waste were written anew.
+
+## What the real data showed
+
+- **Time spent dead is wrong in Arena:** there Riot's number is often longer than the game itself. Counted in, it made more than half of the whole time on the grey screen. It is left out now (REAL-002.S9, A-461).
+- Working everything out takes some seconds for about 1,500 games; opening the page afterwards about 10 ms.

@@ -456,3 +456,57 @@ it('@spec STAT-034.S2 a normal that was on the list and counts after all is load
   expect((await world.overview()).games).toBe(2)
   expect(await normals()).toMatchObject({ state: 'offer', loaded: 0 })
 })
+
+it('@spec ACC-017.S7 REAL-012.S1 REAL-012.S3 loads all that Riot has with one click, after all lists were read', async () => {
+  const player = world.riot.player('Rowan')
+  play(player, 2)
+  play(player, 230, aram, 10 * MINUTE)
+  await world.add('Rowan#EUW')
+  expect(await normals()).toMatchObject({ state: 'offer', listing: false })
+  await world.service.loadNormals(undefined, true)
+  const first = await normals()
+  // How many there are is not known yet, so neither a number nor a time is said.
+  expect(first).toMatchObject({ state: 'loading', listing: true, loaded: 0, expected: 0, doneAt: null })
+  await world.idle()
+  expect(await normals()).toMatchObject({ state: 'done', listing: false, loaded: 230, expected: 230, next: null })
+})
+
+it('@spec ACC-017.S8 after all were listed once, an update reads the lists only as far as there is something new', async () => {
+  const player = world.riot.player('Rowan')
+  play(player, 2)
+  play(player, 230, aram, 10 * MINUTE)
+  await world.add('Rowan#EUW')
+  await world.service.loadNormals(undefined, true)
+  await world.idle()
+  const before = lists().length
+  world.pass(HOUR)
+  play(player, 3, aram)
+  await world.update()
+  await world.idle()
+  expect(await normals()).toMatchObject({ state: 'done', loaded: 233, next: null })
+  // Three pages have it all. The ranked list is read once by the update, and the two others once by each page.
+  expect(lists().length - before).toBeLessThanOrEqual(5)
+})
+
+it('@spec REAL-012.S2 stopped while all are loaded: what is there stays, and the rest is offered again', async () => {
+  const player = world.riot.player('Rowan')
+  play(player, 2)
+  play(player, 150, aram, 10 * MINUTE)
+  await world.add('Rowan#EUW')
+  world.riot.requests.length = 0
+  world.waiting = async () => {
+    if (asked().length < 30) return
+    world.waiting = undefined
+    await world.service.stopNormals()
+  }
+  await world.service.loadNormals(undefined, true)
+  await world.idle()
+  const stopped = await normals()
+  expect(stopped.state).toBe('done')
+  expect(stopped.loaded).toBeGreaterThanOrEqual(30)
+  expect(stopped.loaded).toBeLessThan(150)
+  expect(stopped.next).not.toBeNull()
+  await world.service.loadNormals(undefined, true)
+  await world.idle()
+  expect(await normals()).toMatchObject({ state: 'done', loaded: 150, next: null })
+})

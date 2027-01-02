@@ -301,7 +301,7 @@ export function App() {
             />
           </Activity>
         )}
-        {page === 'reality' && <Reality accounts={accounts} sync={sync} locale={locale} onAdd={add} />}
+        {page === 'reality' && <Reality accounts={accounts} sync={sync} status={status} locale={locale} onAdd={add} />}
         {isSolo && page === 'ai' && askAi}
         {isSolo && page === 'docs' && docs}
         {isSolo && page === 'about' && <About onOpen={choose} />}

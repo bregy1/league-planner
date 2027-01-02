@@ -1,6 +1,7 @@
 // Works out the reality check when the player asks for it. spec: REAL-001
 import { createSums, resultOf, type RealityCheck } from '../core/reality'
-import type { Store } from '../data/store'
+import type { NormalsState } from '../core/types'
+import type { AccountRow, Store } from '../data/store'
 import type { Clock } from '../sources/limiter'
 import { createLoadLog, logError } from './log'
 
@@ -11,12 +12,14 @@ const PAUSE = 10
 interface Parts {
   store: Store
   clock: Clock
+  /** What else Riot may have of these accounts. spec: REAL-012 */
+  more(accounts: AccountRow[]): Promise<NormalsState>
   changed(): void
   /** For the progress. It may skip some calls. */
   changedOften(): void
 }
 
-export function createReality({ store, clock, changed, changedOften }: Parts) {
+export function createReality({ store, clock, more, changed, changedOften }: Parts) {
   let working: RealityCheck['working'] = null
   let failed = false
   let run: Promise<void> | undefined
@@ -40,7 +43,7 @@ export function createReality({ store, clock, changed, changedOften }: Parts) {
       loadLog.count(games.length)
     }
     end.signal.throwIfAborted()
-    const result = sums.result(at)
+    const result = sums.result(at, await store.reality.mastery())
     failed = result === null
     if (result) await store.reality.save({ result, found: ids.length })
   }
@@ -63,6 +66,7 @@ export function createReality({ store, clock, changed, changedOften }: Parts) {
         result: last && resultOf(last.result, ticked.map(({ id }) => id)),
         working,
         failed,
+        more: ticked.length > 0 ? await more(ticked) : null,
       }
     },
     /** Returns as soon as it has begun. A second click while it runs changes nothing. */
