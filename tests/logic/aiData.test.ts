@@ -34,6 +34,7 @@ const course: Minutes = {
     times,
     players: players.map(({ number, side }) => ({ number, gold: times.map((_, i) => 500 + (side === 100 ? (i <= 10 ? 10 * i : -20 * (i - 10)) : 0)), xp: times.map(() => 0), cs: times.map(() => 0), level: times.map(() => 1) })),
   },
+  happened: { state: 'known', kills: [], taken: [] },
 }
 
 describe('the text about a game', () => {
@@ -161,7 +162,7 @@ describe('the review of a game', () => {
   })
 
   it('@spec ASK-010.S1 has what no table has as JSON, with the words of both teams', () => {
-    const more = { teams: [100, 200].map((side) => ({ side, bans: ['Lux'], objectives: { dragon: { count: side / 100, first: side === 200 } } })), kills: [{ at: 185_000, x: 7_400, y: 7_400, killer: 3, victim: 8, helpers: [] }] }
+    const more = { teams: [100, 200].map((side) => ({ side, bans: ['Lux'], objectives: { dragon: { count: side / 100, first: side === 200 } } })), kills: [{ at: 185_000, x: 7_400, y: 7_400, killer: 3, victim: 8, helpers: [] }], taken: [] }
     const jsonOf = (text: string) => JSON.parse(/MORE ABOUT THE GAME[^\n]*\n(\{[^]*?\})\n\n/.exec(text)![1]!) as Record<string, unknown>
     const mine = jsonOf(textOf(ofGame({}, { minutes: course, more })))
     expect(Object.keys(mine)).toEqual(['lanes', 'own lane by minute', 'objectives', 'bans', 'kills'])

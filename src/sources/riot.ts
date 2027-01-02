@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ROLES, type Course, type Kill, type Match, type RankQueue } from '../core/match'
+import { DRAKES, LANES_OF_TOWERS, ROLES, type Course, type Kill, type Match, type Objective, type RankQueue, type Taken } from '../core/match'
 import type { Standing, Standings } from '../core/live'
 import type { Ban } from '../core/results'
 import { regionOf, REGIONS, type Cluster, type RegionId } from '../core/regions'
@@ -115,6 +115,13 @@ const courseAnswer = z.object({
 })
 
 const events = z.array(z.looseObject({ type: z.string() }))
+/** Riot's own numbers of the two sides, and its players 1 to 5 and 6 to 10. */
+const [BLUE, RED] = [100, 200]
+const MONSTERS: Record<string, Objective> = { BARON_NASHOR: 'baron', DRAGON: 'dragon', RIFTHERALD: 'riftHerald', HORDE: 'horde' }
+const BUILDINGS: Record<string, Objective> = { TOWER_BUILDING: 'tower', INHIBITOR_BUILDING: 'inhibitor' }
+const named = z.string().optional().catch(undefined)
+const numbered = z.number().int().optional().catch(undefined)
+const takenEvent = z.object({ timestamp: amount, killerId: numbered, killerTeamId: numbered, teamId: numbered, monsterType: named, monsterSubType: named, buildingType: named, laneType: named })
 const killEvent = z.object({
   timestamp: amount,
   position: z.object({ x: z.number(), y: z.number() }),
@@ -192,7 +199,34 @@ export function readCourse(text: string): Course & { matchId: string } {
     }
   })
   const kills = readKills(info.frames.map((frame) => frame.events))
-  return { matchId: metadata.matchId, times: info.frames.map(({ timestamp }) => timestamp), players, ...(kills && { kills }) }
+  return { matchId: metadata.matchId, times: info.frames.map(({ timestamp }) => timestamp), players, ...(kills && { kills }), taken: readTaken(info.frames.map((frame) => frame.events)) }
+}
+
+/**
+ * Every objective in the order they fell. Null when one of them cannot be read, because then the numbers would be wrong. Kinds the
+ * app does not know are left out. spec: GAME-012.S2
+ */
+function readTaken(minutes: unknown[]): Taken[] | null {
+  const taken: Taken[] = []
+  for (const minute of minutes) {
+    const list = events.safeParse(minute)
+    if (!list.success) return null
+    for (const event of list.data) {
+      if (event.type !== 'ELITE_MONSTER_KILL' && event.type !== 'BUILDING_KILL') continue
+      const read = takenEvent.safeParse(event)
+      if (!read.success) return null
+      const { timestamp: at, killerId = 0, killerTeamId, teamId, monsterType = '', monsterSubType = '', buildingType = '', laneType = '' } = read.data
+      const isMonster = event.type === 'ELITE_MONSTER_KILL'
+      const what = isMonster ? MONSTERS[monsterType] : BUILDINGS[buildingType]
+      if (!what) continue
+      // A tower can fall to minions. Then only the team that lost it is known.
+      const side = killerId >= 1 && killerId <= 10 ? (killerId <= 5 ? BLUE : RED) : isMonster ? killerTeamId : teamId === BLUE ? RED : teamId === RED ? BLUE : undefined
+      if (side !== BLUE && side !== RED) return null
+      const kind = isMonster ? DRAKES.find((each) => what === 'dragon' && monsterSubType.startsWith(each)) : LANES_OF_TOWERS.find((each) => laneType.startsWith(each))
+      taken.push({ at, what, side, ...(kind && { kind }) })
+    }
+  }
+  return taken.sort((a, b) => a.at - b.at)
 }
 
 /** spec: ACC-018 — all of them or none: with some missing, every count would be wrong. */

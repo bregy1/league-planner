@@ -233,7 +233,10 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
 
   async function minutesOf(id: string): Promise<{ riotId: string; minutes: Minutes } | null> {
     const found = await store.details.minutes(id, (error) => logError('data', error))
-    return found?.minutes.state === 'open' && !riot.canAsk() ? { ...found, minutes: { state: 'noKey' } } : found
+    if (!found || riot.canAsk()) return found
+    const { minutes } = found
+    if (minutes.state === 'open') return { ...found, minutes: { state: 'noKey' } }
+    return minutes.state === 'stored' && minutes.happened.state === 'open' ? { ...found, minutes: { ...minutes, happened: { ...minutes.happened, state: 'noKey' } } } : found
   }
   /** One request for each match, also when its page was left and opened again meanwhile. */
   const askedMinutes = new Map<string, Promise<boolean>>()
@@ -512,16 +515,20 @@ export function createService({ store, keys, riot, sync, dataDragon, counterLoad
     /** Never asks Riot. Null when the game is not there any more. spec: GAME-005, GAME-006.S1 */
     getMinutes: async (id: string): Promise<Minutes | null> => (await minutesOf(id))?.minutes ?? null,
 
-    /** With one request, when they are not stored. spec: GAME-006 */
+    /** With one request, when they are not stored, or not with all that happened in them. spec: GAME-006 */
     async loadMinutes(id: string): Promise<Minutes | null> {
       const found = await minutesOf(id)
-      if (found?.minutes.state !== 'open') return found?.minutes ?? null
-      const { riotId } = found
+      if (!found) return null
+      const { riotId, minutes } = found
+      const isStored = minutes.state === 'stored'
+      if (minutes.state !== 'open' && !(isStored && minutes.happened.state === 'open')) return minutes
       const running = askedMinutes.get(riotId)
       const asking = running ?? askMinutes(riotId).finally(() => askedMinutes.delete(riotId))
       askedMinutes.set(riotId, asking)
       if (await asking) return (await minutesOf(id))?.minutes ?? null
-      return { state: riot.canAsk() ? 'failed' : 'noKey' }
+      const why = riot.canAsk() ? 'failed' : 'noKey'
+      // What was there before stays.
+      return isStored ? { ...minutes, happened: { ...minutes.happened, state: why } } : { state: why }
     },
 
     /** spec: POOL-001 to POOL-009 */

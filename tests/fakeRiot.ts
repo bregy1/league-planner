@@ -200,9 +200,11 @@ export function createFakeRiot(now: () => number = Date.now) {
     damage: new Map<number, [number, number, number]>(),
     /** Kills in the course of every match, as Riot writes them. */
     kills: [] as { type: 'CHAMPION_KILL'; timestamp: number; killerId: number; victimId: number; position: { x: number; y: number }; assistingParticipantIds?: number[] }[],
-    /** Answers a request differently, for faults. */
+    /** Other events in the course of every match, such as objectives, as Riot writes them. */
+    fallen: [] as { type: string; timestamp: number }[],
     /** The games that run at the moment. */
     live: [] as FakeLiveGame[],
+    /** Answers a request differently, for faults. */
     fault: undefined as ((host: string, path: string) => Partial<Answer> | undefined) | undefined,
 
     player(name: string, tag = 'EUW', server = 'euw1', rank?: FakePlayer['rank']): FakePlayer {
@@ -349,7 +351,7 @@ export function createFakeRiot(now: () => number = Date.now) {
             return [String(index + 1), frame]
           }),
         ),
-        events: fake.kills.filter((kill) => kill.timestamp <= timestamp && kill.timestamp > timestamp - 60_017),
+        events: [...fake.kills, ...fake.fallen].filter((event) => event.timestamp <= timestamp && event.timestamp > timestamp - 60_017),
       }))
       return JSON.stringify({
         metadata: { dataVersion: '2', matchId: id, participants: match.entries.map((_, index) => `x${index}-${key.length}`) },

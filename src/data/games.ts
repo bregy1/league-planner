@@ -3,12 +3,13 @@ import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { gunzipSync } from 'node:zlib'
 import { z } from 'zod'
-import { queueName, modeName, type Course, type Mode, type Outcome, type QueueName, type Role } from '../core/match'
+import { OBJECTIVES, queueName, modeName, type Course, type Kill, type Mode, type Outcome, type QueueName, type Role } from '../core/match'
 import type { GameNumber, NumbersOfGame, PlayerOfGame } from '../core/game'
-import { OBJECTIVES, type MoreOfGame } from '../core/gameFacts'
+import type { MoreOfGame } from '../core/gameFacts'
 import type { StoredMinutes } from '../core/minutes'
+import { trueTaken } from '../core/moments'
 import { counted, isAside } from './counted'
-import { champion, match, matchCourse, matchPlayer, matchRaw } from './schema'
+import { champion, match, matchCourse, matchKills, matchPlayer, matchRaw } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 
@@ -72,6 +73,12 @@ const teamsAnswer = z.object({
       .catch([]),
   }),
 })
+type TeamAnswer = z.infer<typeof teamsAnswer>['info']['teams'][number]
+const teamsOf = (body: Buffer): TeamAnswer[] => teamsAnswer.parse(JSON.parse(gunzipSync(body).toString('utf8'))).info.teams
+const objectivesOf = ({ objectives }: TeamAnswer): MoreOfGame['teams'][number]['objectives'] =>
+  Object.fromEntries(OBJECTIVES.flatMap((name) => (objectives[name] ? [[name, { count: objectives[name].kills, first: objectives[name].first }]] : [])))
+const killsOf = (body: Buffer) => JSON.parse(gunzipSync(body).toString('utf8')) as Kill[]
+
 type Participant = z.infer<typeof answer>['info']['participants'][number]
 
 /** Unknown as soon as one part is. */
@@ -110,6 +117,16 @@ function courseOf(body: Buffer): Course {
   return course
 }
 
+function read<T>(body: Buffer | null | undefined, as: (body: Buffer) => T, otherwise: T, failed: (error: unknown) => void): T {
+  if (!body) return otherwise
+  try {
+    return as(body)
+  } catch (error) {
+    failed(error)
+    return otherwise
+  }
+}
+
 /** `mostTries`: after so many, Riot is not asked for a course again. */
 export function createGameStore(db: Db, mostTries: number): GameStore {
   const columns = {
@@ -132,18 +149,23 @@ export function createGameStore(db: Db, mostTries: number): GameStore {
   return {
     async minutes(id, failed) {
       const row = db
-        .select({ riotId: match.riotId, body: matchCourse.body, tries: matchCourse.tries })
+        .select({ riotId: match.riotId, body: matchCourse.body, tries: matchCourse.tries, kills: matchKills.body, raw: matchRaw.body })
         .from(matchPlayer)
         .innerJoin(match, eq(match.id, matchPlayer.matchId))
         .leftJoin(matchCourse, eq(matchCourse.matchId, match.id))
+        .leftJoin(matchKills, eq(matchKills.matchId, match.id))
+        .leftJoin(matchRaw, eq(matchRaw.matchId, match.id))
         .where(eq(matchPlayer.id, id))
         .get()
       if (!row) return null
-      const { riotId, body, tries } = row
-      if (!body) return { riotId, minutes: { state: (tries ?? 0) < mostTries ? 'open' : 'gone' } }
+      const { riotId, body, raw } = row
+      const open = (row.tries ?? 0) < mostTries ? 'open' : 'gone'
+      if (!body) return { riotId, minutes: { state: open } }
       try {
-        const { times, players } = courseOf(body)
-        return { riotId, minutes: { state: 'stored', course: { times, players } } }
+        const { times, players, kills, taken } = courseOf(body)
+        const known = { kills: kills ?? read(row.kills, killsOf, null, failed), taken: taken && raw ? trueTaken(taken, read(raw, teamsOf, [], failed).map((team) => ({ side: team.teamId, objectives: objectivesOf(team) }))) : [] }
+        // Once Riot was asked for all of it, there is no more to come.
+        return { riotId, minutes: { state: 'stored', course: { times, players }, happened: { state: taken === undefined ? open : taken && known.kills ? 'known' : 'gone', ...known } } }
       } catch (error) {
         failed(error)
         return { riotId, minutes: { state: 'open' } }
@@ -152,31 +174,21 @@ export function createGameStore(db: Db, mostTries: number): GameStore {
 
     async more(id, failed) {
       const row = db
-        .select({ raw: matchRaw.body, course: matchCourse.body })
+        .select({ raw: matchRaw.body, course: matchCourse.body, kills: matchKills.body })
         .from(matchPlayer)
         .leftJoin(matchRaw, eq(matchRaw.matchId, matchPlayer.matchId))
         .leftJoin(matchCourse, eq(matchCourse.matchId, matchPlayer.matchId))
+        .leftJoin(matchKills, eq(matchKills.matchId, matchPlayer.matchId))
         .where(eq(matchPlayer.id, id))
         .get()
-      const read = <T>(body: Buffer | null | undefined, as: (body: Buffer) => T, otherwise: T): T => {
-        if (!body) return otherwise
-        try {
-          return as(body)
-        } catch (error) {
-          failed(error)
-          return otherwise
-        }
-      }
-      const teams = read(row?.raw, (body) => teamsAnswer.parse(JSON.parse(gunzipSync(body).toString('utf8'))).info.teams, [])
+      const teams = read(row?.raw, teamsOf, [], failed)
+      const course = read(row?.course, courseOf, null, failed)
       const banned = teams.flatMap(({ bans }) => bans.map(({ championId }) => championId))
       const names = new Map(banned.length > 0 ? db.select({ id: champion.riotId, name: champion.name }).from(champion).where(inArray(champion.riotId, banned)).all().map(({ id, name }) => [id, name]) : [])
       return {
-        teams: teams.map(({ teamId, bans, objectives }) => ({
-          side: teamId,
-          bans: bans.flatMap(({ championId }) => names.get(championId) ?? []),
-          objectives: Object.fromEntries(OBJECTIVES.flatMap((name) => (objectives[name] ? [[name, { count: objectives[name].kills, first: objectives[name].first }]] : []))),
-        })),
-        kills: read(row?.course, (body) => courseOf(body).kills ?? null, null),
+        teams: teams.map((team) => ({ side: team.teamId, bans: team.bans.flatMap(({ championId }) => names.get(championId) ?? []), objectives: objectivesOf(team) })),
+        kills: course?.kills ?? read(row?.kills, killsOf, null, failed),
+        taken: trueTaken(course?.taken ?? [], teams.map((team) => ({ side: team.teamId, objectives: objectivesOf(team) }))),
       }
     },
 

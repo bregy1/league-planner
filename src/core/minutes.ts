@@ -1,5 +1,5 @@
 // How the lead in a game moved, minute by minute. spec: GAME-005
-import type { Course } from './match'
+import type { Course, Kill, Taken } from './match'
 import { opponentOf, type NumbersOfGame, type PlayerOfGame } from './game'
 
 export const MINUTE_VALUES = ['gold', 'xp', 'cs'] as const
@@ -14,7 +14,23 @@ export type SidesOfLead = (typeof SIDES_OF_LEAD)[number]
  */
 export type Minutes = StoredMinutes | { state: 'noKey' | 'failed' }
 /** What is known without asking whether Riot can be asked. */
-export type StoredMinutes = { state: 'stored'; course: Pick<Course, 'times' | 'players'> } | { state: 'open' | 'gone' }
+export type StoredMinutes = Stored | { state: 'open' | 'gone' }
+interface Stored {
+  state: 'stored'
+  course: Pick<Course, 'times' | 'players'>
+  /** What happened in these minutes. Without it the minutes are shown all the same. spec: GAME-012 */
+  happened: {
+    /**
+     * `known`: all there is. `open`: Riot can be asked for the rest, which was not kept when the minutes were loaded. `gone`: Riot has
+     * no more. `noKey`, `failed`: as for the minutes. spec: GAME-006.S7
+     */
+    state: 'known' | 'open' | 'gone' | 'noKey' | 'failed'
+    /** Null: not known. */
+    kills: Kill[] | null
+    /** Only those that were checked. */
+    taken: Taken[]
+  }
+}
 
 /** The numbers of both sides at one moment. */
 export interface Moment {
@@ -42,7 +58,7 @@ export function leadOver(game: NumbersOfGame, me: PlayerOfGame, course: Pick<Cou
 
 const MINUTE = 60_000
 /** Riot's minutes are a few milliseconds late and never early. */
-export const minuteOf = ({ at }: Moment): number => Math.floor(at / MINUTE)
+export const minuteOf = ({ at }: Pick<Moment, 'at'>): number => Math.floor(at / MINUTE)
 
 /** The moments of the table: each fifth minute, and the end. spec: GAME-005.S4 */
 export function readings(moments: Moment[]): Moment[] {

@@ -77,6 +77,26 @@ export interface Course {
   players: { number: number; gold: number[]; cs: number[]; xp: number[]; level: number[] }[]
   /** spec: ACC-018 — in the order they happened. Missing when they are not known, as in every course stored before this was read. */
   kills?: Kill[]
+  /**
+   * In the order they happened. Missing in every course stored before this was read, null when Riot's answer had none that can be
+   * read. They are not checked yet: see `trueTaken`. spec: GAME-012
+   */
+  taken?: Taken[] | null
+}
+
+export const OBJECTIVES = ['baron', 'dragon', 'riftHerald', 'horde', 'tower', 'inhibitor'] as const
+export type Objective = (typeof OBJECTIVES)[number]
+export const DRAKES = ['AIR', 'EARTH', 'FIRE', 'WATER', 'HEXTECH', 'CHEMTECH', 'ELDER'] as const
+export const LANES_OF_TOWERS = ['TOP', 'MID', 'BOT'] as const
+/** An objective that fell. */
+export interface Taken {
+  /** Milliseconds since the start of the match. */
+  at: number
+  what: Objective
+  /** That took it. */
+  side: number
+  /** Which drake, or the lane of a tower or an inhibitor, when Riot says it. */
+  kind?: (typeof DRAKES)[number] | (typeof LANES_OF_TOWERS)[number]
 }
 
 /** Players are Riot's numbers in this match. */

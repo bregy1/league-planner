@@ -2,7 +2,7 @@
 // So the app that takes it works everything out with the same code as the one that loaded it. spec: TEAM-004.S5, TEAM-004.S7
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
-import { seasonAt, type Course, type Kill, type Match } from '../../core/match'
+import { DRAKES, LANES_OF_TOWERS, OBJECTIVES as TAKEN, seasonAt, type Course, type Kill, type Match } from '../../core/match'
 import { readMatch } from '../../sources/riot'
 
 /** Goes up when the form changes. A part of a form that an app does not know counts as missing. */
@@ -86,6 +86,8 @@ const course: z.ZodType<Course> = z.object({
   times: minutes,
   players: z.array(z.object({ number, gold: minutes, cs: minutes, xp: minutes, level: minutes })).max(32),
   kills: kills.optional(),
+  // spec: GAME-012. From an app that does not know it, or with something new in it, it counts as never read.
+  taken: z.array(z.object({ at: z.number().min(0).max(DAY), what: z.enum(TAKEN), side: z.literal([100, 200]), kind: z.enum([...DRAKES, ...LANES_OF_TOWERS]).optional() })).max(300).nullable().optional().catch(undefined),
 })
 
 /**
