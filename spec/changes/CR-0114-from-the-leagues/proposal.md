@@ -34,6 +34,7 @@ The boss, 2027-01-01: "did we talk about getting the data from alpine and prime 
 - A page can change its form on any day. Then the app says so, and everything can be entered by hand.
 - How a page of the Prime League looks before the line-ups are handed in, and its English version, could not be seen. Both are read by the same marks; a page without line-ups gives the match alone.
 - What a browser puts on the clipboard after "select all, copy": tried on 2027-01-02 with the two pages of the boss in Chromium (Chrome, Edge), which keeps everything this reader needs and leaves the secret of the session out. Firefox was not tried. The source text of the page works in any case.
+- The Alpine League was read once for real on 2027-01-02 with the reader of the app, three pages, two seconds apart: a team with five matches, and both teams of one of them with their Riot IDs.
 
 ## Other spec updates
 

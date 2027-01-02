@@ -82,7 +82,9 @@ button.primary:enabled {
   background: var(--active);
   border-color: var(--accent);
 }
-:focus-visible {
+:focus-visible,
+/* Also while the button for the calendar or the clock inside has the focus. */
+input:is([type='date'], [type='time']):focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }

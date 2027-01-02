@@ -16,8 +16,8 @@ async function reachedByTab(page: Page) {
     return controls.filter((control) => control.checkVisibility() && !control.matches('[tabindex="-1"]')).length
   })
   const reached = new Set<string>()
-  // A date field takes one press for day, month, year and its calendar.
-  const parts = await page.locator('input[type="date"]').count()
+  // A date field takes one press for day, month, year and its calendar, and one for a time up to as many.
+  const parts = await page.locator('input[type="date"], input[type="time"]').count()
   for (let i = 0; i < total + 2 + 3 * parts; i++) {
     await page.keyboard.press('Tab')
     const name = await page.evaluate(() => {
@@ -26,8 +26,7 @@ async function reachedByTab(page: Page) {
       // Its own number, which stays when something appears before it meanwhile.
       const known = ((window as { reached?: Map<Element, number> }).reached ??= new Map())
       if (!known.has(element)) known.set(element, known.size)
-      // Inside a date field the browser marks the part that has the focus, such as its calendar button.
-      const visible = getComputedStyle(element).outlineStyle !== 'none' || element.matches('input[type="date"]')
+      const visible = getComputedStyle(element).outlineStyle !== 'none'
       const label = element.getAttribute('aria-label') ?? element.textContent
       return `${known.get(element)} ${visible ? label : `NO FOCUS RING ${label}`}`
     })
@@ -205,10 +204,17 @@ test('@spec NFR-ACC-001.S1 NFR-ACC-001.S2 NFR-ACC-001.S3 every page works by key
   await check('reality check before the first click')
   await page.getByRole('button', { name: 'Work it out', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('region', { name: 'And what happened in it' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Work it out again' })).toBeFocused()
+  // spec: REAL-005.S6
+  await expect(page.locator('.rc-chapter h2')).toBeFocused()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
   await check('reality check')
+  const chapters = page.getByRole('navigation', { name: 'Chapters' }).getByRole('button')
+  for (const chapter of await chapters.all()) {
+    await chapter.click()
+    await expect(chapter).toHaveAttribute('aria-current', 'page')
+    await page.waitForTimeout(700)
+    expect((await lowContrast(page)).low, (await chapter.textContent())!).toEqual([])
+  }
 
   await page.getByRole('button', { name: 'Profile' }).focus()
   await page.keyboard.press('Enter')
@@ -320,7 +326,7 @@ for (const sizes of [WIDE, NARROW]) test(`the pages fit into the window: ${sizes
       if (step === 'reality') {
         await page.getByRole('button', { name: 'Reality check', exact: true }).click()
         if (first) await page.getByRole('button', { name: 'Work it out', exact: true }).click()
-        await expect(page.getByRole('region', { name: 'And what happened in it' })).toBeVisible()
+        await expect(page.locator('.rc-chapter h2')).toBeVisible()
       }
       if (step === 'labels') {
         await openTeamPage(page, 'Champion labels')

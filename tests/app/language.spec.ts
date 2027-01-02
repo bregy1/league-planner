@@ -202,7 +202,7 @@ test('@spec SET-025.S4 in German lists have "und" and days their German names; n
   await nav(page, 'nav.reality').click()
   await page.getByRole('checkbox', { name: /Erle/ }).click()
   await page.getByRole('button', { name: de['reality.start'], exact: true }).click()
-  await expect(page.locator('.life')).toContainText('Birke und Buche')
+  await expect(page.locator('.bar .hint')).toContainText('Birke und Buche')
 
   await area(page, 'nav.team').click()
   await nav(page, 'nav.matches').click()
