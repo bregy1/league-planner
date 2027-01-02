@@ -389,3 +389,8 @@ Decisions Claude made so that work can go on. Any of them can be overruled; say 
 | A-423 | The AI is asked to answer in paragraphs, short lists and bold words only; anything else is shown as plain text | No library to show texts of an AI is approved, and these three are enough | Small |
 | A-424 | The rank in solo queue is in the text about a profile | It comes from Riot, and an AI gives other advice to Diamond than to Gold | Small |
 | A-425 | "Ask AI" opens a tab with just this one chat; the list of all chats is only on SCR-ai in the sidebar | The list in every tab would take a quarter of its width, and a tab is about one thing | Small |
+| A-426 | A sentence on SCR-strengths needs 40 games and three times its uncertainty, and the table keeps its milder rule | Weaknesses are less sure than strengths, and a sentence is believed more than a row | Small: two numbers |
+| A-427 | The tips are written by us for each weakness and strength and role; nothing shows that they close the gap | The stored games say where a player is behind, not what helps. The box says so | Small: texts |
+| A-428 | The sentence about more deaths than the opponents exists, although nobody among the stored players had it yet | The measure holds as a strength, and the boss asked for too many deaths (2027-01-01) | Small |
+| A-429 | An enemy player has the sentences without the tips | The tips are for the one who plays; what to do against it would be other texts | Small: later possible |
+| A-430 | The box stands above the table and below "Work on this first", which stays | First the call, then the sentences, then the numbers they come from | Small |

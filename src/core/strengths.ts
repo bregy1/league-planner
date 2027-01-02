@@ -1,5 +1,6 @@
 // How a player compares with the direct lane opponents of the same games. spec: STAT-039 to STAT-044, SCOUT-050
 import { MINUTE_15, type Kill, type QueueName, type Role } from './match'
+import type { Statement } from './statements'
 import type { Champion, Empty } from './types'
 
 export const STRENGTH_GROUPS = ['lane', 'later', 'vision', 'fights'] as const
@@ -195,7 +196,7 @@ export function rounded(value: number, digits: number): number {
   // Half goes away from zero, so that a lead and the same deficit look the same. Without the sum there would be a -0.
   return (Math.sign(value) * Math.round(Math.abs(value) * factor + 1e-9)) / factor + 0
 }
-const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+export const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 function groupsOf<T>(items: T[], key: (item: T) => number): T[][] {
   const groups = new Map<number, T[]>()
   for (const item of items) {
@@ -209,13 +210,13 @@ function groupsOf<T>(items: T[], key: (item: T) => number): T[][] {
 const reaches = (value: number, least: number) => value >= least - 1e-9
 
 /** How far one game was from the middle, and whether it was won. More is better. */
-interface Distance {
+export interface Distance {
   distance: number
   win: boolean
 }
 
-/** `enough`: with fewer games there is no verdict. spec: STAT-040.S3 to STAT-040.S5 */
-function judge(games: Distance[], enough: number) {
+/** `enough`: with fewer games there is no verdict. `errors`: so many times its own uncertainty. spec: STAT-040.S3 to STAT-040.S5 */
+export function judge(games: Distance[], enough: number, errors = STRENGTH_RULE.errors) {
   const distances = games.map(({ distance }) => distance)
   const distance = average(distances)
   /** Of a single game. With one game nobody knows it. */
@@ -227,7 +228,7 @@ function judge(games: Distance[], enough: number) {
   const holds =
     error !== null &&
     reaches(Math.abs(distance), STRENGTH_RULE.distance) &&
-    reaches(Math.abs(distance), STRENGTH_RULE.errors * error) &&
+    reaches(Math.abs(distance), errors * error) &&
     reaches(level * side, STRENGTH_RULE.level)
   const verdict: StrengthVerdict = games.length < enough ? 'few' : !holds ? 'even' : side > 0 ? 'strength' : 'weakness'
   return { distance, spread, error, verdict }
@@ -235,18 +236,30 @@ function judge(games: Distance[], enough: number) {
 
 /** spec: STAT-040.S2 */
 export const isCompared = (measure: StrengthMeasure, role: Role) => STRENGTHS[measure].spread[role] !== null
-const pointsOf = (measure: StrengthMeasure) => Math.min(STRENGTHS[measure].points, MOST_POINTS)
+export const pointsOf = (measure: StrengthMeasure) => Math.min(STRENGTHS[measure].points, MOST_POINTS)
 
-function rowOf(measure: StrengthMeasure, role: Role, games: LaneGame[]): StrengthRow {
-  const { spread, compared, shown, digits, lower, usual } = STRENGTHS[measure]
+/** One game with a measure known of both, with the numbers as they are shown. */
+export interface MeasuredGame extends Distance {
+  mine: number
+  theirs: number
+}
+/** The games in which the measure is known of both, in their order. Only for a role in which it says something. */
+export function measured(measure: StrengthMeasure, role: Role, games: LaneGame[]): MeasuredGame[] {
+  const { spread, compared, shown, lower, usual } = STRENGTHS[measure]
   const better = lower ? -1 : 1
-  const known = games.flatMap(({ win, seconds, mine, theirs }) => {
+  return games.flatMap(({ win, seconds, mine, theirs }) => {
     const minutes = seconds / 60
     const [own, other] = [compared(mine, minutes), usual ? usual[role] : compared(theirs, minutes)]
     if (own === null || other === null) return []
     const numbers = { mine: shown ? shown(mine)! : own, theirs: shown && !usual ? shown(theirs)! : other }
     return [{ win, distance: (better * (own - other)) / spread[role]!, ...numbers }]
   })
+}
+
+function rowOf(measure: StrengthMeasure, role: Role, games: LaneGame[]): StrengthRow {
+  const { digits, lower, usual } = STRENGTHS[measure]
+  const better = lower ? -1 : 1
+  const known = measured(measure, role, games)
   const row = { measure, games: known.length, against: usual ? ('usual' as const) : ('opponents' as const) }
   if (known.length === 0) return { ...row, mine: null, theirs: null, gap: null, distance: null, range: null, worth: null, verdict: 'few', change: null }
 
@@ -641,6 +654,8 @@ export type StrengthsPage =
       measures: StrengthRow[]
       against: MetOpponents
       champions: ComparedChampion[]
+      /** Empty when nothing is clear enough, or with too few games. spec: STAT-046 */
+      statements: Statement[]
       kills: KillsState
     })
 

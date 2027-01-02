@@ -292,6 +292,8 @@ export interface Profile {
   name: string
   /** The person using the app, who has all own accounts. */
   me: boolean
+  /** In the own team. */
+  ours: boolean
   accounts: Account[]
   /** When the account that is longest ago was looked at. Null: not every one yet. spec: SCOUT-008.S6 */
   lookedAt: number | null

@@ -14,6 +14,7 @@ import { BUILT_IN_RULES, DUO_QUEUES } from '../../src/core/synergy'
 import { TEAM_CHECKS } from '../../src/core/teamCheck'
 import { PARTS as SYNERGY_PARTS } from '../../src/ui/synergies/view'
 import { EXAMPLES, FIXED, TOPICS } from '../../src/core/maths'
+import { LANE_MOODS, SAID } from '../../src/core/statements'
 import { DEATH_KINDS, STRENGTH_GROUPS, STRENGTH_MEASURES } from '../../src/core/strengths'
 import { UNKNOWNS } from '../../src/ui/maths/Topic'
 import { ITEMS, TUTORIALS } from '../../src/ui/docs/Tutorial'
@@ -260,6 +261,8 @@ it('@spec NFR-INTL-001 every text key that is put together while running exists'
     ...ROLES.map((role) => `role.${role}`),
     ...STRENGTH_MEASURES.flatMap((measure) => ['', '.short', '.meaning'].map((part) => `strengths.${measure}${part}`)),
     ...STRENGTH_MEASURES.map((measure) => `strengths.call.${measure}`),
+    ...[...SAID.weakness.map((about) => `${about}.weakness`), 'soloBalance.weakness', ...SAID.strength.map((about) => `${about}.strength`), ...LANE_MOODS].flatMap((said) => [`strengths.said.${said}`, `strengths.said.${said}_profile`, `strengths.tip.${said}`]),
+    ...[...STRENGTH_MEASURES.filter((measure) => measure !== 'soloKills'), 'soloBalance', ...LANE_MOODS].map((about) => `strengths.said.${about}.numbers`),
     ...STRENGTH_GROUPS.map((group) => `strengths.group.${group}`),
     ...['strength', 'weakness', 'even', 'few'].map((verdict) => `strengths.verdict.${verdict}`),
     ...['ahead', 'behind', 'mixed', 'even'].map((side) => `strengths.side.${side}`),

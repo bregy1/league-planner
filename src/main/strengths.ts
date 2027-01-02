@@ -18,6 +18,7 @@ import {
   type StrengthsPage,
   type TeamStrengths,
 } from '../core/strengths'
+import { statementsOf } from '../core/statements'
 import type { Filters, ProfileChoice } from '../core/types'
 import type { Store } from '../data/store'
 import type { KillsOfMatch, MeasuredPair } from '../data/strengths'
@@ -124,6 +125,7 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
       if (found.kind === 'empty') return found
       const { accounts, role, roles, byQueue, games, ready } = found
       const measures = compareWithOpponents(ready, role)
+      const champions = championsCompared(ready, role)
       /** spec: STAT-041.S4 — only asked for when it is shown. */
       const allOfRole = async () => {
         if (filters.period === 'all' || ready.length >= STRENGTH_RULE.games) return null
@@ -139,7 +141,7 @@ export function createStrengths({ store, riot, killLoad, select, clock }: Parts)
         since: ready.at(-1)?.startedAt ?? null,
         work: workOnFirst(measures, ready.length, { role, all: await allOfRole(), roles }),
         against: opponentsMet(ready),
-        champions: championsCompared(ready, role),
+        ...{ champions, statements: statementsOf(ready, role, measures, champions) },
         kills: await killsState(ready, role),
       }
     },

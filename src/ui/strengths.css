@@ -275,6 +275,70 @@
   gap: 6px;
 }
 
+/* What the games say, in sentences. */
+.inWords ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inWords li {
+  display: grid;
+  gap: 4px 20px;
+  padding: 8px 12px 9px;
+  border-inline-start: 3px solid var(--line);
+}
+.inWords li + li {
+  border-top: 1px solid var(--line);
+}
+.inWords .weakness {
+  border-inline-start-color: var(--bad);
+}
+.inWords .strength {
+  border-inline-start-color: var(--good);
+}
+.inWords .call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.inWords .call button {
+  height: auto;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border: 0;
+}
+.inWords .call button:hover {
+  text-decoration: underline;
+}
+.inWords .weakness .hint {
+  color: var(--bad);
+}
+.inWords .strength .hint {
+  color: var(--good);
+}
+.inWords .facts {
+  margin-top: 2px;
+  color: #c3cad4;
+}
+.iw-tip {
+  max-width: 76ch;
+}
+.iw-tip strong {
+  margin-inline-end: 4px;
+  color: var(--ink-dim);
+}
+@container (min-width: 900px) {
+  .inWords li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  }
+}
+
 .strengths table,
 .squad table {
   table-layout: fixed;

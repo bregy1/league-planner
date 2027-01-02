@@ -14,6 +14,7 @@ import type { Role } from './match'
 import { leadOver } from './minutes'
 import { estimateOf, HALF_LIFE, NEW_DEDUCTION, newDeduction, PULL, startOf, weigh, type PoolMember } from './pool'
 import { Z, type Game } from './stats'
+import { STATEMENT_RULE } from './statements'
 import { AGAINST, compareWithOpponents, gamesFor, LATELY, MOST_POINTS, opponentsMet, STRENGTH_RULE, STRENGTHS, workOnFirst, type LaneGame, type Measured } from './strengths'
 import { answerTo, DUO_ALONE, FEW_PAIR, LABEL_PAIRS, LABEL_PULL, SURE, sureness, SYNERGY_HALF, workOut, type PairRecord } from './synergy'
 import { FEW_IN_ROLE } from './team'
@@ -598,6 +599,7 @@ export const FIXED: Record<Topic, Fixed[]> = {
   strengths: [
     fix('strRule', 'measured', { a: int(STRENGTH_RULE.games), b: two(STRENGTH_RULE.distance), c: two(STRENGTH_RULE.level) }),
     fix('strSolo', 'measured', { a: int(gamesFor('soloKills')) }),
+    fix('strWords', 'measured', { a: int(STATEMENT_RULE.games), b: num('factor')(STATEMENT_RULE.errors) }),
     fix('strRange', 'measured', { a: num('factor')(STRENGTH_RULE.errors) }),
     fix('strSwing', 'measured', { a: one(STRENGTHS.cs10.spread[ROLE]!) }),
     fix('strPoints', 'measured', { a: one(STRENGTHS.cs10.points) }),

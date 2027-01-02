@@ -46,6 +46,8 @@ export interface OfProfile {
   bar: BarOfProfile
   /** Somebody else than the one using the app, so the texts do not say "my" or "your". */
   other: boolean
+  /** An enemy, who gets no advice. spec: STAT-046.S11 */
+  enemy: boolean
   /** Profile or strengths. spec: STAT-039.S4 */
   strengths: StrengthsView
   /** The numbers stand on the page, at first or again after it was hidden. */

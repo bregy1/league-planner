@@ -13,6 +13,7 @@ import { stays } from '../stays'
 import { Against } from '../strengths/Against'
 import { Compared } from '../strengths/Compared'
 import { First } from '../strengths/First'
+import { InWords } from '../strengths/InWords'
 import { Killed } from '../strengths/Killed'
 import { Measures } from '../strengths/Measures'
 import { wordsFor } from '../strengths/words'
@@ -123,6 +124,7 @@ export function Strengths({ profile, onCounter, ...page }: Props) {
         </div>
       ) : (
         <div className="strengths" ref={measures} {...panelOf(tabs, filters.queue)}>
+          <InWords page={numbers} title={words.title('said', profile?.bar.name ?? '')} {...{ words, mark, locale }} hasTips={!profile?.enemy} onMeasure={lookAt} />
           <Measures page={numbers} {...{ words, mark, locale, measure, counted }} onMeasure={choose} />
           <div className="two">
             <Against

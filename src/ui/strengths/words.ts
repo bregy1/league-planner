@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { Role } from '../../core/match'
+import type { Statement, StatementAbout } from '../../core/statements'
 import { isCompared, STRENGTHS, type StrengthGroup, type StrengthMeasure, type StrengthRow } from '../../core/strengths'
 import { decimal } from '../time'
 
@@ -19,6 +20,8 @@ export const agrees = ({ gap, distance }: StrengthRow) => gap !== null && distan
 
 /** In this line both numbers stand already, so they are not said again below it. */
 const SAYS_BOTH: ReadonlySet<StrengthMeasure> = new Set(['laneWon', 'vision', 'controlWards', 'wardsCleared', 'killShare'])
+/** Sentences that speak of the lane. */
+const HAS_JUNGLE: ReadonlySet<StatementAbout> = new Set(['laneWon', 'cs10'])
 /** How many minutes lie between minute 10 and minute 30. */
 const UNTIL_30 = 20
 
@@ -40,12 +43,16 @@ export function wordsFor(t: TFunction, locale: string, role: Role, other: boolea
     theirs: t('strengths.theirs', { context: whose }),
     /** What the numbers are a difference to. */
     rival: t('strengths.rival', { context: both }),
-    title: (key: 'against' | 'champions', player: string) => t(`strengths.${key}`, { context: whose, name: player }),
+    title: (key: 'against' | 'champions' | 'said', player: string) => t(`strengths.${key}`, { context: whose, name: player }),
     level: t('strengths.first.level', { context: whose }),
     average: (n: string) => t('strengths.against.average', { context: whose, n }),
     value: (measure: StrengthMeasure, value: number | null, signed = false) => valueOf(t, locale, measure, value, signed),
     saysBoth: (measure: StrengthMeasure) => SAYS_BOTH.has(measure),
     notMeasured: (measures: readonly StrengthMeasure[]) => measures.filter((measure) => !isCompared(measure, role)).map(name),
+    /** What a sentence says, without its numbers. spec: STAT-046 */
+    said: ({ about, kind }: Statement) => t(`strengths.said.${about}${kind === 'neutral' ? '' : `.${kind}`}`, { context: HAS_JUNGLE.has(about) ? both : whose }),
+    /** spec: STAT-046.S9 */
+    tip: ({ about, kind }: Statement) => t(`strengths.tip.${about}${kind === 'neutral' ? '' : `.${kind}`}`, { context: jungle ? 'jungle' : role === 'UTILITY' ? 'support' : undefined }),
     /** The call about a weakness, in one line. spec: STAT-041 */
     call(row: StrengthRow): string {
       const { measure, mine, theirs, gap } = row

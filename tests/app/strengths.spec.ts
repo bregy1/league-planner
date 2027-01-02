@@ -421,6 +421,92 @@ test('@spec STAT-044.S3 STAT-044.S4 STAT-044.S5 how often, when and where the pl
   await stop()
 })
 
+const inWords = (page: Page, title = say('strengths.said')) => box(page, title)
+/** The sentence that begins like this, with its numbers and its tip. */
+const sentence = (page: Page, text: string, title?: string) => inWords(page, title).getByRole('listitem').filter({ has: page.getByRole('button', { name: text, exact: true }) })
+
+test('@spec STAT-046.S2 STAT-046.S4 STAT-046.S6 STAT-046.S9 STAT-046.S10 sentences with their numbers and a tip, above the table', async () => {
+  const behind = { cs10: 58, cs: 200, solo: 1, vision: 16 }
+  const { app, page, stop } = await withGames(
+    [
+      ...laneGames(45, { championId: AHRI, against: { MIDDLE: ZED }, more: undefined }),
+      ...laneGames(44, { championId: SYLAS, against: { MIDDLE: LUX }, more: undefined }),
+    ].map((game, n) => ({ ...game, more: lanes(n, { ...behind, ...(game.championId === SYLAS && { cs10: 70 }), wards: 4 }, { solo: 2 }) })),
+    ['Birke'],
+    { before: early },
+  )
+  await open(page)
+  const list = inWords(page).getByRole('listitem')
+  // Three weaknesses, then strengths up to five sentences, and how the lanes are.
+  const kinds = await list.locator('.call .hint').allTextContents()
+  expect(kinds).toEqual(['Weakness', 'Weakness', 'Weakness', 'Strength', 'Strength', 'neither good nor bad'])
+  const cs = sentence(page, 'You lose CS in lane')
+  await expect(cs).toContainText(/You 6\d\.\d CS at 10, they \d\d\.\d\. Clear on Ahri, not on Sylas\./)
+  await expect(cs).toContainText('Crash the wave before you recall or roam.')
+  const solo = sentence(page, 'Your lane opponent gets more solo kills than you')
+  await expect(solo).toContainText(/You 1\.\d a game, they 2\.0, on anybody\. Solo killed before 15: 1\.0 a game against 1\.0, most at \d+ to \d+ min\./)
+  await expect(solo).toContainText('Skip the even all-in.')
+  await expect(sentence(page, 'You place more control wards')).toContainText('You 4.0 a game, they 2.0. In won and lost games alike.')
+  await expect(inWords(page)).toContainText('The tips are advice and not measured.')
+
+  // To its row, by keyboard.
+  await solo.getByRole('button').focus()
+  await page.keyboard.press('Enter')
+  const name = row(page, 'soloKills').getByRole('button')
+  await expect(name).toBeFocused()
+  await expect(name).toHaveAttribute('aria-pressed', 'true')
+  await expect(name).toBeInViewport()
+  await pictures(app, page, 'words')
+  await showGerman(page)
+  await page.getByRole('button', { name: TEXTS.de['nav.strengths']!, exact: true }).click()
+  await expect(box(page, TEXTS.de['strengths.said']!)).toContainText('Dein Lane-Gegner holt mehr Solokills als du')
+  await pictures(app, page, 'words-de', [960, 1366])
+  await stop()
+})
+
+test('@spec STAT-046.S1 STAT-046.S7 STAT-046.S9 STAT-046.S12 too few games for a sentence, nothing that is clear enough, and a tip for a support', async () => {
+  const support = Array.from({ length: 64 }, (_, n) => ({ role: 'UTILITY' as const, championId: LUX, against: { UTILITY: ZED }, minutes: 30, win: n % 2 === 0, more: lanes(n, { deaths: 7, wards: n < 34 ? 0 : 1 }) }))
+  const { app, page, stop } = await withGames([...laneGames(27, {}, { cs10: 50 }), ...support, ...laneGames(70, { role: 'TOP', championId: DARIUS, against: { TOP: ZED } }, { solo: 2.4 }, { solo: 2.4 })])
+  await open(page)
+  await expect(inWords(page)).toContainText('Over 70 games nothing is clear enough for a sentence.')
+  await expect(inWords(page)).not.toContainText('advice')
+  await role(page, 'Mid').click()
+  await expect(inWords(page)).toContainText('27 of 40 games as Mid. With fewer, a sentence would be wrong too often.')
+  await expect(inWords(page).getByRole('listitem')).toHaveCount(0)
+  // The table and its call are as before.
+  await expect(row(page, 'cs10')).toContainText(say('strengths.verdict.weakness'))
+  await pictures(app, page, 'words-few', [960])
+  await role(page, 'Support').click()
+  await expect(sentence(page, 'You die more than your opponent')).toContainText('No ward is worth a death')
+  await expect(sentence(page, 'You place too few control wards')).toContainText('In won and lost games alike. More lately: 1.0 in the last 30 games, 0.0 before.')
+  await stop()
+})
+
+test('@spec STAT-046.S11 tips for a player of the own team, and none for an enemy', async () => {
+  const { app, page, stop } = await withSeed((folder, riot) => seedTeams(folder, riot, [five('own', ''), five('enemy', 'Owls')]))
+  const look = async (team: string) => {
+    await openTeamPage(page, 'Teams')
+    await main(page).locator('.teams-row', { hasText: team }).first().click()
+    await main(page).locator('.teams-who', { hasText: /^Sturmwolkenahorn$/ }).first().click()
+    await main(page).getByRole('group', { name: say('profile.view') }).getByRole('button', { name: say('nav.strengths'), exact: true }).click()
+    await expect(inWords(page, 'What the games of Sturmwolkenahorn say')).toContainText('Dies more than the opponents')
+  }
+  await look(say('teams.own'))
+  const title = 'What the games of Sturmwolkenahorn say'
+  await expect(sentence(page, 'Dies more than the opponents', title)).toContainText(/Player 7\.\d a game, opponents 5\.\d\..*Tip Cross the river/)
+  await pictures(app, page, 'words-player', [960])
+  // A jungler has no wave to watch.
+  await leaveTab(page)
+  await main(page).locator('.teams-who', { hasText: /^Flechte$/ }).first().click()
+  await main(page).getByRole('group', { name: say('profile.view') }).getByRole('button', { name: say('nav.strengths'), exact: true }).click()
+  await expect(sentence(page, 'Dies more than the opponents', 'What the games of Flechte say')).toContainText('Enter their jungle only with prio')
+  await leaveTab(page)
+  await look('Owls')
+  await expect(inWords(page, title)).not.toContainText(say('strengths.tip'))
+  await expect(inWords(page, title)).not.toContainText('advice')
+  await stop()
+})
+
 test('@spec STAT-044.S5 STAT-044.S6 STAT-044.S7 the kills of older games are loaded when the player asks for them', async () => {
   const old = { patch: '15.20', startedAt: Date.now() - 100 * DAY }
   const { riot, page, stop } = await withGames([...laneGames(12, old), ...laneGames(3, { ...old, startedAt: Date.now() - 500 * DAY }), ...laneGames(1, { role: 'TOP' })], ['Birke'], { before: early, withGold: false })

@@ -89,7 +89,7 @@ function Shown({ found, page, open, behind, onChange, sidebar, onCounter, status
     onSelectOnly: (id) => select([id]),
   }
   const of = { player: open.player, off }
-  const other = !found.me
+  const [other, enemy] = [!found.me, !found.me && !found.ours]
   const bar: BarOfProfile = { page, name: found.name, ownProgress: found.me, of }
   /** In a tab, so without a way back. spec: SCOUT-037.S8, SET-034.S1 */
   const top: BarOfProfile = {
@@ -98,7 +98,7 @@ function Shown({ found, page, open, behind, onChange, sidebar, onCounter, status
     hints: found.lookedAt === null ? [] : [t('teams.box.checked', { ago: ago(t, found.lookedAt, now) })],
   }
   const strengths = { shown: open.view === 'strengths', show: (shown: boolean) => onChange({ ...open, view: shown ? 'strengths' : 'profile' }) }
-  const shown = { of, bar: top, other, strengths, onShown: () => restore(scrollTo) }
+  const shown = { of, bar: top, other, enemy, strengths, onShown: () => restore(scrollTo) }
   /** spec: SCOUT-037.S3 */
   function openChampion(next: Champion, first = filters) {
     wayBack.main.current = document.querySelector('.page')
@@ -120,7 +120,7 @@ function Shown({ found, page, open, behind, onChange, sidebar, onCounter, status
             onFilters={(next) => onChange({ ...open, champion: { ...champion, filters: next } })}
             opponents={open.opponents}
             onOpponents={(opponents) => onChange({ ...open, opponents })}
-            profile={{ of, bar, other, strengths, onShown: () => restore(championTo) }}
+            profile={{ of, bar, other, enemy, strengths, onShown: () => restore(championTo) }}
           />
         </Activity>
       )}
