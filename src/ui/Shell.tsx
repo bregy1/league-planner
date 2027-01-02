@@ -34,8 +34,8 @@ const GROUPS: Record<Area, readonly (readonly Page[])[]> = {
   ],
   team: [['teams', 'facts', 'synergies', 'matches'], ['ai']],
 }
-/** Their numbers change with the ticked accounts. spec: SCOUT-021.S4 */
-const COUNT_ACCOUNTS: readonly Page[] = ['overview', 'strengths', 'pool', 'counter', 'blind', 'reality'] satisfies SoloPage[]
+/** Their numbers change with the ticked accounts, in a chat those of "My profile". spec: SCOUT-021.S4 */
+const COUNT_ACCOUNTS: readonly Page[] = ['overview', 'strengths', 'pool', 'counter', 'blind', 'reality', 'ai']
 
 interface Props {
   page: Page

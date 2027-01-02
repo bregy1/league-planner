@@ -384,7 +384,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Requirements:** ASK-009 to ASK-013
 - **States:**
   - **default:** on the left "New chat" and all chats by day, each with its first question, what it is about and the time; on the right the open chat: questions on a lighter ground, answers with a dashed edge in the colour of the AI, its sign, the model and the time; the field at the bottom stays, with the tokens of the chat and "Send"; the model in the head, and "Delete chat"
-  - **new chat:** "What is it about?" with five buttons and a choice of the game or the team, the text that goes along as a document that unfolds, with its length, and three questions; "Copy text" beside "Send"
+  - **new chat:** in "Solo" the sidebar shows the accounts, because "My profile" counts the ticked ones (SCOUT-021.S4); "What is it about?" with five buttons and a choice of the game or the team, the text that goes along as a document that unfolds, with its length, and three questions; "Copy text" beside "Send"
   - **in a tab:** one chat over the whole width without the list, the text unfolded and the first question written; "New chat" in the head once it was sent
   - **writing:** the sign of the AI, the model, the time that has passed and "Cancel"; a small sign at its row in the list
   - **no answer:** which reason in plain words, "Try again" and "Change the question"

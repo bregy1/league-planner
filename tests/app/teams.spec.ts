@@ -509,12 +509,13 @@ test('@spec SCOUT-006.S2 SCOUT-006.S3 SCOUT-006.S5 SCOUT-006.S6 SCOUT-007.S1 clo
 
 test('@spec SCOUT-021.S3 SCOUT-021.S4 a box for the area and one for the library, and the accounts only where they count', async () => {
   const { page, stop } = await withGames([{ championId: 103 }], ['Eigener'])
-  const nav = page.getByRole('navigation')
+  // The list of the chats is one of its own.
+  const nav = page.getByRole('navigation').first()
   const press = (name: string) => nav.getByRole('button', { name, exact: true }).click()
   const pages = nav.locator('.ofArea .nav')
   const library = nav.locator('.library')
   const accounts = nav.getByRole('region', { name: say('account.list') })
-  await expect(pages).toHaveText(['Profile', 'Strengths', 'Reality check', 'Champion pool', 'Counter pick', 'Blind pick'])
+  await expect(pages).toHaveText(['Profile', 'Strengths', 'Reality check', 'Champion pool', 'Counter pick', 'Blind pick', 'Ask AI'])
   for (const name of await pages.allInnerTexts()) {
     await press(name)
     await expect(nav.locator('[aria-current]')).toHaveText(name)
@@ -536,7 +537,7 @@ test('@spec SCOUT-021.S3 SCOUT-021.S4 a box for the area and one for the library
   await expect(accounts).toHaveCount(0)
 
   await press('Team')
-  await expect(pages).toHaveText(['Teams', 'Face-off', 'Synergies', 'Matches'])
+  await expect(pages).toHaveText(['Teams', 'Face-off', 'Synergies', 'Matches', 'Ask AI'])
   await expect(library.locator('.nav')).toHaveText(['Champion labels', 'Docs', 'About'])
   await expect(accounts).toHaveCount(0)
   expect(await bottom()).toBe(at)
