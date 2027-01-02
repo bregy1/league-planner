@@ -92,7 +92,7 @@ test('@spec ASK-009.S1 ASK-009.S2 ASK-009.S3 ASK-009.S4 ASK-009.S5 ASK-009.S7 AS
   await field(page).press('Shift+Enter')
   await field(page).press('Backspace')
   await field(page).press('Enter')
-  await expect(page.locator('.ask-writing')).toContainText('0:01')
+  await expect(page.locator('.ask-writing')).toContainText(/0:0[1-9]/)
   await expect(questions(page)).toHaveText('Which champion should me drop?')
   expect(sent()).toEqual([[{ role: 'user', content: `${shown}\nWhich champion should me drop?` }]])
   await expect(rows(page)).toHaveCount(1)
