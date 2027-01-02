@@ -44,6 +44,7 @@ interface FakeMatch {
   result: string
   entries: FakeEntry[]
   bans: [number[], number[]]
+  objectives: GameOptions['objectives']
   more: Record<string, unknown>[]
   /** Riot IDs stay in a match as they were when it was played. */
   names: Map<string, string>
@@ -75,6 +76,8 @@ export interface GameOptions {
   number?: number
   /** Banned champions of both sides in their order, the blue one first. -1 for none. */
   bans?: [number[], number[]]
+  /** Of both sides, the blue one first, as in Riot's answer. */
+  objectives?: [Record<string, { first: boolean; kills: number }>, Record<string, { first: boolean; kills: number }>]
   /** Further numbers in Riot's answer for the first players, or `undefined` for one that it leaves out. */
   more?: Record<string, unknown>[]
 }
@@ -191,6 +194,7 @@ export function createFakeRiot(now: () => number = Date.now) {
         result: options.result ?? 'GameComplete',
         entries,
         bans: options.bans ?? [[], []],
+        objectives: options.objectives,
         more: options.more ?? [],
         names: new Map(own.map((player) => [player.id, `${player.name}#${player.tag}`])),
       })
@@ -250,7 +254,7 @@ export function createFakeRiot(now: () => number = Date.now) {
           tournamentCode: match.queue === TOURNAMENT ? 'EUW-TEST-CODE' : '',
           platformId: match.server.toUpperCase(),
           participants,
-          teams: match.bans.map((bans, i) => ({ teamId: 100 + 100 * i, bans: bans.map((championId, turn) => ({ championId, pickTurn: 2 * turn + i + 1 })) })),
+          teams: match.bans.map((bans, i) => ({ teamId: 100 + 100 * i, bans: bans.map((championId, turn) => ({ championId, pickTurn: 2 * turn + i + 1 })), objectives: match.objectives?.[i] })),
         },
       })
     },

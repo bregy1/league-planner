@@ -1,4 +1,5 @@
 // The chats with the own AI, as SCR-ai shows them. spec: ASK-009 to ASK-013
+import type { LookUp } from './lookUps'
 import type { AiProblem } from './ownAi'
 import type { Champion, Filters, ProfileChoice } from './types'
 
@@ -27,7 +28,8 @@ export type ChatSubject =
   | { kind: 'nothing' }
   /** `name`: null for me. */
   | { kind: 'profile'; name: string | null }
-  | { kind: 'game'; name: string | null; champion: string; enemy: string | null; score: string }
+  /** `win` and `startedAt` are missing in a chat of before CR-0111. `win`: null for a game that does not count. */
+  | { kind: 'game'; name: string | null; champion: string; enemy: string | null; score: string; win?: boolean | null; startedAt?: number }
   /** `name`: empty for an own team without one. */
   | { kind: 'team'; name: string; own: boolean }
   /** `date`: YYYY-MM-DD, null without a match. */
@@ -59,13 +61,19 @@ export interface Tokens {
 
 export interface ChatMessage {
   id: string
-  whose: 'player' | 'ai'
+  /** `app`: what it looked up for the AI. spec: ASK-014.S2 */
+  whose: 'player' | 'ai' | 'app'
+  /** Of an answer without its marks for the app. Of a look-up exactly what was sent back. */
   text: string
   at: number
   /** Of an answer: who wrote it. spec: ASK-012.S5 */
   model: string | null
   /** spec: ASK-009.S5 */
   isCut: boolean
+  /** Of an answer: questions to go on with. spec: ASK-009.S8 */
+  next: string[]
+  /** Of a look-up: what was asked for. Null for one that the app does not understand. */
+  lookUps: (LookUp | null)[]
 }
 
 /** How it stands with the last question. Null: it has its answer. */
@@ -77,15 +85,17 @@ export type ChatNow =
 
 export interface ChatRow {
   id: string
+  about: ChatAbout
   /** Its first question. spec: A-421 */
   title: string
   subject: ChatSubject
+  /** The ID of the game it is about. spec: ASK-012.S1 */
+  game: string | null
   /** Its last question. */
   at: number
   isWriting: boolean
 }
 export interface ChatPage extends ChatRow {
-  about: ChatAbout
   /** What stands before the first question. */
   text: string
   messages: ChatMessage[]

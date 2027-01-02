@@ -25,7 +25,7 @@ const players: GamePlayer[] = CHAMPIONS.map((name, i) => ({
 }))
 const game = (more: Partial<GameDetail> = {}): GameDetail => ({ seconds: 1_620, startedAt: new Date(2026, 11, 27, 18).getTime(), queue: 'solo', outcome: 'finished', me: 3, won: 100, players, usual: null, ...more })
 const usual = (value: number | null) => Object.fromEntries(GAME_VALUE_NAMES.map((name) => [name, { total: { games: 7, value }, minute: { games: 7, value } }])) as UsualNumbers
-const ofGame = (more: Partial<GameDetail> = {}, rest: Partial<GameData> = {}): GameData => ({ kind: 'game', whose: 'me', game: game(more), minutes: null, ...rest })
+const ofGame = (more: Partial<GameDetail> = {}, rest: Partial<GameData> = {}): GameData => ({ kind: 'game', whose: 'me', game: game(more), minutes: null, more: null, ...rest })
 /** My team leads early and then falls behind. */
 const times = Array.from({ length: 28 }, (_, minute) => minute * 60_000)
 const course: Minutes = {
@@ -39,7 +39,7 @@ const course: Minutes = {
 describe('the text about a game', () => {
   it('@spec ASK-010.S1 has queue, length, result and the ten players with role, champion and numbers', () => {
     const text = textOf(ofGame())
-    expect(text).toContain('Solo queue, played 2026-12-27, 27 minutes, won.')
+    expect(text).toContain('Solo queue, played 2026-12-27 18:00, 27 minutes, won.')
     expect(text).toContain('I am our Mid, Ahri, 2/2/3, against Wukong'.replace('Wukong', 'Zed'))
     expect(text).toContain('? is not known')
     expect(text).toContain('Mid (me): Ahri, 2/2/3, 10002, 202, 20002, 15002, 22')
@@ -144,6 +144,32 @@ const profile = (more: Partial<ProfileData> = {}): ProfileData => ({
   ...more,
 })
 
+describe('the review of a game', () => {
+  it('@spec ASK-015.S1 ASK-015.S2 ASK-015.S4 asks for its points in their order, in simple words, and only when it is asked for', () => {
+    const text = textOf(ofGame())
+    const points = ['1. Result:', '2. Lanes:', '3. Turning point:', '4. My pick:', '5. Best pick:', '6. Roaming and tempo:', '7. Work on:']
+    const places = points.map((point) => text.indexOf(point))
+    expect(places).toEqual(places.toSorted((a, b) => a - b))
+    expect(places[0]).toBeGreaterThan(text.indexOf('REVIEW OF THE GAME'))
+    expect(text).toContain('when it asks for something else, answer only that')
+    expect(text).toContain('do not guess')
+    expect(text).toContain('very simple words')
+    expect(textOf(ofGame({}, { whose: 'player' }))).toContain('4. The pick:')
+    for (const about of [null, profile(), team('us'), match()]) expect(textOf(about)).not.toContain('REVIEW')
+  })
+
+  it('@spec ASK-010.S1 has what no table has as JSON, with the words of both teams', () => {
+    const more = { teams: [100, 200].map((side) => ({ side, bans: ['Lux'], objectives: { dragon: { count: side / 100, first: side === 200 } } })), kills: [{ at: 185_000, x: 7_400, y: 7_400, killer: 3, victim: 8, helpers: [] }] }
+    const jsonOf = (text: string) => JSON.parse(/MORE ABOUT THE GAME[^\n]*\n(\{[^]*?\})\n\n/.exec(text)![1]!) as Record<string, unknown>
+    const mine = jsonOf(textOf(ofGame({}, { minutes: course, more })))
+    expect(Object.keys(mine)).toEqual(['lanes', 'own lane by minute', 'objectives', 'bans', 'kills'])
+    expect(mine.kills).toEqual(['3:05 our Ahri > their Zed, mid'])
+    expect(mine.objectives).toEqual({ our: { drakes: 1, 'first of': [] }, their: { drakes: 2, 'first of': ['drakes'] } })
+    expect(jsonOf(textOf(ofGame({}, { whose: 'player', more }))).kills).toEqual(['3:05 allied Ahri > enemy Zed, mid'])
+    expect(textOf(ofGame())).not.toContain('MORE ABOUT')
+  })
+})
+
 describe('the text about a profile', () => {
   it('@spec ASK-010.S2 has period, queue, games, rank, roles, champions, what goes better and worse, and the last games', () => {
     const text = textOf(profile())
@@ -158,7 +184,7 @@ describe('the text about a profile', () => {
     expect(text).toContain('About even: kill participation 52% to 50%.')
     expect(text).not.toContain('9.9')
     expect(text).toContain('LAST 2 GAMES')
-    expect(text).toContain('won, Ahri Mid, into Zed, 4/1/9, 8.3, -420')
+    expect(text).toMatch(/\d{4}-\d\d-\d\d \d\d:\d\d, won, Ahri Mid, into Zed, 4\/1\/9, 8\.3, -420/)
     expect(text).toContain('lost, Ahri Mid, no lane opponent, 4/1/9, ?, ?')
   })
 
@@ -296,6 +322,16 @@ describe('every text', () => {
     expect(textOf(about, { german: true })).not.toContain('Answer in English.')
     expect(textOf(about)).toContain('- Answer in English.')
     expect(textOf(about)).not.toContain('German')
+  })
+
+  it.each(ALL)('@spec ASK-014.S1 ASK-015.S3 about %s names its look-ups only when somebody answers them, and asks for next questions', (kind, about) => {
+    const [with_, without] = [true, false].map((lookUps) => chatText(about, { patch: '16.24', german: false, lookUps }, same)) as [string, string]
+    expect(without).not.toMatch(/look-?up/i)
+    if (!about) return expect(with_).toBe(without)
+    expect(with_).toContain('LOOK-UPS\n')
+    expect(with_.includes('"what":"pool"')).toBe(kind === 'match' || kind.includes('team') || about.kind === 'team')
+    expect(with_.includes('"what":"champion"')).toBe('whose' in about)
+    for (const text of [with_, without]) expect(text).toContain('NEXT: <question>')
   })
 
   it('@spec ASK-011.S4 has the same words for the same thing', () => {

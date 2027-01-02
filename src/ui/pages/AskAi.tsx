@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ChatAbout, ChatRow } from '../../core/chat'
+import type { ChatAbout, ChatRow, ChatSubject } from '../../core/chat'
 import type { Account, Status } from '../../core/types'
 import { AiSign } from '../ask/AiSign'
 import { Picker } from '../chat/Picker'
@@ -111,41 +111,82 @@ const ideasOfAll = (t: Parameters<typeof ideasOf>[0]) =>
     { kind: 'match' as const, name: '', date: null },
   ].flatMap((subject) => ideasOf(t, subject))
 
+/** All chats about one game, at the place of the newest. */
+interface OfGame {
+  game: string
+  rows: ChatRow[]
+}
+
 /** By day, the newest first. spec: ASK-012 */
 function Chats({ chats, open, onOpen, locale }: { chats: ChatRow[]; open: string | null; onOpen(id: string): void; locale: string }) {
   const { t, i18n } = useTranslation()
   const now = useNow()
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
-  const days: { name: string; rows: ChatRow[] }[] = []
+  const days: { name: string; items: (ChatRow | OfGame)[] }[] = []
+  const games = new Map<string, OfGame>()
   for (const row of chats) {
+    const known = row.game === null ? undefined : games.get(row.game)
+    if (known) {
+      known.rows.push(row)
+      continue
+    }
+    const item = row.game === null ? row : { game: row.game, rows: [row] }
+    if ('rows' in item) games.set(item.game, item)
     const isNear = new Date(row.at).toDateString() === new Date(now).toDateString() || day(t, locale, row.at, now) === t('day.yesterday')
     const name = isNear ? day(t, locale, row.at, now) : date(locale, row.at)
-    if (days.at(-1)?.name === name) days.at(-1)!.rows.push(row)
-    else days.push({ name, rows: [row] })
+    if (days.at(-1)?.name === name) days.at(-1)!.items.push(item)
+    else days.push({ name, items: [item] })
   }
   if (chats.length === 0) return <p className="hint">{t('chat.list.empty')}</p>
-  return days.map(({ name, rows }) => (
+  /** `on`: the day above it. Below the head of a game an older chat says its own. */
+  const row = ({ id, title, subject, game, at, isWriting }: ChatRow, on: number) => (
+    <button key={id} type="button" className="chat-row" aria-current={id === open ? 'true' : undefined} title={title} onClick={() => onOpen(id)}>
+      <span>{title}</span>
+      <small>
+        {isWriting && <AiSign />}
+        <span>{game === null && subjectName(t, i18n.language, subject)}</span>
+        <span>{new Date(at).toDateString() === new Date(on).toDateString() ? time.format(at) : date(locale, at)}</span>
+      </small>
+    </button>
+  )
+  return days.map(({ name, items }) => (
     <section key={name} aria-label={name}>
       <h2>{name}</h2>
-      {rows.map(({ id, title, subject, at, isWriting }) => (
-        <button key={id} type="button" className="chat-row" aria-current={id === open ? 'true' : undefined} title={title} onClick={() => onOpen(id)}>
-          <span>{title}</span>
-          <small>
-            {isWriting && <AiSign />}
-            <span>{subjectName(t, i18n.language, subject)}</span>
-            <span>{time.format(at)}</span>
-          </small>
-        </button>
-      ))}
+      {items.map((item) =>
+        'rows' in item ? (
+          <div key={item.game} className="chat-game" role="group" aria-label={subjectName(t, i18n.language, item.rows[0]!.subject)}>
+            <GameHead subject={item.rows[0]!.subject} locale={locale} />
+            {item.rows.map((each) => row(each, item.rows[0]!.at))}
+          </div>
+        ) : (
+          row(item, item.at)
+        ),
+      )}
     </section>
   ))
+}
+
+/** Which game it was, and how it ended. spec: ASK-012.S1 */
+function GameHead({ subject, locale }: { subject: ChatSubject; locale: string }) {
+  const { t, i18n } = useTranslation()
+  if (subject.kind !== 'game') return null
+  const { win, startedAt } = subject
+  return (
+    <p>
+      <b>{subjectName(t, i18n.language, subject)}</b>
+      <small>
+        {typeof win === 'boolean' && <strong className={win ? 'chat-won' : 'chat-lost'}>{t(win ? 'stat.win' : 'stat.loss')}</strong>}
+        {startedAt !== undefined && <span>{t('chat.played', { date: date(locale, startedAt) })}</span>}
+      </small>
+    </p>
+  )
 }
 
 /** A chat about one thing, in a tab. It stands in the list of SCR-ai as well. spec: ASK-011 */
 export function ChatTab({ open, ...props }: Props & { open: OpenChat }) {
   const { accounts, onSettings, locale } = props
   const { t, i18n } = useTranslation()
-  const [view, setView] = useState<ChatView>({ chat: null, about: open.about, drafts: {} })
+  const [view, setView] = useState<ChatView>({ chat: open.chat ?? null, about: open.about, drafts: {} })
   // spec: ASK-011.S3 — "Ask AI" was pressed again, with other filters.
   const about = JSON.stringify(open.about)
   const before = useRef(about)
@@ -154,6 +195,13 @@ export function ChatTab({ open, ...props }: Props & { open: OpenChat }) {
     before.current = about
     setView((now) => ({ ...now, about: open.about }))
   }, [about])
+  // spec: ASK-012.S6 — another chat of the same game was clicked.
+  const clicked = useRef(open)
+  useEffect(() => {
+    if (clicked.current === open) return
+    clicked.current = open
+    if (open.chat) setView((now) => ({ ...now, chat: open.chat! }))
+  }, [open])
   const list = useAnswer(() => window.api.getChats(), [view.chat, accounts])
   const name = subjectName(t, i18n.language, open.subject)
   if (!list) return null

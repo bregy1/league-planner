@@ -1,4 +1,4 @@
-// The chats with the own AI (SCR-ai), and "Ask AI" on the other pages. The AI is a stand-in on this PC. spec: ASK-009 to ASK-013
+// The chats with the own AI (SCR-ai), and "Ask AI" on the other pages. The AI is a stand-in on this PC. spec: ASK-009 to ASK-015
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { KEY, startFakeAi } from './fakeAi'
@@ -197,7 +197,8 @@ test('@spec ASK-011.S1 ASK-011.S2 ASK-011.S3 ASK-011.S4 ASK-011.S5 ASK-010.S1 AS
   await open().click()
   await expect(field(page)).toHaveValue(idea('game.1'))
   await openSolo(page, say('nav.ai'))
-  await expect(rows(page)).toHaveText([/^What now\?Ahri vs Zed 9\/2\/8/])
+  await expect(rows(page)).toHaveText([/^What now\?/])
+  await expect(list(page).getByRole('group', { name: 'Ahri vs Zed 9/2/8', exact: true })).toContainText('What now?')
   await rows(page).click()
   await expect(answers(page)).toHaveText(/This\./)
   await expect(page.locator('.tabRow > span')).toHaveCount(3)
@@ -229,6 +230,97 @@ test('@spec ASK-011.S1 ASK-011.S2 ASK-011.S3 ASK-011.S4 ASK-011.S5 ASK-010.S1 AS
   await expect(field(page)).toHaveValue(idea('match.1'))
   await expect(text(page)).not.toHaveText(NAMES)
   expect(ai.prompts()).toHaveLength(1)
+  await stop()
+})
+
+test('@spec ASK-015.S3 ASK-009.S8 ASK-014.S2 ASK-012.S1 ASK-012.S6 a review of a game, with what the AI looked up, its next questions, and its chats on the page of the game', async () => {
+  test.setTimeout(150_000)
+  const { app, page, stop } = await start()
+  await withAi(page)
+  await openSolo(page, 'Profile')
+  const games = page.locator('section:has(.games.recent) tbody tr')
+  await games.first().locator('[data-column="score"]').click()
+  const chatsOfGame = page.getByRole('region', { name: say('game.chats') }).filter({ visible: true })
+  await expect(page.locator('.gd-line').filter({ visible: true })).toBeVisible()
+  await expect(chatsOfGame).toHaveCount(0)
+  await button(page, 'nav.ai').click()
+  await expect(field(page)).toHaveValue(idea('game.1'))
+  await expect(text(page)).toContainText('REVIEW OF THE GAME')
+  await expect(text(page)).toContainText('LOOK-UPS')
+  await button(page, 'chat.send').click()
+
+  // It misses something, and the app sends it without a click.
+  await ai.write('LOOKUP {"what":"matchup","champion":"Ahri","enemy":"Zed"}\nLOOKUP {"what":"games","champion":"Ahri"}\nLOOKUP {"what":"strengths","role":"MIDDLE"}\nLOOKUP {"what":"runes"}')
+  await expect.poll(() => sent().length).toBe(2)
+  const looked = page.locator('.chat-looked')
+  await expect(looked).toContainText([say('chat.look.matchup', { champion: 'Ahri', enemy: 'Zed' }), 'Games Ahri', 'Strengths as Mid', say('chat.look.other')].join(' · '))
+  await expect(answers(page)).toHaveCount(0)
+  await expect(page.locator('.ask-writing')).toBeVisible()
+  await looked.locator('summary').click()
+  expect(sent()[1]!.at(-1)).toEqual({ role: 'user', content: await looked.locator('pre').innerText() })
+  await expect(looked.locator('pre')).toContainText('12 games, 67% won')
+  await looked.locator('summary').click()
+
+  const next = page.getByRole('group', { name: say('chat.goOn') })
+  await expect(next).toHaveCount(0)
+  await ai.write(
+    '**Result:** You won because mid and bot were ahead at 15 minutes.\n\n**Lanes:** Your lane was +600 gold, top was even.\n\n**Turning point:** The fight at Baron after minute 22 gave your team 2,500 gold in three minutes.\n\n**My pick:** Ahri fit well: Zed had no way to reach you twice.\n\n**Best pick:** None stood out.\n\n**Roaming and tempo:** Two good roams bot, and no CS lost for them.\n\n**Work on:** Ward the river before you roam.\n\nNEXT: How did my lane go against my other games into Zed?\nNEXT: Which fight should we have left?\nNEXT: Was the Baron call right?',
+    'stop',
+    { prompt_tokens: 9_400, completion_tokens: 410 },
+  )
+  await expect(answers(page)).toHaveCount(1)
+  await expect(answers(page)).not.toContainText('NEXT')
+  await expect(next.getByRole('button')).toHaveText(['How did my lane go against my other games into Zed?', 'Which fight should we have left?', 'Was the Baron call right?'])
+  await expect(questions(page)).toBeInViewport()
+  await look(app, page, 'review')
+
+  // A click is the next question, and what was being written stays.
+  await field(page).fill('Half a')
+  await next.getByRole('button').nth(1).click()
+  await expect(next).toHaveCount(0)
+  await expect(questions(page).last()).toHaveText('Which fight should we have left?')
+  await expect(field(page)).toHaveValue('Half a')
+  await ai.write('None.')
+  await expect(answers(page)).toHaveCount(2)
+  await expect(next).toHaveCount(0)
+
+  // Another chat about it, and one about another game.
+  await button(page, 'chat.new').click()
+  await field(page).fill('Was my build right?')
+  await button(page, 'chat.send').click()
+  await ai.write('Yes.')
+  await expect(answers(page)).toHaveCount(1)
+  await closesTab(page).click()
+  await expect(chatsOfGame.getByRole('button')).toHaveText([/^Was my build right\?/, /^Review this game\./])
+  await look(app, page, 'game-with-chats')
+  await chatsOfGame.getByRole('button').nth(1).click()
+  await expect(answers(page)).toHaveCount(2)
+  await leaveTab(page)
+  await page.locator('.tabRow').getByRole('button', { name: /Ahri vs Zed 9\/2\/8/ }).first().click()
+  await chatsOfGame.getByRole('button').first().click()
+  await expect(answers(page)).toHaveText([/Yes\./])
+  await leaveTab(page)
+  await games.nth(2).locator('[data-column="score"]').click()
+  await expect(page.locator('.gd-line').filter({ visible: true })).toBeVisible()
+  await expect(chatsOfGame).toHaveCount(0)
+  await button(page, 'nav.ai').click()
+  await button(page, 'chat.send').click()
+  await ai.write('Lost in lane.')
+  await expect(answers(page)).toHaveText([/Lost in lane\./])
+
+  // All chats: each game once, with how it ended.
+  await openSolo(page, say('nav.ai'))
+  const ofGames = list(page).getByRole('group')
+  await expect(ofGames).toHaveCount(2)
+  await expect(ofGames.nth(0).locator('.chat-row')).toHaveCount(1)
+  await expect(ofGames.nth(1).locator('.chat-row')).toHaveText([/^Was my build right\?/, /^Review this game\./])
+  await expect(ofGames.nth(0)).toContainText(say('stat.win'))
+  await expect(ofGames.nth(1)).toContainText(say('stat.loss'))
+  await ofGames.nth(1).locator('.chat-row').last().click()
+  await look(app, page, 'chats-by-game')
+  await showGerman(page)
+  await page.getByRole('button', { name: TEXTS.de['nav.ai'], exact: true }).first().click()
+  await look(app, page, 'chats-by-game-german')
   await stop()
 })
 

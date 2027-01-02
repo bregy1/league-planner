@@ -79,6 +79,51 @@
   flex: none;
   margin-inline-start: auto;
 }
+/* Several questions about one game belong together. spec: ASK-012.S1 */
+.chat-game {
+  display: grid;
+  gap: 1px;
+  margin-block: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.chat-game > p {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 6px 8px 5px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.chat-game > p small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.chat-won,
+.chat-lost {
+  padding: 0 6px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+.chat-won {
+  color: #8ce8ad;
+  background: #12331f;
+}
+.chat-lost {
+  color: #ffb3b6;
+  background: #3a1519;
+}
+.chat-game .chat-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+}
 .chat-deleted {
   display: flex;
   align-items: center;
@@ -262,6 +307,25 @@
   text-align: start;
   white-space: normal;
   background: #1a1f28;
+}
+
+/* Offered by the AI, so they have its edge. spec: ASK-009.S8 */
+.chat-next {
+  padding-inline-start: 16px;
+}
+.chat-next > span {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.chat-next button {
+  border: 1px dashed var(--ai);
+}
+.chat-looked {
+  border-style: dashed;
+}
+.chat-looked small {
+  flex: 1;
+  min-width: 120px;
 }
 
 .chat-ask {

@@ -83,6 +83,8 @@ export interface OpenChat {
   subject: ChatSubject
   /** As of a game. */
   from: string | null
+  /** One that is there already, in place of a new one. spec: ASK-012.S6 */
+  chat?: string
 }
 
 /** What stands in a tab above the pages. */

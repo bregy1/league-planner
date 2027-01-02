@@ -1,5 +1,5 @@
 // The chats with the own AI. They are in no exchange with the shared database. spec: ASK-012
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, sql } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/better-sqlite3'
 import { aiChat, aiMessage } from './schema'
 
@@ -19,9 +19,10 @@ export interface ChatStore {
   get(id: string): Promise<WholeChat | null>
   /** A new one, or one that was deleted. */
   add(whole: WholeChat): Promise<void>
-  /** False: the chat is not there any more. */
-  addMessage(message: StoredMessage): Promise<boolean>
-  removeMessage(id: string): Promise<void>
+  /** Of one chat, all or none. False: the chat is not there any more. */
+  addMessages(messages: StoredMessage[]): Promise<boolean>
+  /** All from this number on. */
+  removeFrom(chatId: string, number: number): Promise<void>
   /** Returns what it was, to bring it back. */
   remove(id: string): Promise<WholeChat | null>
 }
@@ -57,19 +58,21 @@ export function createChatStore(db: Db, write: (change: () => void) => void): Ch
       )
     },
 
-    async addMessage(message) {
-      if (!whole(message.chatId)) return false
+    async addMessages(messages) {
+      if (!messages.every(({ chatId }) => whole(chatId))) return false
       write(() =>
         db.transaction((tx) => {
-          tx.insert(aiMessage).values(message).run()
-          if (message.whose === 'player') tx.update(aiChat).set({ askedAt: message.createdAt, updatedAt: message.createdAt }).where(eq(aiChat.id, message.chatId)).run()
+          for (const message of messages) {
+            tx.insert(aiMessage).values(message).run()
+            if (message.whose === 'player') tx.update(aiChat).set({ askedAt: message.createdAt, updatedAt: message.createdAt }).where(eq(aiChat.id, message.chatId)).run()
+          }
         }),
       )
       return true
     },
 
-    async removeMessage(id) {
-      write(() => void db.delete(aiMessage).where(eq(aiMessage.id, id)).run())
+    async removeFrom(chatId, number) {
+      write(() => void db.delete(aiMessage).where(and(eq(aiMessage.chatId, chatId), gte(aiMessage.number, number))).run())
     },
 
     async remove(id) {

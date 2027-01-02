@@ -150,17 +150,19 @@ export const LANES_MEAN = 'Per champion: games, win rate, games in the last 14 d
 
 /** spec: ASK-001.S1, ASK-001.S7 — `clear`: takes known names out of own labels. */
 export function teamLines(side: AskSide, { match, teams, unwanted }: Pick<PromptData, 'match' | 'teams' | 'unwanted'>, clear: (text: string) => string): string[] {
+  return ROLES.flatMap((role, i) => laneLines(side, role, teams[side][i] ?? null, { match, unwanted }, clear))
+}
+
+/** One player of a team. */
+export function laneLines(side: AskSide, role: Role, lane: PromptLane | null, { match, unwanted }: Pick<PromptData, 'match' | 'unwanted'>, clear: (text: string) => string): string[] {
   const gone = goneIn({ match })
-  return ROLES.flatMap((role, i) => {
-    const lane = teams[side][i]
-    if (!lane) return [`${ROLE_WORDS[role]}: nothing known`]
-    const isUnwanted = (name: string) => side === 'us' && unwanted?.role === role && unwanted.champions.includes(name)
-    const rows = lane.champions.map(({ name, games, wins, recent, labels }) => {
-      const said = labels.length > 0 ? ` | ${labels.map(clear).join(', ')}` : ''
-      return `  ${name}: ${games} g, ${rate(wins, games)}%, ${recent} recent${said}${isUnwanted(name) ? ' | NOT WANTED' : ''}${gone.includes(name) ? ' | GONE' : ''}`
-    })
-    return [`${ROLE_WORDS[role]} (${lane.games} games stored)`, ...rows]
+  if (!lane) return [`${ROLE_WORDS[role]}: nothing known`]
+  const isUnwanted = (name: string) => side === 'us' && unwanted?.role === role && unwanted.champions.includes(name)
+  const rows = lane.champions.map(({ name, games, wins, recent, labels }) => {
+    const said = labels.length > 0 ? ` | ${labels.map(clear).join(', ')}` : ''
+    return `  ${name}: ${games} g, ${rate(wins, games)}%, ${recent} recent${said}${isUnwanted(name) ? ' | NOT WANTED' : ''}${gone.includes(name) ? ' | GONE' : ''}`
   })
+  return [`${ROLE_WORDS[role]} (${lane.games} games stored)`, ...rows]
 }
 
 /** spec: ASK-001.S2 */

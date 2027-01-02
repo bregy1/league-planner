@@ -136,18 +136,19 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-game Game
 - **Purpose:** what happened in this game, and was it usual for me?
 - **Reached from:** a game in the list of the last games on SCR-overview, SCR-champion or SCR-profile, with a click anywhere on its row, in a tab of its own; closing the tab leads there (GAME-001)
-- **Requirements:** GAME-001 to GAME-006
+- **Requirements:** GAME-001 to GAME-009, ASK-011, ASK-012
 - **States:**
-  - **default:** the head has the two champions of the lane, such as "Ahri against Zed", then won or lost, my score, queue, role, length and day. Below it the switch "Both teams", "One value" and "Over time", and at the right "Older" and "Newer"
-  - **Both teams:** one table, my team first, each team with its colour and its name, my own line lighter, the highest number of each column on a grey ground
+  - **default:** the head has the two champions of the lane, such as "Ahri against Zed", then won or lost, my score, queue, role, length and day. Below it the switch "Both teams", "One value" and "Over time", and at the right "Ask AI", "Older" and "Newer". At the left of every view, and it stays while the page scrolls: won or lost on green or red, and all ten champions by lane with score and gold; below 1100 px this is one row above the view (GAME-009)
+  - **with chats:** below the ten a box with the dashed edge of the AI, "Chats about this game", the newest first; each opens in a tab
+  - **Both teams:** above, one box with kills against kills and gold against gold as bars in the colours of the teams, the lanes at 15 minutes with the lead in gold, CS and XP, and beside them the map of the draft with each lane coloured as far as it is won; below it one table, my team first, each team with its colour, its name and "Win" or "Loss", every second row a little lighter, the gold as a bar with the number on it, my own line lighter, the highest number of each column on a grey ground
   - **One value:** at the left the values in five groups, each with my place among the ten; at the right the sums of both teams and ten lines, at first with a bar only for me and my lane opponent, a white line on mine for my usual value, and one line below that says it in words
   - **by lane:** the two opponents of a lane stand together with the difference at the right
   - **a player not shown:** paler and without a bar, in the same place; "Show all" brings everybody, "Only my lane" the two of the beginning
   - **Over time:** the lead as one line around zero in the colour of the side that leads, the highest lead of each side named at its point, above it a line that says the minute pointed at, below it a table of every fifth minute. At the right of the head: gold, XP or CS, and both teams or my lane
-  - **no minutes stored:** one sentence and "Load the minutes"; without a key, or when Riot has them no longer, only the sentence
+  - **no minutes stored:** they are loaded by themselves once the game was open for half a second, with a line that says so; "Try again" when that failed; without a key, or when Riot has them no longer, only a sentence
   - **fewer numbers:** a copy from the shared database: a line beside the switch says so, values nobody has cannot be chosen, names are missing
   - **cannot be read:** one sentence; "Older" and "Newer" work, and the tab can be closed
-  - **offline:** no difference, because Riot is asked only for the minutes of an older game, with a button
+  - **offline:** no difference, because Riot is asked only for the minutes of a game that has none yet; then a line says that there is no connection
 
 ### SCR-pool Champion pool
 - **Purpose:** what can I really play, and what do I learn next?
@@ -208,7 +209,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **general counters:** the second tab, once an enemy is chosen: every champion of the role with everybody's numbers, my own ones marked; no choice of results and no orange label; the three best at the top
   - **general counters, loading:** a line that the numbers of this enemy are being loaded; the rows follow by themselves
   - **bad at it:** such a champion stands below all others in every order of the list, with its number and the label "Bad at it" beside the name, and is none of the three; with nothing else in the role a sentence says so in their place
-  - **lane:** the third tab, once an enemy is chosen: every champion with its lead at 15 minutes (GD@15, CSD@15, XPD@15), public games and my games, every column sorts; below a lead what it is made of ("all", "me") once own games count or the games are few; "few games" stands at the end; my pool is marked, and a tick shows only it; below the table each page used with a link, elo, patch and age. No choice of results, no orange label, no three best
+  - **lane:** the third tab, once an enemy is chosen: every champion with its lead at 15 minutes (GD@15, CSD@15, XPD@15), public games and my games, every column sorts; below a lead what it is made of ("all", "me") once own games count or the games are few; "few games" stands at the end; my pool is marked, and the tick "Only my pool" right behind the title "Lane into …" shows only it, with how many that are; below the table each page used with a link, elo, patch and age. No choice of results, no orange label, no three best
   - **lane, loading:** a line says so; what is known already is shown
   - **lane, source missing:** it did not answer, has no page, or has the enemy in another lane only: a sentence says which, and own games stand alone or with what the pages of my champions say
   - **nobody in this role:** `counter.nobody` with a button to the champion pool
@@ -225,7 +226,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **no good blind pick:** "No good blind pick", to pick late, and the one that loses least
   - **in general:** every champion of the lane without my results, those of my pool marked; a switch "All" or "In my pool"
   - **in general, still loading:** "6 of 15 loaded" above the table, for the 15 most played of the lane; each row fills in when its numbers come
-  - **no champion of mine in the lane:** "In general" is shown; "From my pool" is greyed out and says why when pointed at or reached by keyboard
+  - **no champion of mine in the lane:** "In general" is shown; "From my pool" is hatched in grey with the word "empty" and says why when pointed at or reached by keyboard; above the table a line with three empty places says that these are all champions of the lane
   - **a pick entered for the lane chosen now:** it does not count and waits; the line under the picks names it
   - **too few public games:** "too few games", at the end, without a total
   - **numbers not loaded:** "not loaded", at the end; below the table how many there are; in general a click on it loads this champion, and it says "loading" meanwhile
@@ -295,6 +296,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **the live match is against a team shown:** "Back to the live match" in the head
   - **default, one team:** on top the own team and a field for a second one, with the team of the next match as a button; below six parts, one at a time: "Players", "What we bring", "Champions", "Facts", "Draft preparation", "AI analysis"
   - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; the second part is "How we win" with a plan for each team, the five lanes, and what each team brings; "Champions" has the win rates of blind picks; "Include our results" at the top
+  - **a filter on "Players":** only the champions that match are there, with those of another role or played long ago where the filter asks for them; "Both teams" counts more than 10 games or 30,000 points, orders by that, and has the others paler below
   - **bad at it:** a champion the player of the app has set to "Bad at it" is named nowhere as theirs to pick, to blind pick, to answer with or to bring in a pair. "Players" keeps it at its place with that word as a label, "Champions" has it at the end of their list with the same numbers, the label in place of "blind pick" or "don't blind", and of the reasons only those that ask for care; the prompt for the AI lists it as not wanted. Where only such a champion would fit ("Pairs that work", a filter of "Champions", a lane), the sentence there says so
   - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
   - **two enemy teams:** as above, with the names of both in place of "we"
@@ -304,7 +306,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **offline:** same as default, with the age of the data
   - **part "Draft preparation":** for the own team and one enemy: on the left the questions as a numbered list, each with a short answer, the chosen one with its full answer and the field "What we decided"; on the right the notes about this enemy, which stay in sight while the answers scroll, with "Saved" beside their heading; where the part is narrower than 1100 px the notes stand below the questions. With a fearless match that has played games, one line names what is gone for both. Without both teams, or with one hidden, a sentence says what is missing, with a button to SCR-teams where something has to be entered; the notes about an enemy are there all the same, and with two enemies each has its own. What could not be stored stays, with "Try again" (DRAFT-001 to DRAFT-007, DRAFT-017, DRAFT-023, DRAFT-024)
   - **part "AI analysis":** for the own team and one enemy, both shown, else a sentence that says so; nothing stored yet: the questions, the prompt as a document (symbol, length, games behind it, first lines, "Show all", "new" for a moment after a change), "Copy prompt", what is in it and what never is, and the field for the answer; an answer that cannot be read: what is missing, the text stays; an analysis: the symbol "written by an AI" at its head, at every list and at its entry below, its players as links, the stored games beside each champion, how many games came since; below it up to five analyses of the two teams, deleted with "Undo" (ASK-001 to ASK-006)
-  - **an own AI is connected:** "Ask my AI" with the name of the model before "Copy prompt", else a quiet hint that leads to SCR-settings; while it writes: the sign of the AI, the model, the time that has passed and "Cancel"; a failure: which one in plain words, and that copy and paste works all the same; an answer in another form stands in the field for the answer with what is missing; the analysis has the name of the model at its head (ASK-008)
+  - **an own AI is connected:** the questions and one button "Analyse" with the name of the model; copying the prompt and pasting an answer are folded below it, and unfold by themselves after a failure. Without one they are there as before, with a quiet hint that leads to SCR-settings; while it writes: the sign of the AI, the model, the time that has passed and "Cancel"; a failure: which one in plain words, and that copy and paste works all the same; an answer in another form stands in the field for the answer with what is missing; the analysis has the name of the model at its head (ASK-008)
 
 ### SCR-player Details of a player
 - **Purpose:** what does this player play, and how well?
@@ -369,8 +371,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Requirements:** SYN-001 to SYN-009, SYN-012, SYN-013, POOL-012, TEAM-007
 - **Mockup:** `mockups/synergies.html`, page "Synergies"
 - **States:**
-  - **default:** five parts: strong this patch, champion pairs with the steps of the chosen one beside them, answers to a pair, label rules with what a team should have, our players. The page opens with champion pairs
-  - **strong this patch:** five narrow lists side by side, one for each role (three beside each other at 960 px), under "OP" and "Strong", each row with WR, pick and ban, the places won or lost since the patch before, and the name of who of us plays it; a list with more than 15 rows scrolls inside. Below them the ten strongest pairs of two roles. At the top the tick "Only what we play", and the choice of the patch once two are stored; an earlier patch has a label beside the choice
+  - **default:** five parts: strong this patch, champion pairs with the steps of the chosen one beside them, answers to a pair, label rules with what a team should have, our players. The page opens with champion pairs, and above them stands the switch "What we can play" or "All champions", larger and filled in the colour of the page, so that it looks like none of the filters
+  - **strong this patch:** five narrow lists side by side, one for each role (three beside each other at 960 px), under "OP" and "Strong", each row with WR, pick and ban, the places won or lost since the patch before, and the name of who of us plays it; a list with more than 15 rows scrolls inside. Below them the ten strongest pairs of two roles. Each champion has its rating as a letter, S+ to D. At the top the tick "Only what we play", and the choice of the patch once two are stored; an earlier patch has a label beside the choice
   - **bad at it:** a champion the player of the app has set to "Bad at it" makes no pair and no answer under "What we can play", and their name does not stand beside it in "Strong this patch"; among all pairs it stays, and "Who of us plays it" has their games with the label. When that leaves a list of ours empty, its sentence says that all of ours have such a champion
   - **strong this patch, new patch with too few games:** a sentence at the top, and the last patch until then
   - **loading:** what is there already, with the number of champions still to come; on "Strong this patch" "6 of 15 loaded" above the pairs
@@ -381,11 +383,13 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-ai Ask AI
 - **Purpose:** ask the own AI anything, with the numbers of the app already in the question.
 - **Reached from:** the sidebar of both areas, without leaving the area; "Ask AI" on SCR-game, SCR-overview, SCR-profile, SCR-teams, SCR-match and SCR-facts, each in a tab
-- **Requirements:** ASK-009 to ASK-013
+- **Requirements:** ASK-009 to ASK-015
 - **States:**
-  - **default:** on the left "New chat" and all chats by day, each with its first question, what it is about and the time; on the right the open chat: questions on a lighter ground, answers with a dashed edge in the colour of the AI, its sign, the model and the time; the field at the bottom stays, with the tokens of the chat and "Send"; the model in the head, and "Delete chat"
+  - **default:** on the left "New chat" and all chats by day, each with its first question, what it is about and the time; the chats about one game in a box under its head, with both champions, the score, won or lost and the day of the game; on the right the open chat: questions on a lighter ground, answers with a dashed edge in the colour of the AI, its sign, the model and the time; the field at the bottom stays, with the tokens of the chat and "Send"; the model in the head, and "Delete chat"
   - **new chat:** in "Solo" the sidebar shows the accounts, because "My profile" counts the ticked ones (SCOUT-021.S4); "What is it about?" with five buttons and a choice of the game or the team, the text that goes along as a document that unfolds, with its length, and three questions; "Copy text" beside "Send"
   - **in a tab:** one chat over the whole width without the list, the text unfolded and the first question written; "New chat" in the head once it was sent
+  - **the AI looked something up:** one dashed line "Looked up" with what it was, which unfolds to exactly what was sent (ASK-014)
+  - **answered:** below the last answer up to three dashed buttons with questions to go on with; a click sends one (ASK-009.S8)
   - **writing:** the sign of the AI, the model, the time that has passed and "Cancel"; a small sign at its row in the list
   - **no answer:** which reason in plain words, "Try again" and "Change the question"
   - **deleted:** "Deleted: …" with "Undo" above the list until the page is left

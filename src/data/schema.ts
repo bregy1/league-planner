@@ -786,7 +786,8 @@ export const aiMessage = sqliteTable(
       .notNull()
       .references(() => aiChat.id),
     number: integer('number').notNull(),
-    whose: text('whose', { enum: ['player', 'ai'] }).notNull(),
+    /** `app`: what it looked up for the AI. spec: ASK-014 */
+    whose: text('whose', { enum: ['player', 'ai', 'app'] }).notNull(),
     text: text('text').notNull(),
     createdAt: integer('created_at').notNull(),
     /** These four only of an answer. The tokens are empty when the maker does not say them. */

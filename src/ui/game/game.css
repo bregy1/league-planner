@@ -45,9 +45,15 @@
 }
 
 /* All ten beside every view. spec: GAME-009 */
-.gd-lineup {
+.gd-side {
   position: sticky;
   top: calc(var(--stays, 52px) + 8px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.gd-lineup {
   padding: 8px;
   border-radius: 5px;
   background: var(--panel);
@@ -638,8 +644,10 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
-  .gd-lineup {
+  .gd-side {
     position: static;
+  }
+  .gd-lineup {
     display: grid;
     grid-template-columns: 76px minmax(0, 1fr);
     align-items: center;
@@ -687,6 +695,67 @@
   }
   .gd-row {
     grid-template-columns: 18px 26px 104px minmax(0, 1fr);
+  }
+}
+
+/* The chats with the AI about this game, dashed as everything of it. spec: ASK-012.S6 */
+.gd-chats {
+  padding: 6px 8px 8px;
+  border: 1px dashed var(--ai);
+  border-radius: 5px;
+}
+.gd-chats h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.gd-chats ul {
+  display: grid;
+  gap: 2px;
+  max-height: 156px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.gd-chats li button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 26px;
+  padding: 3px 6px;
+  text-align: start;
+}
+.gd-chats li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gd-chats li small {
+  flex: none;
+  color: var(--ink-dim);
+}
+@media (width < 1100px) {
+  .gd-chats {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding-block: 4px;
+  }
+  .gd-chats h2 {
+    margin: 0;
+  }
+  .gd-chats ul {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    max-height: 62px;
   }
 }
 

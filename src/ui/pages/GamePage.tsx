@@ -4,6 +4,7 @@ import { opponentOf, type GameDetail } from '../../core/game'
 import { AskAiButton } from '../chat/AskAiButton'
 import type { Account, Status, SyncState } from '../../core/types'
 import { Bars } from '../game/Bars'
+import { GameChats } from '../game/GameChats'
 import { Lineup } from '../game/Lineup'
 import { OverTime } from '../game/OverTime'
 import { Pick } from '../game/Pick'
@@ -141,7 +142,10 @@ function Shown({ id, game, me, accounts, attempt, locale }: ShownProps) {
   const minutes = useMinutes(id, accounts, kept.view !== 'bars')
   return (
     <div className="gd-page">
-      <Lineup {...{ game, me, attempt, locale }} />
+      <div className="gd-side">
+        <Lineup {...{ game, me, attempt, locale }} />
+        <GameChats {...{ id, accounts, locale }} />
+      </div>
       <div className="gd-view">
         {kept.view === 'teams' ? (
           <>

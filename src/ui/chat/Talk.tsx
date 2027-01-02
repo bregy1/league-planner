@@ -76,7 +76,8 @@ export function Talk({ view, onView, model, picker, isPrepared = false, onSettin
   const before = useRef<ChatMessage>(undefined)
   useEffect(() => {
     // Only what came while this chat was open is news.
-    if (last?.whose === 'ai' && before.current?.whose === 'player' && messages.at(-2)?.id === before.current.id) say(t('chat.said.answered'))
+    const old = before.current
+    if (last?.whose === 'ai' && old && old.whose !== 'ai' && messages.some(({ id }) => id === old.id)) say(t('chat.said.answered'))
     before.current = last
   }, [last?.id])
   useEffect(() => say(''), [chat])
@@ -84,16 +85,18 @@ export function Talk({ view, onView, model, picker, isPrepared = false, onSettin
   const isOpen = page?.now != null
   const canSend = model !== null && !isSending && !isOpen && draft.trim() !== '' && (chat === null ? shown !== null : page != null)
 
-  /** spec: ASK-009.S1 */
-  async function send() {
-    if (!canSend) return
+  /** What was written, or a question that the AI offered to go on with. spec: ASK-009.S1, ASK-009.S8 */
+  async function send(offered?: string) {
+    if (offered === undefined ? !canSend : model === null || isSending || isOpen) return
+    const question = offered ?? draft
     setSending(true)
     say('')
-    const id = chat === null ? await window.api.startChat(shown!.text, draft) : (await window.api.askInChat(chat, draft)) ? chat : null
+    const id = chat === null ? await window.api.startChat(shown!.text, question) : (await window.api.askInChat(chat, question)) ? chat : null
     setSending(false)
     setVersion((now) => now + 1)
     // The numbers have changed a moment ago: what is sent is only what could be read.
     if (id === null) return say(t('chat.notSent'))
+    if (offered !== undefined) return field.current?.focus({ preventScroll: true })
     onView({ ...withDraft(view, chat, undefined), chat: id })
   }
   function onKey(event: KeyboardEvent) {
@@ -120,7 +123,19 @@ export function Talk({ view, onView, model, picker, isPrepared = false, onSettin
       <div ref={words} className="chat-words" onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => (isAtEnd.current = scrollHeight - scrollTop - clientHeight < AT_END)}>
         {model === null && <NoAi onSettings={onSettings} />}
         {page ? (
-          <Messages page={page} locale={locale} />
+          <>
+            <Messages page={page} locale={locale} />
+            {!isOpen && model !== null && last && last.next.length > 0 && (
+              <div className="chat-ideas chat-next" role="group" aria-label={t('chat.goOn')}>
+                <span>{t('chat.goOn')}</span>
+                {last.next.map((question) => (
+                  <button key={question} type="button" aria-disabled={isSending} onClick={() => void send(question)}>
+                    {question}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         ) : (
           chat === null && (
             <div className="chat-start">
@@ -217,8 +232,10 @@ function Missing({ reason, onNothing }: { reason: 'gone' | 'noGames' | 'noTeam';
 function Messages({ page: { messages, subject, text }, locale }: { page: ChatPage; locale: string }) {
   const { t, i18n } = useTranslation()
   const now = useNow()
-  return messages.map(({ id, whose, text: words, model, at, isCut }, i) =>
-    whose === 'player' ? (
+  return messages.map(({ id, whose, text: words, model, at, isCut, lookUps }, i) =>
+    whose === 'app' ? (
+      <LookedUp key={id} {...{ text: words, lookUps, locale }} />
+    ) : whose === 'ai' && words === '' && messages[i + 1]?.whose === 'app' ? null : whose === 'player' ? (
       <div key={id} className="chat-mine">
         <p>{words}</p>
         {/* spec: ASK-010.S6 */}
@@ -231,10 +248,34 @@ function Messages({ page: { messages, subject, text }, locale }: { page: ChatPag
           <span className="mono">{model}</span>
           <span>{sinceWhen(locale, at, now)}</span>
         </div>
-        <Words text={words} />
+        {words === '' ? <p>{t('chat.empty')}</p> : <Words text={words} />}
         {isCut && <p className="hint">{t('chat.cut')}</p>}
       </div>
     ),
+  )
+}
+
+/** What the AI asked the app for. Unfolded it is exactly what was sent. spec: ASK-014.S2 */
+function LookedUp({ text, lookUps, locale }: Pick<ChatMessage, 'text' | 'lookUps'> & { locale: string }) {
+  const { t } = useTranslation()
+  const names = lookUps.map((each) => {
+    if (!each) return t('chat.look.other')
+    const role = 'role' in each ? t(`role.${each.role}`) : ''
+    if (each.what === 'pool') return t(`chat.look.pool.${each.team}`, { role })
+    if (each.what === 'games') return t('chat.look.games', { which: [each.champion, each.enemy && t('chat.look.into', { enemy: each.enemy })].filter(Boolean).join(' ') }).trim()
+    return t(`chat.look.${each.what}`, { ...each, role })
+  })
+  return (
+    <details className="chat-doc chat-looked">
+      <summary>
+        <span>{t('chat.looked')}</span>
+        <small>{names.join(' · ')}</small>
+        <span className="mono">{t('chat.doc.length', { n: wholeNumber(locale, text.length) })}</span>
+      </summary>
+      <pre tabIndex={0} aria-label={t('chat.looked.text')}>
+        {text}
+      </pre>
+    </details>
   )
 }
 

@@ -1,4 +1,4 @@
-// The chats with the own AI: what is sent, what is never in it, and what is kept. spec: ASK-009 to ASK-013
+// The chats with the own AI: what is sent, what is never in it, and what is kept. spec: ASK-009 to ASK-015
 import Database from 'better-sqlite3'
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -304,6 +304,18 @@ describe('what a chat is about', () => {
     expect(theirs.text).toContain('The player is the Top of their team, Darius')
   })
 
+  it('@spec ASK-010.S1 reads objectives and bans out of the stored answer of Riot, as far as they are there', async () => {
+    const won = (kills: number, first = false) => ({ first, kills })
+    await play('Steinbock', AATROX, 'TOP', 1, 1, { against: { TOP: DARIUS }, bans: [[ZED, -1], [YASUO]], objectives: [{ dragon: won(3, true), baron: won(1, true), tower: won(9) }, { dragon: won(1), tower: won(2, true) }], startedAt: world.now() + DAY })
+    const about: ChatAbout = { kind: 'game', id: await newestOf(ids.steinbock), of: { player: ids.steinbock, off: [] } }
+    const { text } = await textOf(about)
+    expect(text).toContain('"objectives": {"allied":{"barons":1,"drakes":3,"towers":9,"first of":["barons","drakes"]},"enemy":{"drakes":1,"towers":2,"first of":["towers"]}}')
+    expect(text).toContain('"bans": {"allied":["Zed"],"enemy":["Yasuo"]}')
+    expect(text).not.toContain('"kills": ')
+    // Most stand-ins for a game have neither.
+    expect((await textOf(aGame())).text).not.toMatch(/"objectives"|"bans"/)
+  })
+
   it('@spec ASK-010.S2 ASK-011.S3 says what the profile shows, of me or of another player', async () => {
     const mine = await textOf(profile())
     expect(mine.subject).toEqual({ kind: 'profile', name: null })
@@ -382,10 +394,14 @@ describe('what is sent', () => {
       sent = []
       waiting = []
       const { text } = await textOf(about)
-      const copied = await chats.newChatText(text, '  What now?  ')
+      const copied = (await chats.newChatText(text, '  What now?  '))!
       const id = (await chats.startChat(text, '  What now?  '))!
       expect(sent, what).toEqual([[{ role: 'user', content: `${text}\nWhat now?` }]])
-      expect(copied, what).toBe(sent[0]![0]!.content)
+      // In another place nobody answers a look-up. spec: ASK-013.S2
+      expect(copied, what).not.toMatch(/look-?up/i)
+      expect(sent[0]![0]!.content.includes('LOOK-UPS'), what).toBe(about.kind !== 'nothing')
+      const rest = (words: string) => words.replace(/LOOK-UPS\n[^]*?\n\n/, '').replace(' or a look-up', '')
+      expect(copied, what).toBe(rest(sent[0]![0]!.content))
       expect((await page(id)).text, what).toBe(text)
       await chats.removeChat(id)
     }
@@ -585,6 +601,149 @@ describe('waiting for the answer', () => {
   })
 })
 
+const LOOK = {
+  champion: '{"what":"champion","champion":"ahri"}',
+  matchup: '{"what":"matchup","champion":"Ahri","enemy":"Zed"}',
+  games: '{"what":"games","champion":"Ahri"}',
+  strengths: '{"what":"strengths","role":"MIDDLE"}',
+  profile: '{"what":"profile"}',
+}
+const lookUp = (...each: string[]) => ({ text: each.map((json) => `LOOKUP ${json}`).join('\n') })
+/** What was sent back last. */
+const back = () => sent.at(-1)!.at(-1)!.content
+
+describe('the AI looks something up', () => {
+  it('@spec ASK-014.S1 ASK-014.S2 ASK-014.S7 is sent the numbers at once, and the chat says what was looked up', async () => {
+    const id = await start('Why?', aGame())
+    await reply({ ...lookUp(LOOK.champion, LOOK.matchup, LOOK.games, LOOK.strengths, LOOK.profile), tokens: { sent: 100, received: 10 } })
+    expect(sent).toHaveLength(2)
+    expect(sent[1]!.slice(0, 1)).toEqual(sent[0])
+    expect(sent[1]!.map(({ role }) => role)).toEqual(['user', 'assistant', 'user'])
+    expect(back()).toContain('Ahri: 6 games, 67% won.')
+    expect(back()).toContain('Zed: 6 games, 67%')
+    expect(back()).toContain('6 games, 67% won, average gold lead at 15 minutes')
+    expect(back()).toContain('6 of 6 games, newest first')
+    expect(back()).toContain('All stored games, all counted queues together: 6 games')
+    expect(back()).not.toContain('Nothing is stored')
+    expect(await page(id)).toMatchObject({ isWriting: true, now: { kind: 'writing' }, messages: [{}, { whose: 'ai', text: '' }, { whose: 'app', text: back(), lookUps: [{ what: 'champion' }, { what: 'matchup' }, { what: 'games' }, { what: 'strengths' }, { what: 'profile' }] }] })
+    await reply({ text: 'Because.\nNEXT: And then?', tokens: { sent: 200, received: 20 } })
+    const done = await page(id)
+    expect(done).toMatchObject({ now: null, isWriting: false, tokens: { sent: 300, received: 30 } })
+    expect(done.messages.at(-1)).toMatchObject({ whose: 'ai', text: 'Because.', next: ['And then?'] })
+    // The next question is sent after all of it, and the chat stays where it is in the list.
+    await chats.askInChat(id, 'And then?')
+    expect(sent[2]!.slice(0, 3)).toEqual(sent[1])
+    expect(sent[2]!.map(({ role }) => role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user'])
+  })
+
+  it('@spec ASK-014.S1 gets one game of a list in full', async () => {
+    await start('Why?', profile())
+    await reply(lookUp(LOOK.games))
+    const played = /\n(\d{4}-\d\d-\d\d \d\d:\d\d), won/.exec(back())![1]!
+    await reply(lookUp(JSON.stringify({ what: 'game', played })))
+    expect(back()).toContain(`played ${played}`)
+    expect(back()).toContain('OUR TEAM')
+    expect(back()).toContain('I am our Mid, Ahri')
+  })
+
+  it('@spec ASK-014.S1 gets all champions of a role of a team, and nothing about a player', async () => {
+    await start('Why?', aMatch())
+    await reply(lookUp('{"what":"pool","team":"their","role":"TOP"}', '{"what":"pool","team":"our","role":"TOP"}', '{"what":"pool","team":"our","role":"UTILITY"}', LOOK.profile))
+    expect(back()).toContain('Top (12 games stored)\n  Darius: 12 g, 75%')
+    expect(back()).toContain('Top (8 games stored)\n  Aatrox: 8 g, 38%')
+    expect(back().match(/Nothing is stored about it\./g)).toHaveLength(2)
+    await start('Why?', aTeam(ids.enemy))
+    waiting.shift()
+    await reply(lookUp('{"what":"pool","team":"their","role":"JUNGLE"}', '{"what":"pool","team":"our","role":"TOP"}'))
+    expect(back()).toContain('Jungle (6 games stored)\n  Lee Sin: 6 g, 50%')
+    expect(back().match(/Nothing is stored about it\./g)).toHaveLength(1)
+  })
+
+  it('@spec ASK-014.S3 is told what the app does not understand and what is not stored', async () => {
+    await start('Why?', aGame())
+    await reply(lookUp('{"what":"gold"}', '{"what":"champion","champion":"Yasuo"}', '{"what":"champion","champion":"Nobody"}', '{"what":"game","played":"yesterday"}', '{"what":"strengths","role":"TOP"}'))
+    expect(back()).toContain('The app does not know it.')
+    expect(back().match(/Nothing is stored about it\./g)).toHaveLength(4)
+  })
+
+  it('@spec ASK-014.S4 gets no more than four rounds for one question, and four again for the next one', async () => {
+    const id = await start('Why?', aGame())
+    for (let round = 1; round <= 4; round++) {
+      await reply(lookUp(LOOK.profile))
+      expect(back().includes('There are no more look-ups'), `${round}`).toBe(round === 4)
+    }
+    await reply({ text: `What I have.\n${lookUp(LOOK.profile).text}` })
+    expect(sent).toHaveLength(5)
+    expect(await page(id)).toMatchObject({ now: null, isWriting: false })
+    expect((await page(id)).messages.at(-1)).toMatchObject({ whose: 'ai', text: 'What I have.' })
+    await chats.askInChat(id, 'And?')
+    await reply(lookUp(LOOK.profile))
+    expect(back()).not.toContain('no more look-ups')
+  })
+
+  it('@spec ASK-010.S7 cannot look anything up in a chat about nothing', async () => {
+    const id = await start('Why?')
+    await reply(lookUp(LOOK.profile))
+    expect(sent).toHaveLength(1)
+    expect((await page(id)).now).toBeNull()
+  })
+
+  it('@spec ASK-014.S5 gets no name of anybody, and no number of OP.GG, Lolalytics or metabot.gg', async () => {
+    await world.store.savePastRanks(ids.account, [{ year: 2025, end: { tier: 'CHALLENGER', division: 'I', points: 4_321 }, peak: null }], world.now())
+    for (const [what, about] of everything()) {
+      if (about.kind === 'nothing') continue
+      waiting = []
+      await start('Why?', about)
+      const ofTeam = about.kind === 'team' || about.kind === 'match'
+      await reply(ofTeam ? lookUp(...['our', 'their'].map((side) => `{"what":"pool","team":"${side}","role":"TOP"}`)) : lookUp('{"what":"champion","champion":"Darius"}', '{"what":"champion","champion":"Aatrox"}', LOOK.games.replace(',"champion":"Ahri"', ''), LOOK.profile, LOOK.strengths))
+      const given = back()
+      expect(given, what).toMatch(/\d+ g, |\d+ games/)
+      expect(given, what).not.toMatch(NAMES)
+      expect(given, what).not.toMatch(STRANGE)
+      expect(given, what).not.toMatch(/Challenger|4321/i)
+      if (ofTeam) continue
+      await reply(lookUp(JSON.stringify({ what: 'game', played: /\n(\d{4}-\d\d-\d\d \d\d:\d\d), /.exec(given)![1]! })))
+      expect(back(), what).toContain('(lane opponent)')
+      expect(back(), what).not.toMatch(NAMES)
+      expect(back(), what).not.toMatch(STRANGE)
+    }
+  })
+
+  it.each([true, false])('@spec ASK-014.S6 takes the question back with all its look-ups (the request stops: %s)', async (does) => {
+    stops = does
+    const id = await start('First?', aGame())
+    await reply()
+    await chats.askInChat(id, 'Second?')
+    await reply(lookUp(LOOK.profile))
+    expect((await page(id)).messages).toHaveLength(5)
+    expect(await chats.takeBack(id)).toEqual({ question: 'Second?', isGone: false })
+    waiting[0]!.answer(lookUp(LOOK.profile))
+    await passed()
+    expect(await page(id)).toMatchObject({ now: null, isWriting: false })
+    expect((await page(id)).messages.map(({ text }) => text)).toEqual(['First?', 'An answer.'])
+    const other = await start('Only one?', aGame())
+    waiting = waiting.slice(-1)
+    await reply(lookUp(LOOK.profile))
+    expect(await chats.takeBack(other)).toEqual({ question: 'Only one?', isGone: true })
+    expect(await chats.getChat(other)).toBeNull()
+  })
+
+  it('@spec ASK-014.S6 goes on after its look-ups with "Try again", also in a new run of the app', async () => {
+    const id = await start('Why?', aGame())
+    for (let round = 1; round <= 3; round++) await reply(lookUp(LOOK.profile))
+    await reply(new AiError('limit'))
+    expect(await page(id)).toMatchObject({ isWriting: false, now: { kind: 'failed', problem: 'limit' } })
+    await reopen()
+    expect((await page(id)).now).toEqual({ kind: 'open' })
+    expect(await chats.askInChat(id, 'And?')).toBe(false)
+    await chats.tryChatAgain(id)
+    expect(sent.at(-1)).toEqual(sent.at(-2))
+    await reply(lookUp(LOOK.profile))
+    // The rounds before the fault count.
+    expect(back()).toContain('There are no more look-ups')
+  })
+})
+
 describe('the chats are kept', () => {
   it('@spec ASK-012.S1 lists them with the newest question first, titled by the first one', async () => {
     const first = await start('About the game?', aGame())
@@ -604,6 +763,21 @@ describe('the chats are kept', () => {
       { id: first, title: 'About the game?', at, subject: { kind: 'game', champion: 'Ahri', enemy: 'Zed' } },
       { id: second, title: 'About nothing?', at: at - DAY, subject: { kind: 'nothing' } },
     ])
+  })
+
+  it('@spec ASK-012.S1 says of which game it is, when that was and how it ended, also for a chat of an older version', async () => {
+    const game = (await world.overview()).recent[0]!
+    const about = await start('Why?', aGame())
+    await reply()
+    const other = await start('And?')
+    await reply()
+    const expected = { id: about, game: game.id, subject: { kind: 'game', champion: 'Ahri', enemy: 'Zed', win: game.win, startedAt: game.startedAt } }
+    expect((await chats.getChats()).chats).toMatchObject([{ id: other, game: null }, expected])
+    const db = new Database(join(dirname(world.keyFile), 'planner.sqlite'))
+    db.prepare("update ai_chat set subject = json_remove(subject, '$.win', '$.startedAt') where id = ?").run(about)
+    db.close()
+    expect((await chats.getChats()).chats[1]).toMatchObject(expected)
+    expect(await page(about)).toMatchObject(expected)
   })
 
   it('@spec ASK-012.S1 stores a chat of every kind with its subject', async () => {

@@ -1,10 +1,11 @@
-// The chats with the own AI, SCR-ai. Nothing is sent but a whole chat to the own AI, on a click. spec: ASK-009 to ASK-013
+// The chats with the own AI, SCR-ai. Nothing is sent but a whole chat to the own AI, on a click. spec: ASK-009 to ASK-015
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { chatText, firstMessage, inGame, type ChatData, type Whose } from '../core/aiData'
+import { chatText, firstMessage, inGame, type ChatData, type GameData, type ProfileData, type Whose } from '../core/aiData'
 import { hideNames } from '../core/ask'
-import { CHAT_LIMITS, type ChatAbout, type ChatChoices, type ChatList, type ChatMessage, type ChatNow, type ChatPage, type ChatSubject, type ChatText, type Tokens } from '../core/chat'
+import { CHAT_LIMITS, type ChatAbout, type ChatChoices, type ChatList, type ChatMessage, type ChatNow, type ChatPage, type ChatRow, type ChatSubject, type ChatText, type Tokens } from '../core/chat'
 import { opponentOf, type GameDetail } from '../core/game'
+import { LOOK_UP_RULE, lookedUp, splitAnswer } from '../core/lookUps'
 import { rankValue } from '../core/rank'
 import type { ProfileChoice, Rank } from '../core/types'
 import type { StoredChat, StoredMessage, WholeChat } from '../data/chats'
@@ -15,14 +16,15 @@ import { failureOf, type AiStore } from './aiStore'
 import { PATIENCE } from './ask'
 import { isPair, type AskData, type Sides, type Somebody } from './askData'
 import { chatAbout } from './inputs'
-import { logStep } from './log'
+import { logError, logStep } from './log'
+import { createLookUps } from './lookUps'
 import type { Service } from './service'
 import type { StrengthService } from './strengths'
 
 interface Parts {
   store: Store
   data: AskData
-  service: Pick<Service, 'getOverview' | 'getGame' | 'getMinutes' | 'getProfile' | 'getState'>
+  service: Pick<Service, 'getOverview' | 'getChampion' | 'getChampions' | 'getGame' | 'getMinutes' | 'getProfile' | 'getState'>
   strengths: Pick<StrengthService, 'getStrengths'>
   /** The own AI of the player. */
   ai: Pick<AiStore, 'connected'>
@@ -44,7 +46,7 @@ const name = z.string().nullable()
 const storedSubject = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('nothing') }),
   z.object({ kind: z.literal('profile'), name }),
-  z.object({ kind: z.literal('game'), name, champion: z.string(), enemy: name, score: z.string() }),
+  z.object({ kind: z.literal('game'), name, champion: z.string(), enemy: name, score: z.string(), win: z.boolean().nullable().optional(), startedAt: z.number().optional() }),
   z.object({ kind: z.literal('team'), name: z.string(), own: z.boolean() }),
   z.object({ kind: z.literal('match'), name: z.string(), date: name }),
 ])
@@ -59,15 +61,19 @@ function readAs<T>(form: z.ZodType<T>, text: string, otherwise: T): T {
 const subjectOf = ({ subject }: Pick<StoredChat, 'subject'>): ChatSubject => readAs<ChatSubject>(storedSubject, subject, { kind: 'nothing' })
 const aboutOf = ({ about }: Pick<StoredChat, 'about'>): ChatAbout => readAs<ChatAbout>(chatAbout, about, { kind: 'nothing' })
 
-const toMessage = ({ id, whose, text, createdAt, model, isCut }: StoredMessage): ChatMessage => ({ id, whose, text, at: createdAt, model, isCut })
+function toMessage({ id, whose, text, createdAt, model, isCut }: StoredMessage, i: number, all: StoredMessage[]): ChatMessage {
+  const given = { id, whose, text, at: createdAt, model, isCut, next: [], lookUps: [] }
+  if (whose === 'ai') return { ...given, text: splitAnswer(text).text, next: splitAnswer(text).next }
+  return whose === 'app' ? { ...given, lookUps: splitAnswer(all[i - 1]?.text ?? '').lookUps } : given
+}
 function tokensOf(messages: StoredMessage[]): Tokens | null {
   const known = messages.filter(({ sent, received }) => sent !== null && received !== null)
   const sum = (key: 'sent' | 'received') => known.reduce((total, message) => total + message[key]!, 0)
   return known.length > 0 ? { sent: sum('sent'), received: sum('received') } : null
 }
 
-interface Found {
-  data: ChatData | null
+interface Found<Data = ChatData | null> {
+  data: Data
   subject: ChatSubject
 }
 type Missing = Extract<ChatText, { kind: 'missing' }>
@@ -76,7 +82,7 @@ export function createChats({ store, data, service, strengths, ai, clock, change
   /** Deleted while the app runs, so that the page can bring one back. */
   const removed = new Map<string, WholeChat>()
   /** By their text. */
-  const texts = new Map<string, { about: ChatAbout; subject: ChatSubject }>()
+  const texts = new Map<string, { about: ChatAbout; subject: ChatSubject; copied: string }>()
   /** What the own AI does, by chat. */
   const running = new Map<string, { now: Exclude<ChatNow, { kind: 'open' }>; stop: AbortController; done: Promise<void> }>()
   /** Chats with a question on its way into them. */
@@ -89,7 +95,7 @@ export function createChats({ store, data, service, strengths, ai, clock, change
     return found && !found.me ? found : null
   }
 
-  async function profile({ filters, of }: Extract<ChatAbout, { kind: 'profile' }>): Promise<Found | Missing> {
+  async function profile({ filters, of }: Extract<ChatAbout, { kind: 'profile' }>): Promise<Found<ProfileData> | Missing> {
     const chosen = of && (await service.getProfile(of.player))
     if (of && !chosen) return { kind: 'missing', reason: 'gone' }
     const page = await service.getOverview(filters, LAST_GAMES, of)
@@ -110,7 +116,9 @@ export function createChats({ store, data, service, strengths, ai, clock, change
     }
   }
 
-  async function game({ id, of }: Extract<ChatAbout, { kind: 'game' }>): Promise<Found | Missing> {
+  const howItEnded = ({ outcome, won, startedAt }: GameDetail, { side }: GameDetail['players'][number]) => ({ win: outcome === 'finished' && won !== null ? won === side : null, startedAt })
+
+  async function game({ id, of }: Extract<ChatAbout, { kind: 'game' }>): Promise<Found<GameData> | Missing> {
     const found = await service.getGame(id, of)
     const me = found?.players.find(({ number }) => number === found.me)
     if (!found || !me) return { kind: 'missing', reason: 'gone' }
@@ -118,8 +126,8 @@ export function createChats({ store, data, service, strengths, ai, clock, change
     const enemy = opponentOf(found, me)
     const { kills, deaths, assists } = me.numbers
     return {
-      subject: { kind: 'game', name: other?.name ?? null, champion: me.champion.name, enemy: enemy?.champion.name ?? null, score: [kills, deaths, assists].join('/') },
-      data: { kind: 'game', whose: other ? 'player' : 'me', game: found, minutes: await service.getMinutes(id) },
+      subject: { kind: 'game', name: other?.name ?? null, champion: me.champion.name, enemy: enemy?.champion.name ?? null, score: [kills, deaths, assists].join('/'), ...howItEnded(found, me) },
+      data: { kind: 'game', whose: other ? 'player' : 'me', game: found, minutes: await service.getMinutes(id), more: await store.details.more(id, (error) => logError('data', error)) },
     }
   }
 
@@ -146,6 +154,9 @@ export function createChats({ store, data, service, strengths, ai, clock, change
     const found = await data.matchAt(sides.them.team, fixture ?? undefined)
     return { subject: { kind: 'match', name: sides.them.team.name, date: found?.fixture.date ?? null }, data: { kind: 'match', data: all } }
   }
+
+  const dataOf = <Data>(found: Found<Data> | Missing) => ('reason' in found ? null : found.data)
+  const lookUp = createLookUps({ data, service, strengths, whoseOf: async (of) => ((await playerOf(of)) ? 'player' : 'me'), game: async (about) => dataOf(await game(about)), profile: async (about) => dataOf(await profile(about)) })
 
   function find(about: ChatAbout): Promise<Found | Missing> {
     switch (about.kind) {
@@ -202,24 +213,50 @@ export function createChats({ store, data, service, strengths, ai, clock, change
   const turnsOf = ({ chat, messages }: WholeChat): Turn[] =>
     messages.map(({ whose, text }, i) => ({ role: whose === 'ai' ? 'assistant' : 'user', content: i === 0 ? firstMessage(chat.text, text) : text }))
 
-  const isOpen = ({ messages }: WholeChat) => messages.at(-1)?.whose === 'player'
+  /** The last question, or what was looked up for it, has no answer yet. */
+  const isOpen = ({ messages }: WholeChat) => messages.length > 0 && messages.at(-1)!.whose !== 'ai'
+  const lastQuestion = ({ messages }: WholeChat) => messages.findLastIndex(({ whose }) => whose === 'player')
+
+  /** spec: ASK-014 */
+  async function look(about: ChatAbout, lookUps: ReturnType<typeof splitAnswer>['lookUps'], isLast: boolean): Promise<string> {
+    const clear = await cleaner(about)
+    const found = []
+    for (const each of lookUps) found.push({ lookUp: each, text: each && (await lookUp(about, each, clear)) })
+    logStep('ask', 'lookedUp', { found: found.filter(({ text }) => text).length })
+    return lookedUp(found, isLast)
+  }
 
   /** Sends the chat up to its last question. How it goes stands in `getChat`, so the page can be left meanwhile. */
   async function send(id: string): Promise<boolean> {
     const own = ai.connected()
     const whole = await store.chats.get(id)
     if (!own || !whole || !isOpen(whole) || running.get(id)?.now.kind === 'writing') return false
-    const turns = turnsOf(whole)
+    const { chat } = whole
+    const about = aboutOf(chat)
     const stop = new AbortController()
-    const late = AbortSignal.timeout(patience)
-    logStep('ask', 'sent', { length: turns.reduce((sum, { content }) => sum + content.length, 0) })
+    let late = AbortSignal.timeout(patience)
     const answered = async (): Promise<ChatNow | null> => {
+      let messages = whole.messages
+      // After a fault or a closed app it goes on where it was. spec: ASK-014.S6
+      let round = messages.slice(lastQuestion(whole)).filter(({ whose }) => whose === 'app').length
       try {
-        const { text, isCut, tokens } = await own.chat(turns, AbortSignal.any([stop.signal, late]))
-        logStep('ask', 'read', { length: text.length })
-        // Taken back or deleted meanwhile: there is no place for it any more.
-        if (!stop.signal.aborted) await store.chats.addMessage({ ...stored(id, whole.messages.length + 1, 'ai', text), model: own.model, isCut, sent: tokens?.sent ?? null, received: tokens?.received ?? null })
-        return null
+        for (;;) {
+          const turns = turnsOf({ chat, messages })
+          logStep('ask', 'sent', { length: turns.reduce((sum, { content }) => sum + content.length, 0) })
+          const { text, isCut, tokens } = await own.chat(turns, AbortSignal.any([stop.signal, late]))
+          logStep('ask', 'read', { length: text.length })
+          const answer: StoredMessage = { ...stored(id, messages.length + 1, 'ai', text), model: own.model, isCut, sent: tokens?.sent ?? null, received: tokens?.received ?? null }
+          const { lookUps } = splitAnswer(text)
+          const isLast = lookUps.length === 0 || round >= LOOK_UP_RULE.rounds || about.kind === 'nothing'
+          const more = isLast ? [] : [stored(id, messages.length + 2, 'app', await look(about, lookUps, ++round === LOOK_UP_RULE.rounds))]
+          // Taken back or deleted meanwhile: there is no place for it any more.
+          if (stop.signal.aborted) return null
+          await store.chats.addMessages([answer, ...more])
+          if (isLast) return null
+          messages = [...messages, answer, ...more]
+          late = AbortSignal.timeout(patience)
+          changed()
+        }
       } catch (error) {
         return stop.signal.aborted ? null : failureOf(error, own.model, late.aborted)
       }
@@ -236,6 +273,15 @@ export function createChats({ store, data, service, strengths, ai, clock, change
     return true
   }
 
+  /** What a chat is about. A chat of before CR-0111 does not know how its game ended. spec: ASK-012.S1 */
+  async function ofGame(chat: Pick<StoredChat, 'about' | 'subject'>): Promise<Pick<ChatRow, 'about' | 'subject' | 'game'>> {
+    const [about, subject] = [aboutOf(chat), subjectOf(chat)]
+    if (about.kind !== 'game' || subject.kind !== 'game') return { about, subject, game: null }
+    const found = subject.startedAt === undefined ? await service.getGame(about.id, about.of) : null
+    const me = found?.players.find(({ number }) => number === found.me)
+    return { about, subject: found && me ? { ...subject, ...howItEnded(found, me) } : subject, game: about.id }
+  }
+
   function forget(id: string) {
     running.get(id)?.stop.abort()
     running.delete(id)
@@ -244,7 +290,7 @@ export function createChats({ store, data, service, strengths, ai, clock, change
   return {
     /** spec: ASK-012 */
     async getChats(): Promise<ChatList> {
-      const chats = (await store.chats.list()).map((chat) => ({ id: chat.id, title: chat.title, subject: subjectOf(chat), at: chat.askedAt, isWriting: running.get(chat.id)?.now.kind === 'writing' }))
+      const chats = await Promise.all((await store.chats.list()).map(async (chat) => ({ id: chat.id, title: chat.title, ...(await ofGame(chat)), at: chat.askedAt, isWriting: running.get(chat.id)?.now.kind === 'writing' })))
       return { model: ai.connected()?.model ?? null, chats }
     },
 
@@ -255,8 +301,8 @@ export function createChats({ store, data, service, strengths, ai, clock, change
       const { chat, messages } = whole
       const now = running.get(id)?.now ?? null
       return {
-        ...{ id, title: messages[0]?.text ?? '', subject: subjectOf(chat), at: chat.askedAt, isWriting: now?.kind === 'writing' },
-        ...{ about: aboutOf(whole.chat), text: chat.text, messages: messages.map(toMessage), tokens: tokensOf(messages) },
+        ...{ id, title: messages[0]?.text ?? '', ...(await ofGame(chat)), at: chat.askedAt, isWriting: now?.kind === 'writing' },
+        ...{ text: chat.text, messages: messages.map(toMessage), tokens: tokensOf(messages) },
         now: isOpen(whole) ? (now ?? { kind: 'open' }) : null,
       }
     },
@@ -274,17 +320,21 @@ export function createChats({ store, data, service, strengths, ai, clock, change
     async getChatText(about: ChatAbout, german: boolean): Promise<ChatText> {
       const found = await find(about)
       if ('reason' in found) return found
-      const text = chatText(found.data, { patch: await data.patchNow([]), german }, await cleaner(about)).slice(0, CHAT_LIMITS.text)
+      const clear = await cleaner(about)
+      const patch = await data.patchNow([])
+      const written = (lookUps: boolean) => chatText(found.data, { patch, german, lookUps }, clear).slice(0, CHAT_LIMITS.text)
+      const copied = written(false)
+      const text = ai.connected() ? written(true) : copied
       texts.delete(text)
-      texts.set(text, { about, subject: found.subject })
+      texts.set(text, { about, subject: found.subject, copied })
       for (const oldest of [...texts.keys()].slice(0, -KNOWN_TEXTS)) texts.delete(oldest)
       return { kind: 'text', text, subject: found.subject }
     },
 
-    /** What a new chat would send, for the clipboard. Null: this text was not shown. spec: ASK-013.S2 */
+    /** What a new chat would send, for the clipboard, without look-ups. Null: this text was not shown. spec: ASK-013.S2 */
     async newChatText(text: string, question: string): Promise<string | null> {
       const shown = texts.get(text)
-      return shown ? firstMessage(text, await cleaned(shown.about, question)) : null
+      return shown ? firstMessage(shown.copied, await cleaned(shown.about, question)) : null
     },
 
     /** Begins a chat with a text that `getChatText` gave, as it is. Returns its ID. spec: ASK-009, ASK-010.S6 */
@@ -310,7 +360,7 @@ export function createChats({ store, data, service, strengths, ai, clock, change
         if (!whole || isOpen(whole) || !ai.connected()) return false
         const next = await cleaned(aboutOf(whole.chat), question)
         if (next === '') return false
-        await store.chats.addMessage(stored(id, whole.messages.length + 1, 'player', next))
+        await store.chats.addMessages([stored(id, whole.messages.length + 1, 'player', next)])
         return await send(id)
       } finally {
         asking.delete(id)
@@ -330,10 +380,11 @@ export function createChats({ store, data, service, strengths, ai, clock, change
       const whole = await store.chats.get(id)
       if (!whole || !isOpen(whole)) return null
       forget(id)
-      const last = whole.messages.at(-1)!
-      const isGone = whole.messages.length === 1
+      const at = lastQuestion(whole)
+      const last = whole.messages[at]!
+      const isGone = at === 0
       if (isGone) await store.chats.remove(id)
-      else await store.chats.removeMessage(last.id)
+      else await store.chats.removeFrom(id, last.number)
       changed()
       return { question: last.text, isGone }
     },

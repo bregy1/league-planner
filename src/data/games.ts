@@ -5,9 +5,10 @@ import { gunzipSync } from 'node:zlib'
 import { z } from 'zod'
 import { queueName, modeName, type Course, type Mode, type Outcome, type QueueName, type Role } from '../core/match'
 import type { GameNumber, NumbersOfGame, PlayerOfGame } from '../core/game'
+import { OBJECTIVES, type MoreOfGame } from '../core/gameFacts'
 import type { StoredMinutes } from '../core/minutes'
 import { counted, isAside } from './counted'
-import { match, matchCourse, matchPlayer, matchRaw } from './schema'
+import { champion, match, matchCourse, matchPlayer, matchRaw } from './schema'
 
 type Db = ReturnType<typeof drizzle>
 
@@ -31,6 +32,8 @@ export interface GameStore {
   one(id: string, failed: (error: unknown) => void): Promise<StoredGame | null>
   /** The newest counted games of these accounts on a champion in a role, but not the match of this player. spec: GAME-004 */
   others(id: string, accountIds: string[], most: number, failed: (error: unknown) => void): Promise<{ game: NumbersOfGame; number: number }[]>
+  /** Objectives, bans and kills of the same game, as far as they are stored. spec: ASK-010.S1 */
+  more(id: string, failed: (error: unknown) => void): Promise<MoreOfGame>
   /** The minutes of the same game, with Riot's name of the match. spec: GAME-005, GAME-006 */
   minutes(id: string, failed: (error: unknown) => void): Promise<{ riotId: string; minutes: StoredMinutes } | null>
 }
@@ -52,6 +55,21 @@ const answer = z.object({
         challenges: challenges.optional().catch(undefined),
       }),
     ),
+  }),
+})
+/** A copy of somebody else has less. What is missing is not known. */
+const objective = z.object({ kills: z.number().int().nonnegative(), first: z.boolean() }).optional().catch(undefined)
+const teamsAnswer = z.object({
+  info: z.object({
+    teams: z
+      .array(
+        z.object({
+          teamId: z.number().int(),
+          bans: z.array(z.object({ championId: z.number().int() })).catch([]),
+          objectives: z.object(Object.fromEntries(OBJECTIVES.map((name) => [name, objective])) as Record<(typeof OBJECTIVES)[number], typeof objective>).catch({}),
+        }),
+      )
+      .catch([]),
   }),
 })
 type Participant = z.infer<typeof answer>['info']['participants'][number]
@@ -129,6 +147,36 @@ export function createGameStore(db: Db, mostTries: number): GameStore {
       } catch (error) {
         failed(error)
         return { riotId, minutes: { state: 'open' } }
+      }
+    },
+
+    async more(id, failed) {
+      const row = db
+        .select({ raw: matchRaw.body, course: matchCourse.body })
+        .from(matchPlayer)
+        .leftJoin(matchRaw, eq(matchRaw.matchId, matchPlayer.matchId))
+        .leftJoin(matchCourse, eq(matchCourse.matchId, matchPlayer.matchId))
+        .where(eq(matchPlayer.id, id))
+        .get()
+      const read = <T>(body: Buffer | null | undefined, as: (body: Buffer) => T, otherwise: T): T => {
+        if (!body) return otherwise
+        try {
+          return as(body)
+        } catch (error) {
+          failed(error)
+          return otherwise
+        }
+      }
+      const teams = read(row?.raw, (body) => teamsAnswer.parse(JSON.parse(gunzipSync(body).toString('utf8'))).info.teams, [])
+      const banned = teams.flatMap(({ bans }) => bans.map(({ championId }) => championId))
+      const names = new Map(banned.length > 0 ? db.select({ id: champion.riotId, name: champion.name }).from(champion).where(inArray(champion.riotId, banned)).all().map(({ id, name }) => [id, name]) : [])
+      return {
+        teams: teams.map(({ teamId, bans, objectives }) => ({
+          side: teamId,
+          bans: bans.flatMap(({ championId }) => names.get(championId) ?? []),
+          objectives: Object.fromEntries(OBJECTIVES.flatMap((name) => (objectives[name] ? [[name, { count: objectives[name].kills, first: objectives[name].first }]] : []))),
+        })),
+        kills: read(row?.course, (body) => courseOf(body).kills ?? null, null),
       }
     },
 

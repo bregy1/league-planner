@@ -92,6 +92,7 @@
   "game.minutes.gone": "Riot hat die Minuten dieses Spiels nicht mehr.",
   "game.minutes.failed": "Riot hat nicht geantwortet. Versuch es gleich nochmals.",
   "game.lineup": "Alle zehn Champions",
+  "game.chats": "Chats zu diesem Spiel",
   "game.thousand": "{{n}}k",
   "game.summary": "Kills, Gold und Lanes",
   "game.base.own": "Eigene",
