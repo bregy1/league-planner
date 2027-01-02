@@ -1,6 +1,6 @@
 # CR-0114 Matches and teams from the leagues
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** Our matches and the next enemy team get into the app without typing: by themselves from the Alpine League, by pasting a copied page from the Prime League.
 
 ## Why
@@ -52,3 +52,4 @@ The boss, 2027-01-01: "did we talk about getting the data from alpine and prime 
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it, and allowed the assumptions to be made without them
+- 2027-01-02 verified
