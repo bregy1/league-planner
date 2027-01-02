@@ -1,6 +1,6 @@
 # CR-0115 Normals, ARAM and Arena on a page of their own
 
-- **Type:** baseline · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** baseline · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** a page "Unranked" shows how the player does in normals, ARAM and Arena, without any of it counting elsewhere.
 
 ## Why
@@ -37,3 +37,4 @@ The boss, 2026-12-30: "I want to add, at the end, normal and aram and arena over
 ## History
 
 - 2027-01-02 opened and approved: the boss asked for it, and wants the work to go on
+- 2027-01-02 verified
