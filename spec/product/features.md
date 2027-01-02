@@ -310,7 +310,7 @@ Notes: `notes/2026-12-31-synergies.md`, and what holds in the numbers in `notes/
 - **When do I win:** win rate by weekday and time, and after losses in a row (not chosen for the plan, 2026-12-27)
 - Match dates and availability for the team, probably through Discord events
 - Ready-made champion combinations saved by the team
-- Clash and tournament history of the team
+- Clash history of the team (its tournament games: SCOUT-063, CR-0120)
 
 ## Dropped
 

@@ -26,7 +26,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 | SCR-overview | Profile | STAT | App start, sidebar |
 | SCR-strengths | Strengths | STAT, SCOUT | Sidebar, area Solo; beside "Profile" on SCR-profile; for a whole team beside "Face-off" on SCR-teams |
 | SCR-champion | Champion | STAT | An own champion on SCR-overview, SCR-strengths or SCR-pool |
-| SCR-game | Game | GAME | A game in the list of the last games on SCR-overview, SCR-champion or SCR-profile |
+| SCR-game | Game | GAME | A game in the list of the last games on SCR-overview, SCR-champion or SCR-profile; a tournament game on SCR-facts; "Details" on SCR-match |
 | SCR-pool | Champion pool | POOL | Sidebar, area Solo |
 | SCR-counter | Counter pick | CNTR | Sidebar, area Solo |
 | SCR-blind | Blind pick | CNTR | Sidebar, area Solo, below "Counter pick" |
@@ -135,7 +135,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 
 ### SCR-game Game
 - **Purpose:** what happened in this game, and was it usual for me?
-- **Reached from:** a game in the list of the last games on SCR-overview, SCR-champion or SCR-profile, with a click anywhere on its row, in a tab of its own; closing the tab leads there (GAME-001)
+- **Reached from:** a game in the list of the last games on SCR-overview, SCR-champion or SCR-profile, or a tournament game on SCR-facts, with a click anywhere on its row; "Details" on SCR-match; in a tab of its own; closing the tab leads there (GAME-001, SCOUT-063, MATCH-014)
 - **Requirements:** GAME-001 to GAME-013, ASK-011, ASK-012
 - **States:**
   - **default:** the head has the two champions of the lane, such as "Ahri against Zed", then won or lost, my score, queue, role, length and day. Below it the switch "Both teams", "One value" and "Over time", and at the right "Ask AI", "Older" and "Newer". At the left of every view, and it stays while the page scrolls: won or lost on green or red, and all ten champions by lane with score and gold; below 1100 px this is one row above the view (GAME-009)
@@ -319,7 +319,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-facts Face-off
 - **Purpose:** before the draft: how do we win, with which champions, and against what?
 - **Reached from:** the sidebar, area Team; "Face-off" at a team on SCR-teams and at a match on SCR-match; "Draft preparation" on SCR-match
-- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025, SCOUT-029, SCOUT-030, SCOUT-033 to SCOUT-036, SCOUT-054 to SCOUT-061, DRAFT-001 to DRAFT-008, DRAFT-017, DRAFT-022 to DRAFT-024, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008, POOL-012, IMP-004, IMP-005
+- **Requirements:** SCOUT-012, SCOUT-013, SCOUT-020, SCOUT-023, SCOUT-025, SCOUT-029, SCOUT-030, SCOUT-033 to SCOUT-036, SCOUT-054 to SCOUT-061, SCOUT-063, DRAFT-001 to DRAFT-008, DRAFT-017, DRAFT-022 to DRAFT-024, MATCH-013, SCOUT-048, STAT-031 (icon beside each name in the part "Players", both teams), ASK-001 to ASK-008, POOL-012, IMP-004, IMP-005
 - **Mockup:** `mockups/tournament-stats.html`, for the part "Tournament stats"
 - **States:**
   - **the second team has a match to come:** "Set live" in the head
@@ -328,7 +328,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **two teams:** both on top in their colours, the second one with the next match and an X, always in the same size; "Champions" has the win rates of blind picks; "Include our results" at the top
   - **a filter on "Players":** only the champions that match are there, with those of another role or played long ago where the filter asks for them; "Both teams" counts more than 10 games or 30,000 points, orders by that, and has the others paler below
   - **bad at it:** a champion the player of the app has set to "Bad at it" is named nowhere as theirs to pick, to blind pick, to answer with or to bring in a pair. "Players" keeps it at its place with that word as a label, "Champions" has it at the end of their list with the same numbers, the label in place of "blind pick" or "don't blind", and of the reasons only those that ask for care; the prompt for the AI lists it as not wanted. Where only such a champion would fit ("Pairs that work", a filter of "Champions"), the sentence there says so
-  - **part "Tournament stats":** for each team a box in its colour that says in five words how it plays, with the numbers small below; then a table for lanes, objectives and what decides their games, with both teams beside each other and "So for you" at the end when the own team and one enemy have enough games (below the numbers up to 1100 px of window width); the records by gold, length and side; picks and bans; fights, splitpush and hypercarry. One team alone has the whole width
+  - **part "Tournament stats":** for each team a box in its colour that says in five words how it plays, with the numbers small below; then for each team the list of its games, the newest five first, on green or red, with both sides as five pictures, beside each other from 1500 px of window width on; then a table for lanes, objectives and what decides their games, with both teams beside each other and "So for you" at the end when the own team and one enemy have enough games (below the numbers up to 1100 px of window width); the records by gold, length and side; picks and bans; fights, splitpush and hypercarry. One team alone has the whole width
   - **"Tournament stats", few or no games:** under 5 games a note in yellow in place of the five words; without a game a sentence with what to do, and "no game" in the tables
   - **"Tournament stats", minutes missing:** a line at the head of the lanes says for how many games the gold at 15 minutes is known, with "Load the minutes of n games", then the games to go with "Stop"; without a key the line says what is missing
   - **one team hidden:** the other one alone over the whole width, with a button that brings the hidden one back
@@ -379,7 +379,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-match Match with its draft
 - **Purpose:** what do we ban and pick now, against exactly this team?
 - **Reached from:** a match on SCR-matches; "Open the match" on SCR-facts (without a match it is "New match" and leads to SCR-matches)
-- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-013, DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-023, DRAFT-025, SCOUT-018, SCOUT-020, SYN-010, SYN-011, TEAM-007, TEAM-008, IMP-003 to IMP-006, IMP-010
+- **Requirements:** MATCH-002 to MATCH-004, MATCH-008 to MATCH-014, DRAFT-009 to DRAFT-016, DRAFT-018 to DRAFT-023, DRAFT-025, SCOUT-018, SCOUT-020, SYN-010, SYN-011, TEAM-007, TEAM-008, IMP-003 to IMP-006, IMP-010
 - **States:**
   - **live or not:** "Set live" in the head, in a window narrower than 1600 only as a ring with a dot (named on hover and for screen readers), so that the head stays one line high; in the live match "Live", "Close live match" and "Face-off" with its word. When another match was live until now, one line says which one is no longer live
   - **default:** as in the champion select: our team on the left, theirs on the right, bans above, the picks in the order in which they were made; in the middle whose turn it is in the colour of that team with "Undo", the field for the next champion, and the advice, whose rows say which role can pick early and which should wait; below it the button "Draft preparation", which leads to that part of SCR-facts with both teams
@@ -394,7 +394,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **nothing stands out:** a sentence in place of the advice
   - **draft complete:** both teams, the kind of damage, and the buttons for the result
   - **without a draft:** only the results, with a button to add the draft
-  - **from the match day on:** one line below the head says how many games came from Riot, when it looked, and what holds it up, with "Look now"
+  - **from the match day on:** one line below the head says how many games came from Riot, when it looked, and what holds it up, with "Look now"; a game that came from Riot has "Details" beside its result, which opens it in a tab
   - **shared with others:** at the end of the page who changed the match last and when; below the head once, for whoever was overtaken, by whom, with "OK"
   - **somebody else writes:** one line above the draft, "Ada writes. You see it live.", with the button "Write myself". The draft, the results, the line-up, the games, the day and "Delete" are locked and stay readable, and the field for the next champion is gone; the advice, its reasons and the ways to other pages work as before
   - **I write:** "You write." in small letters beside the buttons for the result. Nothing when nobody writes, and nothing of all this without a code
