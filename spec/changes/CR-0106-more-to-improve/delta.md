@@ -32,6 +32,7 @@
   - **S8** Given the last 30 games and at least 30 before them, then a weakness says "better", "worse" or "no clear change" against the games before.
   - **S9** Given solo kills, then the number beside mine is what is usual in this role, and the row says "usual in this role" and not "opponents", because the solo kills of the one opponent say nothing about the lane.
   - **S10** Given stored games that are still to be gone through after an update of the app, then the page says how many are left, and its numbers grow by themselves.
+  - **S11** Given more wards placed than the opponents, then this is "even" and never a strength: of 40 such cases only 60% held in the other games, and 23% turned.
 - **Depends on:** STAT-039
 
 ### STAT-041 Work on this first

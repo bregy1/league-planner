@@ -32,7 +32,7 @@
   "strengths.vision.meaning": "Vision Score pro Minute.",
   "strengths.wardsPlaced": "Wards gestellt",
   "strengths.wardsPlaced.short": "Wards gestellt",
-  "strengths.wardsPlaced.meaning": "Gestellte Wards pro Spiel, so wie Riot sie zählt. Verglichen pro 10 Minuten.",
+  "strengths.wardsPlaced.meaning": "Gestellte Wards pro Spiel, so wie Riot sie zählt. Verglichen pro 10 Minuten. Mehr zu stellen gilt hier nicht als Stärke, weil das im Test nicht hielt.",
   "strengths.controlWards": "Control Wards",
   "strengths.controlWards.short": "Control Wards",
   "strengths.controlWards.meaning": "Gesetzte Control Wards pro Spiel. Verglichen pro 10 Minuten.",

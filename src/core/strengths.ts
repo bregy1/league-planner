@@ -54,6 +54,8 @@ interface Definition {
   digits: number
   /** In percent. */
   percent?: true
+  /** More of it held in the other games too seldom to be a strength. spec: STAT-040.S11 */
+  behindOnly?: true
   /** Fewer is better. spec: STAT-040.S7 */
   lower?: true
   /** What is usual in the role, for a number that the one of the opponent says nothing about. */
@@ -139,7 +141,7 @@ export const STRENGTHS: Record<StrengthMeasure, Definition> = {
     compared: ({ vision }, minutes) => scaled(vision, 1 / minutes),
   },
   wardsPlaced: {
-    ...{ group: 'vision', points: 4.3, digits: 1 },
+    ...{ group: 'vision', points: 4.3, digits: 1, behindOnly: true },
     spread: byRole(1.2, 1.91, 1.53, 1.19, 3.22),
     compared: ({ wardsPlaced }, minutes) => in10(wardsPlaced, minutes),
     shown: ({ wardsPlaced }) => wardsPlaced,
@@ -310,7 +312,7 @@ export function measured(measure: StrengthMeasure, role: Role, games: LaneGame[]
 }
 
 function rowOf(measure: StrengthMeasure, role: Role, games: LaneGame[]): StrengthRow {
-  const { digits, lower, usual } = STRENGTHS[measure]
+  const { digits, lower, usual, behindOnly } = STRENGTHS[measure]
   const better = lower ? -1 : 1
   const known = measured(measure, role, games)
   const row = { measure, games: known.length, against: usual ? ('usual' as const) : ('opponents' as const) }
@@ -321,7 +323,8 @@ function rowOf(measure: StrengthMeasure, role: Role, games: LaneGame[]): Strengt
     // From the rounded values, so that it matches what the player can calculate from the screen.
     return { mine, theirs, gap: rounded(better * (mine - theirs), digits) }
   }
-  const { distance, spread: own, error, verdict } = judge(known, gamesFor(measure))
+  const { distance, spread: own, error, verdict: judged } = judge(known, gamesFor(measure))
+  const verdict = judged === 'strength' && behindOnly ? 'even' : judged
   const likely = error === null ? null : STRENGTH_RULE.errors * error
 
   /** spec: STAT-040.S8 */
@@ -373,7 +376,8 @@ export const TURNS_TOO_OFTEN: readonly StrengthMeasure[] = ['soloKills', 'killSh
  */
 export function lowestOf(rows: StrengthRow[], games: number): StrengthRow | null {
   const contradicts = ({ verdict, gap, distance }: StrengthRow) => verdict === 'weakness' && gap! * distance! <= 0
-  const known = rows.filter((row) => row.games >= games && !TURNS_TOO_OFTEN.includes(row.measure) && !contradicts(row))
+  const isAhead = ({ measure, distance }: StrengthRow) => STRENGTHS[measure].behindOnly && distance! > 0
+  const known = rows.filter((row) => row.games >= games && !TURNS_TOO_OFTEN.includes(row.measure) && !contradicts(row) && !isAhead(row))
   const behind = known.filter(({ verdict }) => verdict === 'weakness')
   const [lowest] = (behind.length > 0 ? behind : known).toSorted((a, b) => a.distance! - b.distance!)
   return lowest && lowest.verdict !== 'strength' ? lowest : null

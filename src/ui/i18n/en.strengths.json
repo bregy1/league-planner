@@ -32,7 +32,7 @@
   "strengths.vision.meaning": "Vision score per minute.",
   "strengths.wardsPlaced": "Wards placed",
   "strengths.wardsPlaced.short": "Wards placed",
-  "strengths.wardsPlaced.meaning": "Wards placed in a game, as Riot counts them. Compared per 10 minutes.",
+  "strengths.wardsPlaced.meaning": "Wards placed in a game, as Riot counts them. Compared per 10 minutes. Placing more is no strength here, because that did not hold in tests.",
   "strengths.controlWards": "Control wards",
   "strengths.controlWards.short": "Control wards",
   "strengths.controlWards.meaning": "Control wards placed in a game. Compared per 10 minutes.",

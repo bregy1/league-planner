@@ -64,13 +64,13 @@ it('@spec STAT-046.S2 one strength beside a weakness, else up to five, fewer dea
   expect(abouts(said(games(60, () => ({ ...at('deaths', 0.9), ...at('cs10', -0.5) }))))).toEqual(['weakness cs10', 'strength deaths'])
 })
 
-it('@spec STAT-046.S3 nothing about low kill participation, few own solo kills or many wards', () => {
+it('@spec STAT-046.S3 STAT-040.S11 nothing about low kill participation, few own solo kills or many wards', () => {
   const list = games(60, () => ({ ...at('killShare', -0.6), soloKills: 0.94 }), () => ({ theirs: { ...LEVEL, soloKills: 3.3 } }))
   const verdicts = new Map(compareWithOpponents(list, 'MIDDLE').map(({ measure, verdict }) => [measure, verdict]))
   expect([verdicts.get('killShare'), verdicts.get('soloKills')]).toEqual(['weakness', 'weakness'])
   expect(abouts(said(list))).toEqual(['weakness soloBalance'])
   const warding = games(60, () => at('wardsPlaced', 0.6))
-  expect(verdictOf(warding, 'wardsPlaced')).toBe('strength')
+  expect(verdictOf(warding, 'wardsPlaced')).toBe('even')
   expect(said(warding).filter(({ measure }) => measure === 'wardsPlaced')).toEqual([])
   expect(abouts(said(games(60, () => at('wardsPlaced', -0.6))))).toEqual(['weakness wardsPlaced'])
 })
