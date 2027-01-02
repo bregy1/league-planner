@@ -1,6 +1,6 @@
 # CR-0116 "Better" only where it holds
 
-- **Type:** change · **Status:** approved · **Opened:** 2027-01-02
+- **Type:** change · **Status:** verified · **Opened:** 2027-01-02
 - **Intent:** "better" or "worse" for the last 30 games is only said where the next games confirm it.
 
 ## Why
@@ -23,3 +23,4 @@ Tested for the strengths in words (`notes/2027-01-02-strengths-in-words.md`): th
 ## History
 
 - 2027-01-02 opened and approved: announced to the boss, who wants the work to go on
+- 2027-01-02 verified
