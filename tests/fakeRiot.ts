@@ -44,9 +44,18 @@ interface FakeMatch {
   result: string
   entries: FakeEntry[]
   bans: [number[], number[]]
+  took?: [Took, Took]
   more: Record<string, unknown>[]
   /** Riot IDs stay in a match as they were when it was played. */
   names: Map<string, string>
+}
+
+/** How many objectives of each kind a team took. One that is missing is left out of the answer. */
+export interface Took {
+  dragon?: number
+  horde?: number
+  riftHerald?: number
+  baron?: number
 }
 
 export interface GameOptions {
@@ -75,6 +84,8 @@ export interface GameOptions {
   number?: number
   /** Banned champions of both sides in their order, the blue one first. -1 for none. */
   bans?: [number[], number[]]
+  /** What both sides took, the blue one first. Without it the answer says nothing about objectives. */
+  took?: [Took, Took]
   /** Further numbers in Riot's answer for the first players, or `undefined` for one that it leaves out. */
   more?: Record<string, unknown>[]
 }
@@ -191,6 +202,7 @@ export function createFakeRiot(now: () => number = Date.now) {
         result: options.result ?? 'GameComplete',
         entries,
         bans: options.bans ?? [[], []],
+        took: options.took,
         more: options.more ?? [],
         names: new Map(own.map((player) => [player.id, `${player.name}#${player.tag}`])),
       })
@@ -250,7 +262,10 @@ export function createFakeRiot(now: () => number = Date.now) {
           tournamentCode: match.queue === TOURNAMENT ? 'EUW-TEST-CODE' : '',
           platformId: match.server.toUpperCase(),
           participants,
-          teams: match.bans.map((bans, i) => ({ teamId: 100 + 100 * i, bans: bans.map((championId, turn) => ({ championId, pickTurn: 2 * turn + i + 1 })) })),
+          teams: match.bans.map((bans, i) => ({
+            ...{ teamId: 100 + 100 * i, bans: bans.map((championId, turn) => ({ championId, pickTurn: 2 * turn + i + 1 })) },
+            ...(match.took && { objectives: Object.fromEntries(Object.entries(match.took[i]!).map(([kind, kills]) => [kind, { first: false, kills }])) }),
+          })),
         },
       })
     },

@@ -225,6 +225,13 @@
       "when": 1798848382790,
       "tag": "0031_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798855025822,
+      "tag": "0032_objectives_and_wards",
+      "breakpoints": true
     }
   ]
 }

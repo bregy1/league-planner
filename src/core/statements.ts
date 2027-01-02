@@ -3,12 +3,16 @@ import type { Role } from './match'
 import {
   acrossChampions,
   average,
+  gamesFor,
   judge,
   LATELY,
+  lowestOf,
   measured,
   pointsOf,
   rounded,
+  STRENGTH_MEASURES,
   STRENGTHS,
+  TURNS_TOO_OFTEN,
   type ComparedChampion,
   type Distance,
   type LaneGame,
@@ -19,18 +23,23 @@ import {
 import type { Champion } from './types'
 
 /**
- * Stricter than the table: of the weaknesses 96% were there again in the other games of the same player, and of the strengths 97%
- * (`notes/2027-01-02-strengths-in-words.md`). spec: STAT-046.S1
+ * Stricter than the table: of the weaknesses 94% were there again in the other games of the same player, and 4% the other way
+ * round (`notes/2027-01-02-strengths-in-words.md`). spec: STAT-046.S1
  */
 export const STATEMENT_RULE = {
   /** In the role, and with the measure. */
-  games: 40,
+  games: 30,
   /** So many times as large as its own uncertainty. */
   errors: 3,
   /** spec: STAT-046.S2 */
-  weaknesses: 3,
-  all: 5,
+  weaknesses: 4,
+  /** Beside a weakness, and without one. */
+  strengths: { beside: 1, alone: 5 },
+  /** A weakness that is only probable. Below this it was the other way round too often. spec: STAT-046.S13 */
+  probably: { games: 40, errors: 2.5 },
 }
+/** Of the other weaknesses too few were there again when they were only probable. spec: STAT-046.S13 */
+export const PROBABLY: readonly StrengthMeasure[] = ['cs10', 'csLater', 'objectives', 'vision', 'wardsPlaced', 'controlWards', 'wardsCleared']
 /** In won games alone and in lost games alone: so far on the same side, in so many games of each. spec: STAT-046.S5 */
 const ALIKE = { distance: 0.15, each: 8 }
 
@@ -42,7 +51,9 @@ export type StatementAbout = StrengthMeasure | 'soloBalance' | LaneMood
 type Lanes = Partial<Record<Role, number>>
 /** From the same games as `STRENGTHS`. A jungler and a support have hardly any solo kills. */
 const SOLO = {
-  /** Win rate points for one usual spread of the difference. */
+  /** Few games have one, so a verdict needs as many as in the table. spec: STAT-046.S4 */
+  games: Math.max(STATEMENT_RULE.games, gamesFor('soloKills')),
+  /** Win rate points for a difference of one `spread`, which is the usual spread of the own solo kills and not of the difference. */
   points: 14.2,
   spread: { TOP: 2.32, MIDDLE: 2.18, BOTTOM: 1.27 } as Lanes,
   both: { usual: { TOP: 4.82, MIDDLE: 4.24, BOTTOM: 1.77 } as Lanes, spread: { TOP: 3.03, MIDDLE: 3.03, BOTTOM: 1.85 } as Lanes },
@@ -51,7 +62,10 @@ const SOLO = {
 /** One sentence: what it is about, and the numbers that go into it. */
 export interface Statement {
   about: StatementAbout
-  kind: 'weakness' | 'strength' | 'neutral'
+  /** `lowest`: nothing is clearly behind, and this is the furthest back. spec: STAT-046.S15 */
+  kind: 'weakness' | 'lowest' | 'strength' | 'neutral'
+  /** Behind, but not clearly: a weakness that is only probable, or a lowest point that is a weakness in the table. */
+  likely: boolean
   /** Its row in the table. */
   measure: StrengthMeasure
   games: number
@@ -66,10 +80,10 @@ export interface Statement {
   lately: { last: number; before: number } | null
 }
 
-/** Low kill participation and few own solo kills were the other way round in the other games too often. spec: STAT-046.S3 */
-export const SAID: Record<Exclude<Statement['kind'], 'neutral'>, readonly StrengthMeasure[]> = {
-  weakness: ['laneWon', 'earlyTakedowns', 'cs10', 'csLater', 'vision', 'controlWards', 'wardsCleared', 'deaths'],
-  strength: ['laneWon', 'earlyTakedowns', 'cs10', 'csLater', 'vision', 'controlWards', 'wardsCleared', 'killShare', 'deaths'],
+/** What was the other way round in the other games too often is not said, like many wards placed as a strength. spec: STAT-046.S3 */
+export const SAID: Record<'weakness' | 'strength', readonly StrengthMeasure[]> = {
+  weakness: STRENGTH_MEASURES.filter((measure) => !TURNS_TOO_OFTEN.includes(measure)),
+  strength: ['laneWon', 'earlyTakedowns', 'cs10', 'csLater', 'objectives', 'vision', 'controlWards', 'wardsCleared', 'killShare', 'deaths'],
 }
 /** Of these it was there again in won games and in lost games. Of the others it is partly the result of the game. */
 const ALIKE_IN: readonly StrengthMeasure[] = ['controlWards', 'wardsCleared', 'killShare', 'cs10']
@@ -93,8 +107,11 @@ function ofMeasure(row: StrengthRow, role: Role, games: LaneGame[], champions: C
   if (verdict !== 'strength' && verdict !== 'weakness') return null
   const known = measured(measure, role, games)
   const { distance, spread, verdict: strict } = judge(known, STATEMENT_RULE.games, STATEMENT_RULE.errors)
-  // Judged per minute and shown per game: a sentence whose numbers say the opposite helps nobody.
-  if (strict !== verdict || !SAID[verdict].includes(measure) || gap! * distance <= 0) return null
+  const likely = strict !== verdict
+  const { games: enough, errors } = STATEMENT_RULE.probably
+  if (likely && !(verdict === 'weakness' && PROBABLY.includes(measure) && judge(known, enough, errors).verdict === verdict)) return null
+  // Judged by more than what is shown: a sentence whose numbers say the opposite helps nobody.
+  if (!SAID[verdict].includes(measure) || gap! * distance <= 0) return null
   const side = Math.sign(distance)
   const across = acrossChampions(row, champions)
 
@@ -107,7 +124,7 @@ function ofMeasure(row: StrengthRow, role: Role, games: LaneGame[], champions: C
     return clear && numbers.last > numbers.before ? numbers : null
   }
   return {
-    ...{ about: measure, kind: verdict, measure, games: known.length, mine: mine!, theirs: theirs! },
+    ...{ about: measure, kind: verdict, likely, measure, games: known.length, mine: mine!, theirs: theirs! },
     alike: ALIKE_IN.includes(measure) && isAlike(known, side),
     champions: across.on.length > 0 && across.notOn.length > 0 ? { on: across.on, notOn: across.notOn } : null,
     lately: lately(),
@@ -120,9 +137,9 @@ function ofSoloKills(role: Role, games: LaneGame[]): Found[] {
   if (spread === undefined || usual === undefined || both === undefined) return []
   const known = games.flatMap(({ win, mine, theirs }) => (mine.soloKills === null || theirs.soloKills === null ? [] : [{ win, mine: mine.soloKills, theirs: theirs.soloKills }]))
   if (known.length === 0) return []
-  const of = (distance: (game: (typeof known)[number]) => number) => judge(known.map((game) => ({ win: game.win, distance: distance(game) })), STATEMENT_RULE.games, STATEMENT_RULE.errors)
+  const of = (distance: (game: (typeof known)[number]) => number) => judge(known.map((game) => ({ win: game.win, distance: distance(game) })), SOLO.games, STATEMENT_RULE.errors)
   const [mine, theirs] = [average(known.map((game) => game.mine)), average(known.map((game) => game.theirs))]
-  const found = { measure: 'soloKills' as const, games: known.length, alike: false, champions: null, lately: null, group: 'lane' as const }
+  const found = { measure: 'soloKills' as const, likely: false, games: known.length, alike: false, champions: null, lately: null, group: 'lane' as const }
 
   const balance = of((game) => (game.mine - game.theirs) / spread)
   const together = of((game) => (game.mine + game.theirs - usual) / both)
@@ -144,10 +161,23 @@ function strongest(found: Found[], most: number): Found[] {
   return byWorth.filter((each) => chosen.includes(each))
 }
 
-/** Weaknesses, then strengths, then how the lanes are. `rows` and `champions` are of these games, the newest first. spec: STAT-046 */
+/** Without any claim, so without what else the games say about it. spec: STAT-046.S15 */
+function lowestPoint(rows: StrengthRow[]): Statement[] {
+  const lowest = lowestOf(rows, STATEMENT_RULE.games)
+  if (!lowest) return []
+  const { measure, games, mine, theirs, verdict } = lowest
+  return [{ about: measure, kind: 'lowest', likely: verdict === 'weakness', measure, games, mine: mine!, theirs: theirs!, alike: false, champions: null, lately: null }]
+}
+
+/** What to improve, then strengths, then how the lanes are. `rows` and `champions` are of these games, the newest first. spec: STAT-046 */
 export function statementsOf(games: LaneGame[], role: Role, rows: StrengthRow[], champions: ComparedChampion[]): Statement[] {
   const found = [...rows.flatMap((row) => ofMeasure(row, role, games, champions) ?? []), ...ofSoloKills(role, games)]
   const of = (kind: Statement['kind']) => found.filter((each) => each.kind === kind)
-  const weaknesses = strongest(of('weakness'), STATEMENT_RULE.weaknesses)
-  return [...weaknesses, ...strongest(of('strength'), STATEMENT_RULE.all - weaknesses.length), ...of('neutral')].map(({ group: _group, worth: _worth, ...statement }) => statement)
+  const clear = strongest(of('weakness').filter(({ likely }) => !likely), STATEMENT_RULE.weaknesses)
+  // spec: STAT-046.S13 — what is clear comes first, and is never left out for what is only probable.
+  const weaknesses = [...clear, ...strongest(of('weakness').filter(({ likely }) => likely), STATEMENT_RULE.weaknesses - clear.length)]
+  const { beside, alone } = STATEMENT_RULE.strengths
+  const rest = [...strongest(of('strength'), weaknesses.length > 0 ? beside : alone), ...of('neutral')]
+  const plain = ({ group: _group, worth: _worth, ...statement }: Found): Statement => statement
+  return [...(weaknesses.length > 0 ? weaknesses.map(plain) : lowestPoint(rows)), ...rest.map(plain)]
 }

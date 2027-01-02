@@ -1,10 +1,12 @@
 // The comparison with the lane opponents, from Riot's answers to what the page Strengths gets, and the kills of older games.
 import Database from 'better-sqlite3'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { StrengthMeasure, StrengthsPage } from '../../src/core/strengths'
 import type { PlayerInput } from '../../src/core/team'
 import type { Filters, ProfileChoice } from '../../src/core/types'
+import { reduced } from '../../src/data/shared/forms'
 import { strengthInputs } from '../../src/main/inputs'
 import { createTeamService } from '../../src/main/teamService'
 import { TOURNAMENT, type FakePlayer, type GameOptions } from '../fakeRiot'
@@ -21,7 +23,7 @@ beforeEach(async () => {
 const challenges = (values: Record<string, unknown> = {}) => ({
   challenges: {
     ...{ laningPhaseGoldExpAdvantage: 0, takedownsFirstXMinutes: 4, laneMinionsFirst10Minutes: 66, jungleCsBefore10Minutes: 4 },
-    ...{ soloKills: 2, controlWardsPlaced: 2, wardTakedowns: 3, killParticipation: 0.5 },
+    ...{ soloKills: 2, controlWardsPlaced: 2, wardTakedowns: 3, killParticipation: 0.5, dragonTakedowns: 1, voidMonsterKill: 2, baronTakedowns: 1 },
     ...values,
   },
 })
@@ -54,6 +56,8 @@ const read = <T>(sql: string): T[] => {
   db.close()
   return rows
 }
+/** The last statement of the migration. */
+const MEASURE_AGAIN = readFileSync('drizzle/0032_objectives_and_wards.sql', 'utf8').split('--> statement-breakpoint').at(-1)!
 const change = (sql: string) => {
   const db = new Database(join(dirname(world.keyFile), 'planner.sqlite'))
   db.exec(sql)
@@ -205,21 +209,87 @@ describe('the games that are compared', () => {
   })
 })
 
+/** What both teams took: 5 and 2. */
+const TOOK: GameOptions['took'] = [{ dragon: 2, horde: 1, riftHerald: 1, baron: 1 }, { dragon: 1, horde: 0, riftHerald: 0, baron: 1 }]
+
 describe('the measures of a match', () => {
-  it('@spec STAT-040.S1 come from Riot’s answer, for both', async () => {
-    const numbers = { deaths: 3, visionScore: 24, totalMinionsKilled: 150, neutralMinionsKilled: 10 }
+  it('@spec STAT-040.S1 STAT-047.S5 STAT-047.S6 come from Riot’s answer, for both', async () => {
+    const numbers = { deaths: 3, visionScore: 24, wardsPlaced: 11, totalMinionsKilled: 150, neutralMinionsKilled: 10 }
     const more = both({
       ...{ laningPhaseGoldExpAdvantage: 1, takedownsFirstXMinutes: 7, laneMinionsFirst10Minutes: 70.2, jungleCsBefore10Minutes: 4 },
       ...{ soloKills: 3, controlWardsPlaced: 5, wardTakedowns: 6, killParticipation: 0.625 },
     })
-    play(world.riot.player('Rowan'), 1, { minutes: 20, more: more.map((each, i) => (i === 0 ? { ...each, ...numbers } : each)) })
+    play(world.riot.player('Rowan'), 1, { minutes: 20, took: TOOK, more: more.map((each, i) => ({ ...each, wardsPlaced: 7, ...(i === 0 && numbers) })) })
     await world.add('Rowan#EUW')
     const found = await page()
     expect(Object.fromEntries(found.measures.map(({ measure, mine }) => [measure, mine]))).toEqual({
       ...{ laneWon: 100, earlyTakedowns: 7, cs10: 74.2, soloKills: 3, csLater: 8.6 },
-      ...{ vision: 1.2, controlWards: 5, wardsCleared: 6, deaths: 3, killShare: 63 },
+      // One drake, one of the grubs and heralds, and the Baron.
+      objectives: 60,
+      ...{ vision: 1.2, wardsPlaced: 11, controlWards: 5, wardsCleared: 6, deaths: 3, killShare: 63 },
     })
     expect(rowOf(found, 'killShare').theirs).toBe(50)
+    expect(rowOf(found, 'objectives').theirs).toBe(100)
+    expect(rowOf(found, 'wardsPlaced').theirs).toBe(7)
+  })
+
+  it('@spec STAT-047.S3 the objectives are not known when one number is missing', async () => {
+    const sent: [string, GameOptions][] = [
+      ['all of them', { took: TOOK }],
+      ['nothing about objectives', {}],
+      ['no grubs', { took: [{ dragon: 2, riftHerald: 1, baron: 1 }, TOOK![1]] }],
+      ['no grubs of the others', { took: [TOOK![0], { dragon: 1, riftHerald: 0, baron: 1 }] }],
+      ['no drakes of the player', { took: TOOK, more: both({ dragonTakedowns: undefined }) }],
+      ['a strange number', { took: TOOK, more: both({}, { voidMonsterKill: 'many' }) }],
+    ]
+    for (const [i, [, options]] of sent.entries()) play(world.riot.player(`Rowan${i}`), 1, options)
+    for (const [i, [what]] of sent.entries()) {
+      const [id] = await world.add(`Rowan${i}#EUW`)
+      await world.service.selectAccounts([id!])
+      expect(rowOf(await page(), 'objectives'), what).toMatchObject(i === 0 ? { games: 1, mine: 60 } : { games: 0, mine: null })
+    }
+  })
+
+  it('@spec STAT-047.S3 the copy of a shared match has them too', () => {
+    const id = play(world.riot.player('Rowan'), 1, { took: TOOK })[0]!
+    const info = JSON.parse(reduced(world.riot.matchText(id, KEY))).info
+    expect(info.teams.map(({ objectives }: { objectives: unknown }) => objectives)).toEqual(TOOK!.map((took) => Object.fromEntries(Object.entries(took).map(([kind, kills]) => [kind, { kills }]))))
+    expect(info.participants[0].challenges).toMatchObject({ dragonTakedowns: 1, voidMonsterKill: 2, baronTakedowns: 1 })
+  })
+
+  it('@spec STAT-047.S4 what an earlier version measured stays there until it is measured again, step by step', async () => {
+    play(world.riot.player('Rowan'), 25, { took: TOOK, more: both({ takedownsFirstXMinutes: 8 }).map((each) => ({ ...each, wardsPlaced: 7 })) })
+    await world.add('Rowan#EUW')
+    const now = await page()
+    expect(rowOf(now, 'objectives')).toMatchObject({ games: 25, mine: 60 })
+    await world.restart()
+    // As the update finds it: the new columns are empty.
+    change('update match_measure set dragons = null, void_monsters = null, barons = null, team_dragons = null, team_early = null, team_barons = null, wards_placed = null')
+    change(MEASURE_AGAIN)
+
+    const before = await page()
+    expect(before).toMatchObject({ games: 25, waiting: 0 })
+    expect(rowOf(before, 'earlyTakedowns')).toEqual(rowOf(now, 'earlyTakedowns'))
+    for (const measure of ['objectives', 'wardsPlaced'] as const) expect(rowOf(before, measure)).toMatchObject({ games: 0, verdict: 'few' })
+    expect(await world.store.countDamage(10, 1)).toBe(10)
+    const half = await page()
+    for (const measure of ['objectives', 'wardsPlaced'] as const) expect(rowOf(half, measure).games).toBe(10)
+    expect(rowOf(half, 'earlyTakedowns').games).toBe(25)
+    expect([await world.store.countDamage(20, 2), await world.store.countDamage(20, 3)]).toEqual([15, 0])
+    expect((await page()).measures).toEqual(now.measures)
+    expect(read('select number from match_measure')).toHaveLength(250)
+  })
+
+  it('@spec STAT-047.S4 a stored answer that cannot be read keeps its earlier numbers', async () => {
+    const [broken] = play(world.riot.player('Rowan'), 2, { took: TOOK })
+    await world.add('Rowan#EUW')
+    await world.restart()
+    change('update match_measure set team_dragons = null')
+    change(MEASURE_AGAIN)
+    change(`update match_raw set body = x'00' where match_id = (select id from match where riot_id = '${broken}')`)
+    expect(await world.store.countDamage(10, 1)).toBe(2)
+    const found = await page()
+    expect([found.games, rowOf(found, 'deaths').games, rowOf(found, 'objectives').games]).toEqual([2, 2, 1])
   })
 
   it('what Riot does not send is not known, and not 0', async () => {

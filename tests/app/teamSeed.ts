@@ -9,7 +9,7 @@ import { ROLES, type Role } from '../../src/core/match'
 import { openStore } from '../../src/data/store'
 import { PARTS, type Part } from '../../src/ui/teams'
 import { readMatch } from '../../src/sources/riot'
-import type { FakePlayer, FakeRiot } from '../fakeRiot'
+import type { FakePlayer, FakeRiot, GameOptions } from '../fakeRiot'
 import { kits } from '../fakeSources'
 import { connect, dataFile, GOOD_KEY, launch, newFolder, startFakeRiot } from './helpers'
 
@@ -161,6 +161,8 @@ export interface SeedGames {
   against?: Partial<Record<Role, number>>
   /** What Riot says besides of the first and of the lane opponent, as in `GameOptions`. By the number of the game. */
   more?(n: number): Record<string, unknown>[]
+  /** The objectives of both teams, as in `GameOptions`. */
+  took?: GameOptions['took']
 }
 
 export interface SeedPlayer {
@@ -255,8 +257,8 @@ export async function seedTeams(folder: string, riot: FakeRiot, teams: SeedTeam[
       if (rank) await store.saveRanks(account.id, solo(rank), now)
       const by = { fake, accountId: account.id, role: players[i]!.role }
       known.set(players[i]!.name, by)
-      for (const { champion, games: count, wins, role = by.role, daysAgo, against, patch, more } of games) {
-        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, patch, more: more?.(n), win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } }, daysAgo)
+      for (const { champion, games: count, wins, role = by.role, daysAgo, against, patch, more, took } of games) {
+        for (let n = 0; n < count; n++) await write([by], { championId: champion, role, patch, took, more: more?.(n), win: isWon(n, count, wins), against: { [role]: BYSTANDER, ...against } }, daysAgo)
       }
       await store.saveMastery(account.id, Object.entries(mastery).map(([id, points]) => ({ championId: Number(id), points, lastPlayedAt: null })), now)
     }

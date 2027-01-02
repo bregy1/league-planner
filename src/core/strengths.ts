@@ -3,7 +3,7 @@ import { MINUTE_15, type Kill, type QueueName, type Role } from './match'
 import type { Statement } from './statements'
 import type { Champion, Empty } from './types'
 
-export const STRENGTH_GROUPS = ['lane', 'later', 'vision', 'fights'] as const
+export const STRENGTH_GROUPS = ['lane', 'later', 'objectives', 'vision', 'fights'] as const
 export type StrengthGroup = (typeof STRENGTH_GROUPS)[number]
 
 /** What Riot's answer says of one player in one game, as it stands there. Null: it does not say it, which is never the same as 0. */
@@ -22,9 +22,19 @@ export interface Measured {
   deaths: number | null
   /** The share of the kills of the team, from 0 to 1. */
   killShare: number | null
+  /** Takedowns. `voidMonsters` are grubs, heralds and Barons together, as Riot counts them. */
+  dragons: number | null
+  voidMonsters: number | null
+  barons: number | null
+  /** What the own team took. The early ones are grubs and heralds. */
+  teamDragons: number | null
+  teamEarly: number | null
+  teamBarons: number | null
+  wardsPlaced: number | null
 }
-/** Without `cs`, of which only what comes after 10 minutes is compared. */
-export type StrengthMeasure = Exclude<keyof Measured, 'cs'> | 'csLater'
+type OfObjectives = 'dragons' | 'voidMonsters' | 'barons' | 'teamDragons' | 'teamEarly' | 'teamBarons'
+/** Those of the objectives make one measure, and of `cs` only what comes after 10 minutes is compared. */
+export type StrengthMeasure = Exclude<keyof Measured, 'cs' | OfObjectives> | 'csLater' | 'objectives'
 
 type ByRole = Record<Role, number | null>
 const byRole = (TOP: number | null, JUNGLE: number | null, MIDDLE: number | null, BOTTOM: number | null, UTILITY: number | null): ByRole => ({ TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY })
@@ -36,9 +46,11 @@ interface Definition {
   /** The usual spread of the difference in a single game. Null: it says nothing in this role. spec: STAT-040.S2 */
   spread: ByRole
   /** What is compared, in the unit of `spread`. */
-  compared(player: Measured, minutes: number): number | null
+  compared(player: Measured, minutes: number, role: Role): number | null
   /** What is shown, when that is another unit. */
   shown?(player: Measured): number | null
+  /** Of how many `shown` is a share. Then it is shown of all games together and not as the average of their shares. */
+  outOf?(player: Measured): number
   digits: number
   /** In percent. */
   percent?: true
@@ -57,9 +69,27 @@ const in10 = (value: number | null, minutes: number) => scaled(value, 10 / minut
 const LATER_FROM = 15
 
 /**
- * The ten measures with their fixed numbers. All of them come from `notes/2026-12-31-strengths.md`: worked out from about
- * 20,000 pairs of lane opponents in about 4,000 stored matches, at the end of season 16.
- * spec: STAT-040.S1, STAT-040.S2
+ * What share of each kind a player in the role usually has a part in, of those that the own team takes. It is much the same in
+ * won and in lost games. None for top, where too few games are stored, nor for the jungle, which is always there.
+ * spec: STAT-047.S1, STAT-047.S2
+ */
+export const USUAL_PART: Partial<Record<Role, Record<'dragons' | 'early' | 'barons', number>>> = {
+  MIDDLE: { dragons: 0.299, early: 0.136, barons: 0.575 },
+  BOTTOM: { dragons: 0.46, early: 0.054, barons: 0.842 },
+  UTILITY: { dragons: 0.514, early: 0.167, barons: 0.747 },
+}
+/** The objectives of the own team, and in how many of them the player had a part. Null: Riot's answer does not say it all. */
+function partIn({ dragons, voidMonsters, barons, teamDragons, teamEarly, teamBarons }: Measured) {
+  if (dragons === null || voidMonsters === null || barons === null || teamDragons === null || teamEarly === null || teamBarons === null) return null
+  // Of one camp of grubs Riot counts more takedowns than the team has kills.
+  const taken = { dragons: Math.min(teamDragons, dragons), early: Math.min(teamEarly, Math.max(0, voidMonsters - barons)), barons: Math.min(teamBarons, barons) }
+  return { team: { dragons: teamDragons, early: teamEarly, barons: teamBarons }, taken, all: teamDragons + teamEarly + teamBarons, mine: taken.dragons + taken.early + taken.barons }
+}
+
+/**
+ * The twelve measures with their fixed numbers. They come from `notes/2026-12-31-strengths.md`, and `objectives` and
+ * `wardsPlaced` from `notes/2027-01-02-strengths-in-words.md`: worked out from about 20,000 pairs of lane opponents in about
+ * 4,000 stored matches, at the end of season 16. spec: STAT-040.S1, STAT-040.S2
  */
 export const STRENGTHS: Record<StrengthMeasure, Definition> = {
   laneWon: {
@@ -91,10 +121,28 @@ export const STRENGTHS: Record<StrengthMeasure, Definition> = {
     spread: byRole(2.13, 2.6, 2.04, 2.02, null),
     compared: ({ cs, cs10 }, minutes) => (cs === null || cs10 === null || minutes < LATER_FROM ? null : (cs - cs10) / (minutes - 10)),
   },
+  objectives: {
+    ...{ group: 'objectives', points: 4.1, digits: 0, percent: true },
+    spread: byRole(null, null, 0.369, 0.344, 0.405),
+    // By kind, because winners take more Barons, where nearly everybody is. spec: STAT-047.S1
+    compared(player, _minutes, role) {
+      const [part, usual] = [partIn(player), USUAL_PART[role]]
+      if (!part || !usual || part.all === 0) return null
+      return (['dragons', 'early', 'barons'] as const).reduce((sum, kind) => sum + part.taken[kind] - usual[kind] * part.team[kind], 0) / part.all
+    },
+    shown: (player) => scaled(partIn(player)!.mine / partIn(player)!.all, 100),
+    outOf: (player) => partIn(player)!.all,
+  },
   vision: {
     ...{ group: 'vision', points: 6.3, digits: 2 },
     spread: byRole(0.32, 0.42, 0.34, 0.32, 0.69),
     compared: ({ vision }, minutes) => scaled(vision, 1 / minutes),
+  },
+  wardsPlaced: {
+    ...{ group: 'vision', points: 4.3, digits: 1 },
+    spread: byRole(1.2, 1.91, 1.53, 1.19, 3.22),
+    compared: ({ wardsPlaced }, minutes) => in10(wardsPlaced, minutes),
+    shown: ({ wardsPlaced }) => wardsPlaced,
   },
   controlWards: {
     ...{ group: 'vision', points: 2.3, digits: 1 },
@@ -242,17 +290,22 @@ export const pointsOf = (measure: StrengthMeasure) => Math.min(STRENGTHS[measure
 export interface MeasuredGame extends Distance {
   mine: number
   theirs: number
+  /** How much each of the two numbers counts in the average. */
+  weights: { mine: number; theirs: number }
 }
+/** The number that is shown over these games. */
+export const shownOver = (games: MeasuredGame[], whose: 'mine' | 'theirs') =>
+  games.reduce((sum, game) => sum + game[whose] * game.weights[whose], 0) / games.reduce((sum, { weights }) => sum + weights[whose], 0)
 /** The games in which the measure is known of both, in their order. Only for a role in which it says something. */
 export function measured(measure: StrengthMeasure, role: Role, games: LaneGame[]): MeasuredGame[] {
-  const { spread, compared, shown, lower, usual } = STRENGTHS[measure]
+  const { spread, compared, shown, outOf = () => 1, lower, usual } = STRENGTHS[measure]
   const better = lower ? -1 : 1
   return games.flatMap(({ win, seconds, mine, theirs }) => {
     const minutes = seconds / 60
-    const [own, other] = [compared(mine, minutes), usual ? usual[role] : compared(theirs, minutes)]
+    const [own, other] = [compared(mine, minutes, role), usual ? usual[role] : compared(theirs, minutes, role)]
     if (own === null || other === null) return []
     const numbers = { mine: shown ? shown(mine)! : own, theirs: shown && !usual ? shown(theirs)! : other }
-    return [{ win, distance: (better * (own - other)) / spread[role]!, ...numbers }]
+    return [{ win, distance: (better * (own - other)) / spread[role]!, ...numbers, weights: { mine: outOf(mine), theirs: outOf(theirs) } }]
   })
 }
 
@@ -264,7 +317,7 @@ function rowOf(measure: StrengthMeasure, role: Role, games: LaneGame[]): Strengt
   if (known.length === 0) return { ...row, mine: null, theirs: null, gap: null, distance: null, range: null, worth: null, verdict: 'few', change: null }
 
   const numbersOf = (some: typeof known) => {
-    const [mine, theirs] = [rounded(average(some.map((game) => game.mine)), digits), rounded(average(some.map((game) => game.theirs)), digits)]
+    const [mine, theirs] = [rounded(shownOver(some, 'mine'), digits), rounded(shownOver(some, 'theirs'), digits)]
     // From the rounded values, so that it matches what the player can calculate from the screen.
     return { mine, theirs, gap: rounded(better * (mine - theirs), digits) }
   }
@@ -298,7 +351,7 @@ export const compareWithOpponents = (games: LaneGame[], role: Role): StrengthRow
 export type WorkOnFirst =
   /** At most three, the one worth most first. */
   | { kind: 'weaknesses'; measures: StrengthMeasure[] }
-  /** Within luck. Null when everything is a strength. */
+  /** Within luck. Null when even that is a strength. */
   | { kind: 'none'; lowest: StrengthMeasure | null }
   /** What has enough games: this role over all stored games, and another role in this period. */
   | { kind: 'few'; missing: number; all: number | null; role: RoleGames | null }
@@ -312,6 +365,20 @@ const weaknessesOf = (rows: StrengthRow[]) => byWorth(rows.filter(({ verdict }) 
 /** From the unrounded values, the worst first. spec: STAT-041.S1 */
 const byWorth = (rows: StrengthRow[]) => rows.toSorted((a, b) => a.distance! * pointsOf(a.measure) - b.distance! * pointsOf(b.measure))
 
+/** When these two are low, it was too often the other way round in the other games. spec: STAT-046.S3, STAT-046.S15 */
+export const TURNS_TOO_OFTEN: readonly StrengthMeasure[] = ['soloKills', 'killShare']
+/**
+ * The measure that is furthest behind for its usual swing, of those in the table as a weakness if there are any. In the other
+ * games it was in the lower half again in 93%. Null when even that is a strength. spec: STAT-041.S3, STAT-046.S15
+ */
+export function lowestOf(rows: StrengthRow[], games: number): StrengthRow | null {
+  const contradicts = ({ verdict, gap, distance }: StrengthRow) => verdict === 'weakness' && gap! * distance! <= 0
+  const known = rows.filter((row) => row.games >= games && !TURNS_TOO_OFTEN.includes(row.measure) && !contradicts(row))
+  const behind = known.filter(({ verdict }) => verdict === 'weakness')
+  const [lowest] = (behind.length > 0 ? behind : known).toSorted((a, b) => a.distance! - b.distance!)
+  return lowest && lowest.verdict !== 'strength' ? lowest : null
+}
+
 /** `all`: the games in this role over all stored ones, or null when the period has them all. `roles`: those of the period. */
 export function workOnFirst(rows: StrengthRow[], games: number, { role, all, roles }: { role: Role; all: number | null; roles: RoleGames[] }): WorkOnFirst {
   const enough = ({ games }: { games: number }) => games >= STRENGTH_RULE.games
@@ -322,7 +389,7 @@ export function workOnFirst(rows: StrengthRow[], games: number, { role, all, rol
   }
   const weaknesses = weaknessesOf(rows)
   if (weaknesses.length > 0) return { kind: 'weaknesses', measures: weaknesses.slice(0, FIRST).map(({ measure }) => measure) }
-  return { kind: 'none', lowest: byWorth(rows.filter(({ verdict }) => verdict === 'even'))[0]?.measure ?? null }
+  return { kind: 'none', lowest: lowestOf(rows, STRENGTH_RULE.games)?.measure ?? null }
 }
 
 /** spec: STAT-042 — judgements, as shown in the mockup. */
@@ -555,7 +622,7 @@ export function busiest(minutes: number[]): [from: number, to: number] | null {
 }
 
 /** Nobody has measured how sure a word about these deaths is with fewer games. spec: STAT-044.S4 */
-const ENOUGH_FOR_DEATHS = 40
+export const ENOUGH_FOR_DEATHS = 40
 /** Nobody has measured how far these usually spread either, so it is measured with the own games. spec: STAT-044.S4 */
 function wordFor(differences: Distance[]): DeathRow['verdict'] {
   const spread = judge(differences, ENOUGH_FOR_DEATHS).spread || 1
@@ -574,7 +641,7 @@ export interface TeamStrengthRow {
   missing: number
   /** The stored games that are still to go through, and are in none of the numbers. */
   waiting: number
-  /** All ten in their order. Null: not measured in this role. spec: SCOUT-050.S4 */
+  /** All of them in their order. Null: not measured in this role. spec: SCOUT-050.S4 */
   measures: (StrengthRow | null)[]
   /** What to work on first. Null when nothing stands out, or with too few games. */
   first: StrengthMeasure | null

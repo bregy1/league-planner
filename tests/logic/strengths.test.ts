@@ -26,7 +26,7 @@ const SYLAS = { id: 517, name: 'Sylas' }
 const ZED = { id: 238, name: 'Zed' }
 
 /** The same for both, so that nothing stands out. */
-const LEVEL: Measured = { laneWon: 0, earlyTakedowns: 4, cs10: 70, soloKills: 2.14, cs: 190, vision: 30, controlWards: 2, wardsCleared: 3, deaths: 5, killShare: 0.5 }
+const LEVEL: Measured = { laneWon: 0, earlyTakedowns: 4, cs10: 70, soloKills: 2.14, cs: 190, vision: 30, controlWards: 2, wardsCleared: 3, deaths: 5, killShare: 0.5, dragons: 1, voidMonsters: 1, barons: 1, teamDragons: 2, teamEarly: 2, teamBarons: 1, wardsPlaced: 9 }
 const game = (mine: Partial<Measured> = {}, more: Partial<LaneGame> = {}): LaneGame => ({
   ...{ win: true, seconds: 1_800, champion: AHRI, opponent: ZED, gold: 0, theirs: LEVEL },
   mine: { ...LEVEL, ...mine },
@@ -44,7 +44,7 @@ const cs10 = (distance: number): Partial<Measured> => {
 const rowOf = (list: LaneGame[], measure: StrengthMeasure, role: Role = 'MIDDLE') => compareWithOpponents(list, role).find((row) => row.measure === measure)!
 
 describe('the measures of a role', () => {
-  it('@spec STAT-040.S1 ten of them in four groups', () => {
+  it('@spec STAT-040.S1 twelve of them in five groups', () => {
     const rows = compareWithOpponents(games(40), 'MIDDLE')
     expect(rows.map(({ measure }) => [STRENGTHS[measure].group, measure])).toEqual([
       ['lane', 'laneWon'],
@@ -52,7 +52,9 @@ describe('the measures of a role', () => {
       ['lane', 'cs10'],
       ['lane', 'soloKills'],
       ['later', 'csLater'],
+      ['objectives', 'objectives'],
       ['vision', 'vision'],
+      ['vision', 'wardsPlaced'],
       ['vision', 'controlWards'],
       ['vision', 'wardsCleared'],
       ['fights', 'deaths'],
@@ -60,14 +62,14 @@ describe('the measures of a role', () => {
     ])
   })
 
-  it('@spec STAT-040.S2 no CS for support, no solo kills for jungle and support', () => {
+  it('@spec STAT-040.S2 STAT-047.S2 no CS for support, no solo kills for jungle and support, no objectives for top and jungle', () => {
     const left = (role: Role) => {
       const there = compareWithOpponents(games(40), role).map(({ measure }) => measure)
       return STRENGTH_MEASURES.filter((measure) => !there.includes(measure))
     }
     expect(Object.fromEntries(ROLES.map((role) => [role, left(role)]))).toEqual({
-      ...{ TOP: [], MIDDLE: [], BOTTOM: [] },
-      JUNGLE: ['soloKills'],
+      ...{ TOP: ['objectives'], MIDDLE: [], BOTTOM: [] },
+      JUNGLE: ['soloKills', 'objectives'],
       UTILITY: ['cs10', 'soloKills', 'csLater'],
     })
   })
@@ -169,6 +171,62 @@ describe('strength, weakness or even', () => {
   })
 })
 
+describe('the objectives of the own team', () => {
+  /** Drakes, grubs and heralds, and Barons: in how many of how many the player had a part. */
+  const part = ([dragons, teamDragons]: number[], [early, teamEarly]: number[], [barons, teamBarons]: number[]): Partial<Measured> =>
+    ({ dragons, teamDragons, voidMonsters: early! + barons!, teamEarly, barons, teamBarons }) as Partial<Measured>
+  const none = part([0, 0], [0, 0], [0, 0])
+  const against = (mine: Partial<Measured>, theirs: Partial<Measured>, n = 40) => games(n, () => mine, () => ({ theirs: { ...LEVEL, ...theirs } }))
+
+  it('@spec STAT-047.S1 STAT-047.S5 each kind against what is usual, and shown as the share of all of them', () => {
+    const list = against(part([1, 3], [0, 4], [1, 1]), part([2, 2], [1, 1], [0, 1]))
+    // Mid: 3 x 0.299 + 4 x 0.136 + 0.575 are usual of the eight, and 2 x 0.299 + 0.136 + 0.575 of the four.
+    const [mine, theirs] = [(2 - 2.016) / 8, (3 - 1.309) / 4]
+    const row = rowOf(list, 'objectives')
+    expect(row).toMatchObject({ games: 40, mine: 25, theirs: 75, gap: -50, verdict: 'weakness' })
+    expect(row.distance).toBeCloseTo((mine - theirs) / 0.369, 6)
+    expect(row.worth).toBe(Math.round(41 * row.distance!) / 10)
+    // In another role something else is usual.
+    expect(rowOf(list, 'objectives', 'UTILITY').distance).toBeCloseTo(((2 - 2.957) / 8 - (3 - 1.942) / 4) / 0.405, 6)
+  })
+
+  it('@spec STAT-047.S1 the Barons of a winner are no strength', () => {
+    const list = against(part([1, 2], [0, 0], [3, 3]), part([1, 2], [0, 0], [0, 0]))
+    const row = rowOf(list, 'objectives', 'BOTTOM')
+    expect(row).toMatchObject({ mine: 80, theirs: 50 })
+    // Three at 0.842 each are only a little more than usual.
+    expect(row.distance).toBeCloseTo(((4 - 0.92 - 2.526) / 5 - 0.04) / 0.344, 6)
+  })
+
+  it('@spec STAT-047.S5 games with many objectives weigh more in the share that is shown', () => {
+    const list = games(40, (i) => (i % 4 < 2 ? part([0, 1], [0, 0], [0, 0]) : part([4, 4], [0, 4], [1, 1])), () => ({ theirs: { ...LEVEL, ...part([1, 2], [0, 0], [0, 0]) } }))
+    // 5 of 10, and not the average of 0% and 56%.
+    expect(rowOf(list, 'objectives')).toMatchObject({ mine: 50, theirs: 50 })
+  })
+
+  it('@spec STAT-047.S3 not known without one of the numbers, or when a team took nothing', () => {
+    const all = part([1, 2], [1, 2], [0, 0])
+    for (const name of ['dragons', 'voidMonsters', 'barons', 'teamDragons', 'teamEarly', 'teamBarons'] as const) {
+      expect(rowOf(against({ ...all, [name]: null }, all), 'objectives'), name).toMatchObject({ games: 0, mine: null })
+      expect(rowOf(against(all, { ...all, [name]: null }), 'objectives'), name).toMatchObject({ games: 0, mine: null })
+    }
+    expect(rowOf(against(all, none), 'objectives').games).toBe(0)
+    expect(rowOf(against(none, all), 'objectives').games).toBe(0)
+    expect(rowOf([...against(all, all, 5), ...against(none, all)], 'objectives')).toMatchObject({ games: 5, mine: 50 })
+  })
+
+  it('more takedowns than the team has kills, as Riot counts grubs, are not more than all', () => {
+    expect(rowOf(against(part([1, 1], [6, 3], [0, 0]), part([1, 1], [0, 3], [0, 0])), 'objectives')).toMatchObject({ mine: 100, theirs: 25 })
+  })
+
+  it('@spec STAT-047.S6 wards placed are shown for a game and compared per 10 minutes', () => {
+    const row = rowOf(games(40, () => ({ wardsPlaced: 6 }), () => ({ seconds: 2_400 })), 'wardsPlaced')
+    expect(row).toMatchObject({ mine: 6, theirs: 9, gap: -3, verdict: 'weakness' })
+    expect(row.distance).toBeCloseTo(-0.75 / 1.53, 6)
+    for (const role of ROLES) expect(rowOf(games(40), 'wardsPlaced', role).verdict).toBe('even')
+  })
+})
+
 describe('the last 30 games against those before', () => {
   /** The newest first: 30 games with the first distance, then the others, all swinging a little. */
   const turned = (last: number, before: number, n = 90) => games(n, (i) => cs10((i < 30 ? last : before) + (i % 6 < 3 ? 0.3 : -0.3)))
@@ -215,6 +273,10 @@ describe('work on this first', () => {
   it('@spec STAT-041.S3 without a weakness it names the lowest measure that is within luck', () => {
     const list = games(40, () => ({ ...cs10(-0.1), killShare: 0.51, vision: 60 }))
     expect(first(list)).toEqual({ kind: 'none', lowest: 'cs10' })
+    // By the usual spread, whatever it is worth: 0.12 of it, against 0.1.
+    expect(first(games(40, () => ({ ...cs10(-0.1), controlWards: 2 - 0.12 * 0.58 * 3 })))).toEqual({ kind: 'none', lowest: 'controlWards' })
+    // Neither own solo kills nor kill participation.
+    expect(first(games(40, () => ({ ...cs10(-0.05), soloKills: 2, killShare: 0.49 })))).toEqual({ kind: 'none', lowest: 'cs10' })
   })
 
   it('@spec STAT-041.S4 too few games: how many are missing, and what has enough', () => {
@@ -424,7 +486,7 @@ describe('the whole team', () => {
   it('@spec SCOUT-050.S1 SCOUT-050.S3 SCOUT-050.S4 a row for a role', () => {
     const support = row('UTILITY', 'Tuck', games(50, () => ({ vision: 3, controlWards: 0 })))
     expect(support).toMatchObject({ role: 'UTILITY', player: { name: 'Tuck' }, games: 50, missing: 0, first: 'vision' })
-    expect(support.measures).toHaveLength(10)
+    expect(support.measures).toHaveLength(12)
     expect(STRENGTH_MEASURES.filter((_, i) => support.measures[i] === null)).toEqual(['cs10', 'soloKills', 'csLater'])
 
     const few = row('BOTTOM', 'Quillon', games(8, blind))

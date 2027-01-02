@@ -69,27 +69,36 @@ export interface StrengthWriter {
 
 /** Missing or strange counts as not sent. */
 const amount = z.number().nonnegative().optional().catch(undefined)
+/** How many a team took of one kind. */
+const taken = z.object({ kills: amount }).optional().catch(undefined)
 const answer = z.object({
   info: z.object({
     participants: z.array(
       z.object({
         participantId: z.number().int(),
-        ...{ totalMinionsKilled: amount, neutralMinionsKilled: amount, visionScore: amount, deaths: amount },
+        ...{ teamId: z.number().optional().catch(undefined), totalMinionsKilled: amount, neutralMinionsKilled: amount, visionScore: amount, deaths: amount, wardsPlaced: amount },
         challenges: z
           .object({
             ...{ laningPhaseGoldExpAdvantage: amount, takedownsFirstXMinutes: amount, laneMinionsFirst10Minutes: amount, jungleCsBefore10Minutes: amount },
             ...{ soloKills: amount, controlWardsPlaced: amount, wardTakedowns: amount, killParticipation: amount },
+            ...{ dragonTakedowns: amount, baronTakedowns: amount, voidMonsterKill: amount },
           })
           .optional()
           .catch(undefined),
       }),
     ),
+    teams: z
+      .array(z.object({ teamId: z.number(), objectives: z.object({ dragon: taken, horde: taken, riftHerald: taken, baron: taken }).optional().catch(undefined) }))
+      .optional()
+      .catch(undefined),
   }),
 })
-type Participant = z.infer<typeof answer>['info']['participants'][number]
+type Answer = z.infer<typeof answer>['info']
+type Participant = Answer['participants'][number]
+type Objectives = NonNullable<Answer['teams']>[number]['objectives']
 
-/** spec: STAT-040.S1 */
-function numbersOf({ challenges = {}, ...player }: Participant): Measured {
+/** `team`: what the own team took. spec: STAT-040.S1, STAT-047.S3 */
+function numbersOf({ challenges = {}, ...player }: Participant, team: Objectives): Measured {
   const both = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? null : a + b)
   return {
     laneWon: challenges.laningPhaseGoldExpAdvantage ?? null,
@@ -102,6 +111,13 @@ function numbersOf({ challenges = {}, ...player }: Participant): Measured {
     wardsCleared: challenges.wardTakedowns ?? null,
     deaths: player.deaths ?? null,
     killShare: challenges.killParticipation ?? null,
+    dragons: challenges.dragonTakedowns ?? null,
+    voidMonsters: challenges.voidMonsterKill ?? null,
+    barons: challenges.baronTakedowns ?? null,
+    teamDragons: team?.dragon?.kills ?? null,
+    teamEarly: both(team?.horde?.kills, team?.riftHerald?.kills),
+    teamBarons: team?.baron?.kills ?? null,
+    wardsPlaced: player.wardsPlaced ?? null,
   }
 }
 
@@ -113,6 +129,14 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
   /** A game never changes once it is measured, so it is read once. */
   const knownComparable = new Map<string, boolean>()
   const knownPairs = new Map<string, MeasuredPair>()
+  /** After an update the stored games are measured once more, and until then their old numbers stay on the pages. spec: STAT-047.S4 */
+  let allMeasured = false
+  function notMeasuredYet(): ReadonlySet<string> {
+    if (allMeasured) return new Set()
+    const left = db.select({ id: match.id }).from(match).where(eq(match.measured, false)).all()
+    allMeasured = left.length === 0
+    return new Set(left.map(({ id }) => id))
+  }
   /** By the ID of the match. What is known never changes either. */
   const knownKills = new Map<string, KillsOfMatch>()
   const theirs = alias(matchMeasure, 'theirs')
@@ -120,6 +144,8 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
     const { matchId: _matchId, number: _number, updatedAt: _updatedAt, opponentNumber: _opponentNumber, ...numbers } = getTableColumns(table)
     return numbers
   }
+  const { matchId: _matchId, number: _number, ...replaced } = getTableColumns(matchMeasure)
+  const latest = Object.fromEntries(Object.entries(replaced).map(([name, column]) => [name, sql.raw(`excluded."${column.name}"`)]))
   const NUMBERS = Object.keys(numbersIn(matchMeasure)) as (keyof Measured)[]
   const measuredFrom = (row: (number | null)[], from: number) => Object.fromEntries(NUMBERS.map((name, i) => [name, row[from + i]!])) as unknown as Measured
   const ofPlayer = and(eq(matchMeasure.matchId, matchPlayer.matchId), eq(matchMeasure.number, matchPlayer.number))
@@ -186,10 +212,12 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
     async pairs(gameIds) {
       const missing = gameIds.filter((id) => !knownPairs.has(id))
       if (missing.length > 0) {
+        const old = notMeasuredYet()
+        const found = new Map<string, MeasuredPair>()
         // Without the mapping of Drizzle, which takes as long as the reading with so many numbers.
         const rows = db
           .select({
-            ...{ id: matchPlayer.id, number: matchPlayer.number, side: matchPlayer.side, opponentNumber: matchMeasure.opponentNumber },
+            ...{ id: matchPlayer.id, matchId: matchPlayer.matchId, number: matchPlayer.number, side: matchPlayer.side, opponentNumber: matchMeasure.opponentNumber },
             mine: numbersIn(matchMeasure),
             theirs: numbersIn(theirs),
           })
@@ -197,10 +225,13 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
           .innerJoin(matchMeasure, ofPlayer)
           .innerJoin(theirs, and(eq(theirs.matchId, matchMeasure.matchId), eq(theirs.number, matchMeasure.opponentNumber)))
           .where(inArray(matchPlayer.id, among(missing)))
-          .values() as [id: string, number: number, side: number, opponentNumber: number, ...numbers: (number | null)[]][]
-        for (const [id, number, side, opponentNumber, ...numbers] of rows) {
-          knownPairs.set(id, { number, side, opponentNumber, mine: measuredFrom(numbers, 0), theirs: measuredFrom(numbers, NUMBERS.length) })
+          .values() as [id: string, matchId: string, number: number, side: number, opponentNumber: number, ...numbers: (number | null)[]][]
+        for (const [id, matchId, number, side, opponentNumber, ...numbers] of rows) {
+          const pair = { number, side, opponentNumber, mine: measuredFrom(numbers, 0), theirs: measuredFrom(numbers, NUMBERS.length) }
+          ;(old.has(matchId) ? found : knownPairs).set(id, pair)
         }
+        for (const id of gameIds) if (knownPairs.has(id)) found.set(id, knownPairs.get(id)!)
+        return found
       }
       return new Map(gameIds.flatMap((id) => (knownPairs.has(id) ? [[id, knownPairs.get(id)!] as const] : [])))
     },
@@ -289,7 +320,10 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
     measure(tx, matchId, raw, at) {
       const read = answer.safeParse(raw)
       if (!read.success) return
-      const sent = new Map(read.data.info.participants.map((player) => [player.participantId, player]))
+      const { participants, teams = [] } = read.data.info
+      const sent = new Map(participants.map((player) => [player.participantId, player]))
+      const byTeam = new Map(teams.map(({ teamId, objectives }) => [teamId, objectives]))
+      const numbers = (player: Participant) => numbersOf(player, player.teamId === undefined ? undefined : byTeam.get(player.teamId))
       const players = tx
         .select({ number: matchPlayer.number, side: matchPlayer.side, role: matchPlayer.role })
         .from(matchPlayer)
@@ -303,11 +337,13 @@ export function createStrengthStore(db: Db, write: (change: () => void) => void,
         const [first, second] = [sent.get(one.number), sent.get(two.number)]
         if (!first || !second) return []
         return [
-          { matchId, number: one.number, opponentNumber: two.number, ...numbersOf(first), updatedAt: at },
-          { matchId, number: two.number, opponentNumber: one.number, ...numbersOf(second), updatedAt: at },
+          { matchId, number: one.number, opponentNumber: two.number, ...numbers(first), updatedAt: at },
+          { matchId, number: two.number, opponentNumber: one.number, ...numbers(second), updatedAt: at },
         ]
       })
-      if (rows.length > 0) tx.insert(matchMeasure).values(rows).onConflictDoNothing().run()
+      if (rows.length === 0) return
+      // A later version of the app measures more, so the new numbers take the place of the old ones. spec: STAT-047.S4
+      tx.insert(matchMeasure).values(rows).onConflictDoUpdate({ target: [matchMeasure.matchId, matchMeasure.number], set: latest }).run()
     },
     noteCourse,
     readCourses(limit, at) {
