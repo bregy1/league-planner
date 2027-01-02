@@ -1,7 +1,7 @@
 {
   "nav.ai": "KI fragen",
   "chat.tab": "KI fragen: {{name}}",
-  "chat.open.meaning": "Öffnet einen Chat mit deiner KI darüber. Gesendet wird noch nichts.",
+  "chat.open.meaning": "Öffnet einen Chat mit der KI darüber. Gesendet wird noch nichts.",
   "chat.model": "{{model}} · dein Schlüssel",
   "chat.list": "Chats",
   "chat.list.empty": "Noch keine Chats.",

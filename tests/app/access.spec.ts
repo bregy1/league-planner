@@ -453,7 +453,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const { page, stop } = await withGames(Array.from({ length: 12 }, () => ({ championId: 103, role: 'MIDDLE' })))
   const main = page.getByRole('main')
   const side = page.getByRole('navigation')
-  await expect(side.locator('.nav')).toHaveCount(8)
+  await expect(side.locator('.nav')).toHaveCount(9)
   const marked = page.locator('[aria-current=page]')
   /** What is drawn, and in which colours. */
   const drawn = (place: Locator) =>
@@ -486,12 +486,12 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Reality check', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Docs', 'Solo: About'],
-    ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Champion labels', 'Team: Docs', 'Team: About', 'Settings: Settings'],
+    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Reality check', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Ask AI', 'Solo: Docs', 'Solo: About'],
+    ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Ask AI', 'Team: Champion labels', 'Team: Docs', 'Team: About', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.
-  // The library is in both areas, with the same symbol.
-  expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length - 2)
+  // The library and the AI are in both areas, with the same symbol.
+  expect(new Set(Object.values(seen).map(({ lines }) => lines)).size).toBe(pages.length - 3)
   expect(seen['Team: Docs']).toEqual(seen['Solo: Docs'])
   expect(seen['Solo: Champion pool']!.colour).not.toBe(seen['Solo: Counter pick']!.colour)
   expect(seen['Solo: Profile']!.colour).not.toBe(seen['Team: Face-off']!.colour)

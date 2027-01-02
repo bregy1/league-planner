@@ -51,7 +51,8 @@ async function start(folder = newFolder()) {
   return started
 }
 const exchange = async (...pages: Page[]) => {
-  for (const page of pages) await page.evaluate(() => window.api.checkCode())
+  // Twice: the first can join one that began by itself before the others had written.
+  for (const page of [...pages, ...pages]) await page.evaluate(() => window.api.checkCode())
 }
 /** Nothing goes between the apps meanwhile, also not by itself. */
 async function cutOffFromEachOther(work: () => Promise<void>) {

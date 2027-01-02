@@ -95,15 +95,27 @@
     display: none;
   }
 }
-/* The head holds one line with three games at 1366. */
+/* The head holds one line with three games at 1366, also in German. */
 .matches .top {
-  column-gap: 6px;
+  column-gap: 5px;
 }
 .matches .top .end {
-  column-gap: 4px;
+  column-gap: 3px;
 }
 .matches .top .end .toOverview {
-  padding: 0 4px;
+  padding: 0 3px;
+}
+@media (max-width: 1599px) {
+  .matches .top .pageName {
+    column-gap: 5px;
+  }
+  .matches .top .pageName .outer {
+    font-size: 14px;
+  }
+  .matches .top .end .toOverview .symbol {
+    width: 16px;
+    height: 16px;
+  }
 }
 .matches .top .end > * > .quiet,
 .matches .top .end > .quiet {

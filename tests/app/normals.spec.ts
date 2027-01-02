@@ -120,7 +120,8 @@ test('@spec ACC-017.S2 ACC-017.S6 loading can be stopped, and without a valid ke
   await expect(line(page)).toContainText('The newest 200')
   riot.slow = 400
   await button(page, 'profile.normals.load').click()
-  await expect(aside(page).nth(2)).toBeVisible()
+  // Riot answers slowly here.
+  await expect(aside(page).nth(2)).toBeVisible({ timeout: 20_000 })
   await fits(app, page, 'normals-loading')
   await button(page, 'profile.normals.stop').click()
   riot.slow = 0

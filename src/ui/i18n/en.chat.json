@@ -1,7 +1,7 @@
 {
   "nav.ai": "Ask AI",
   "chat.tab": "Ask AI: {{name}}",
-  "chat.open.meaning": "Opens a chat with your own AI about this. Nothing is sent yet.",
+  "chat.open.meaning": "Opens a chat with the AI about this. Nothing is sent yet.",
   "chat.model": "{{model}} · your key",
   "chat.list": "Chats",
   "chat.list.empty": "No chats yet.",
