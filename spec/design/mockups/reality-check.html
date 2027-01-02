@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reality check, mockup</title>
+<style>
+@font-face{font-family:'IBM Plex Sans';font-weight:400;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2')}
+@font-face{font-family:'IBM Plex Sans';font-weight:600;src:url('../../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2')}
+@font-face{font-family:'IBM Plex Mono';font-weight:500;src:url('../../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2')}
+/* Shell and values as in the app. All numbers are invented. No red on this page, and no word that judges. */
+:root {
+  --ground: #08090d; --frame: #0f1217; --panel: #14181f; --head: #262d39; --raise: #262c36; --stage: #0c0f15;
+  --line: #232a35; --line-strong: #4b5566; --ink: #e9ebee; --ink-dim: #a9b2bf; --ink-mute: #8791a0; --page: #a9d15e; --page-ground: #2d3b13;
+  --solo: #199e70; --flex: #8f7df0; --tourney: #c98500; --normal: #3987e5; --aram: #d55181; --arena: #86a51c; --other: #6c7788;
+  color-scheme: dark; font: 400 13px/1.45 'IBM Plex Sans', 'Segoe UI', sans-serif; color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; } body, h1, h2, h3, p, ul, ol, dl, dd { margin: 0; } ul, ol { padding: 0; list-style: none; }
+button { font: inherit; color: var(--ink); background: var(--raise); border: 1px solid var(--line-strong); border-radius: 3px; min-height: 30px; padding: 0 12px; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--page); outline-offset: 2px; }
+.num { font: 500 13px/1.3 'IBM Plex Mono', Consolas, monospace; white-space: nowrap; }
+.shell { display: grid; grid-template-columns: 198px minmax(0, 1fr); height: 100vh; }
+.side { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; background: var(--frame); border-right: 1px solid var(--line); }
+.side span { padding: 6px 12px; color: var(--ink-dim); border-radius: 3px; } .side .on { background: var(--page-ground); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 var(--page); }
+.page { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 14px; background: linear-gradient(90deg, var(--page-ground), #0b0a0f 55%); border-bottom: 2px solid var(--page); }
+.bar h1 { font-size: 20px; font-weight: 600; color: var(--page); } .bar p { color: var(--ink-dim); } .bar .do { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; }
+.book { flex: 1; display: grid; grid-template-columns: 196px minmax(0, 1fr); min-height: 0; }
+.chapters { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; overflow: auto; border-right: 1px solid var(--line); }
+.chapters button { display: grid; grid-template-columns: 1fr; gap: 0; padding: 6px 10px; text-align: start; background: none; border: 0; color: var(--ink-dim); }
+.chapters b { font-weight: 500; } .chapters .num { font-size: 12px; color: var(--ink-mute); }
+.chapters [aria-current] { background: var(--page-ground); box-shadow: inset 3px 0 var(--page); color: var(--ink); } .chapters [aria-current] .num { color: var(--page); }
+.stage { overflow: auto; background: radial-gradient(1100px 520px at 78% -8%, color-mix(in srgb, var(--glow, var(--page)) 20%, transparent), transparent 70%), var(--stage); }
+.chapter { display: flex; flex-direction: column; gap: 20px; min-height: 100%; max-width: 1500px; padding: 26px 34px 22px; }
+.chapter > header { display: grid; gap: 2px; }
+.kicker { font-size: 16px; color: var(--ink-dim); }
+.hero { font-size: clamp(54px, 7.6vw, 104px); font-weight: 600; line-height: 1; letter-spacing: -0.035em; } .hero small { font-size: .42em; font-weight: 500; letter-spacing: -0.01em; color: var(--ink-dim); }
+.joke { margin-top: 8px; font-size: 18px; color: var(--page); text-wrap: balance; }
+.fig { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; }
+.canvas { position: relative; flex: 1; min-height: 270px; } .canvas > svg { position: absolute; inset: 0; width: 100%; height: 100%; } svg { display: block; overflow: visible; }
+.cap { font-size: 14px; color: var(--ink-dim); text-wrap: pretty; } .cap b { color: var(--ink); font-weight: 600; }
+.split { flex: 1; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(290px, 1fr); gap: 36px; align-items: stretch; } .split > .aside { display: grid; align-content: center; gap: 16px; }
+.modes li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.modes i { width: 12px; height: 12px; border-radius: 2px; background: var(--c); align-self: center; } .modes b { font-weight: 500; font-size: 15px; } .modes .num:nth-child(3) { font-size: 17px; } .modes .num:last-child { min-width: 82px; text-align: end; color: var(--ink-mute); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 28px; } .facts div { display: grid; max-width: 270px; text-wrap: pretty; align-content: start; } .facts dd { order: -1; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; } .facts dt { color: var(--ink-dim); font-size: 14px; }
+.aside .facts { grid-template-columns: minmax(0, 1fr); gap: 18px; } .loud dd { font-size: 64px !important; line-height: 1 !important; color: var(--page); }
+.foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 12px 0 14px; border-top: 1px solid var(--line); background: var(--stage); } .foot .next { min-height: 40px; padding: 0 18px; font-size: 15px; font-weight: 600; color: #11170a; background: var(--page); border-color: var(--page); } .foot p { color: var(--ink-mute); } .foot .get { margin-inline-start: auto; }
+.get { display: flex; align-items: center; gap: 12px; color: var(--ink-dim); } .get b { color: var(--ink); font-weight: 600; }
+.pop { animation: pop .5s both; animation-delay: calc(var(--n, 0) * 1ms); transform-box: fill-box; transform-origin: center; } @keyframes pop { from { opacity: 0; transform: scale(.3); } }
+.late { animation: late .5s .9s both; } @keyframes late { from { opacity: 0; transform: translateY(6px); } } @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+.map { position: absolute; inset: 0; } .map figure, .tile { overflow: hidden; margin: 0; border-radius: 5px; background: #222 center 18%/cover; } .map figure { position: absolute; border: 2px solid var(--stage); } .map figcaption, .tile span { position: absolute; inset: auto 0 0; padding: 22px 10px 7px; background: linear-gradient(transparent, #05060ae6); font-weight: 600; font-size: 15px; } .map .num, .tile .num { display: block; font-size: 13px; color: var(--page); }
+.keys { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; } .key { position: relative; flex: 1; max-width: 168px; aspect-ratio: .86; overflow: hidden; border: 2px solid #3c4656; border-bottom-width: 9px; border-radius: 14px; background: #161b24; } .key i { position: absolute; inset: auto 0 0; height: var(--h); background: color-mix(in srgb, var(--page) 62%, #10141b); animation: fill 1s both; } @keyframes fill { from { height: 0; } } .key b { position: absolute; inset: 8px 12px auto; font-size: 44px; font-weight: 600; line-height: 1.1; } .key .num { position: absolute; inset: auto 12px 8px; font-size: 17px; } .keys .space { flex: 0 0 18px; }
+.pyramid { display: grid; grid-template-columns: 100%; gap: 6px; justify-items: center; align-content: center; } .pyramid div { display: flex; align-items: center; justify-content: center; gap: 10px; width: var(--w); min-height: clamp(38px, 7.4cqh, 70px); border-radius: 6px; background: var(--c); font-size: 15px; } .pyramid b { font-size: 26px; font-weight: 600; }
+.tiles { display: flex; justify-content: center; gap: 8px; width: 100%; } .tile { position: relative; flex: 0 1 138px; height: clamp(64px, 14cqh, 120px); }
+.cards { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .card { position: relative; display: grid; align-content: end; min-height: 158px; padding: 14px; overflow: hidden; border-radius: 6px; background: #222 center 20%/cover; } .card::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#05060a22, #05060af2 82%); } .card > * { position: relative; } .card b { font-size: 36px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; } .card small { font-size: 13px; color: var(--ink-dim); }
+.chapters .num.hid { color: var(--ink-mute); }
+text { font-family: 'IBM Plex Sans', sans-serif; fill: var(--ink-dim); font-size: 14px; } text.big { fill: var(--ink); font-weight: 600; }
+.stage { container-type: size; } .hero { font-size: clamp(50px, 15cqh, 150px); } .chapter { padding: 24px 34px 0; gap: 16px; margin-inline: auto; }
+@media (max-width: 1099px) {
+  .book { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); } .chapters { flex-direction: row; align-items: center; gap: 4px; padding: 8px 20px; border: 0; border-bottom: 1px solid var(--line); }
+  .chapters button { display: block; min-width: 30px; padding: 4px 8px; text-align: center; border: 1px solid var(--line-strong); border-radius: 15px; } .chapters .num, .chapters button:not([aria-current]) b { display: none; } .chapters button::before { content: attr(data-n); } .chapters [aria-current]::before { content: attr(data-n) ' · '; } .chapters [aria-current] { box-shadow: none; border-color: var(--page); } .chapters [aria-current] b { display: inline; }
+  .chapter { padding: 16px 20px 0; } .split { grid-template-columns: minmax(0, 1fr); gap: 16px; } .canvas { min-height: 300px; } .aside .facts { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } .cards { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side"><span>Profile</span><span>Strengths</span><span class="on">Reality check</span><span>Champion pool</span><span>Counter pick</span><span>Blind pick</span><span>Ask AI</span></nav>
+  <main class="page">
+    <header class="bar"><h1>Reality check</h1><p>1'214 games of 3 accounts since 14 Feb 2025</p><div class="do"><span class="cap">12 new games</span><button>Work it out again</button></div></header>
+    <div class="book"><nav class="chapters" aria-label="Chapters"></nav><section class="stage" tabindex="-1"></section></div>
+  </main>
+</div>
+<script>
+const f = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, "'")
+const art = (name) => `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${name}_0.jpg`
+const MODES = [['Ranked solo', 'solo', 318, 652], ['Ranked flex', 'flex', 121, 236], ['Tournaments', 'tourney', 22, 41], ['Normals', 'normal', 47, 98], ['ARAM', 'aram', 39, 117], ['Arena', 'arena', 28, 61], ['Other modes', 'other', 4, 9]]
+const HOURS = MODES.reduce((sum, [, , h]) => sum + h, 0)
+const facts = (...list) => `<dl class="facts">${list.map(([n, what]) => `<div><dt>${what}</dt><dd>${n}</dd></div>`).join('')}</dl>`
+const seed = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x) }
+
+
+const color = (c) => 'var(--' + c + ')'
+const time = () => {
+  const GREY = 46, cols = Math.ceil(HOURS / 24); let n = 0
+  const squares = MODES.flatMap(([, c, h]) => Array.from({ length: h }, () => { const i = n++; return '<rect class="pop" style="--n:' + i * 1.1 + '" x="' + Math.floor(i / 24) * 12 + '" y="' + (i % 24) * 12 + '" width="10" height="10" rx="2" fill="' + color(c) + '"/>' })).join('')
+  return '<div class="split"><div class="fig"><div class="canvas"><svg viewBox="0 0 ' + cols * 12 + ' 288" preserveAspectRatio="xMinYMid" role="img" aria-label="Hours by mode">' + squares + '</svg></div><p class="cap late"><b>One square is one hour, one column a whole day and night.</b> Press play on 1 January at midnight and stop on 25 January at 03:00. No pause.</p></div><div class="aside"><ul class="modes">' + MODES.map(([name, c, h, g]) => '<li style="--c:' + color(c) + '"><i></i><b>' + name + '</b><span class="num">' + h + ' h</span><span class="num">' + f(g) + ' games</span></li>').join('') + '</ul><p class="cap"><b>' + GREY + ' hours</b> of it on the grey screen. The shop has never been browsed so thoroughly.</p></div></div>'
+}
+const CHAMPS = [['Orianna', 121], ['Jayce', 47], ['Azir', 41], ['Sylas', 35], ['Hwei', 30], ['Taliyah', 26], ['Galio', 22], ['Ryze', 18], ['Zoe', 15]]
+const champs = () => { const out = []; let box = { x: 0, y: 0, w: 100, h: 100 }, rest = CHAMPS.reduce((sum, [, h]) => sum + h, 0)
+  CHAMPS.forEach(([name, h], i) => { const share = h / rest; rest -= h; const wide = box.w * 2.5 > box.h * 1.05; const at = i === CHAMPS.length - 1 ? box : wide ? { ...box, w: box.w * share } : { ...box, h: box.h * share }
+    out.push('<figure class="pop" style="--n:' + i * 90 + ';left:' + at.x + '%;top:' + at.y + '%;width:' + at.w + '%;height:' + at.h + '%;background-image:url(' + art(name) + ')"><figcaption>' + name + '<span class="num">' + h + ' h</span></figcaption></figure>'); box = wide ? { ...box, x: box.x + at.w, w: box.w - at.w } : { ...box, y: box.y + at.h, h: box.h - at.h } })
+  return '<div class="fig"><div class="canvas"><div class="map">' + out.join('') + '</div></div><p class="cap"><b>The larger the picture, the more hours.</b> 71 more champions share the other 224.</p></div>' }
+const kills = () => '<div class="split"><div class="fig pyramid">' + [['Pentakills', 3, 34, 100], ['Quadra kills', 12, 54, 70], ['Triple kills', 96, 76, 46], ['Double kills', 604, 100, 26]].map(([name, n, w, c], i) => (i ? '' : '<section class="tiles">' + [['Sylas', '17 Aug'], ['Azir', '2 May'], ['Orianna', '9 Nov']].map(([id, day]) => '<figure class="tile" style="background-image:url(' + art(id) + ')"><span>' + id + '<span class="num" style="position:static;padding:0;background:none">' + day + '</span></span></figure>').join('') + '</section>') + '<div style="--w:' + w + '%;--c:color-mix(in srgb, var(--page) ' + c + '%, #10141b);color:' + (c > 60 ? '#11170a' : '#fff') + '"><b>' + f(n) + '</b>' + name + '</div>').join('') + '</div><div class="aside">' + facts(["1'930", 'solo kills. No witnesses, no assists'], ['51 times', 'you walked away with single-digit health'], ["1'212", 'kills while outnumbered'], ['29.7 million', 'damage to champions']) + '</div></div>'
+const hands = () => { const keys = [['Q', 148210], ['W', 86940], ['E', 79305], ['R', 27655], null, ['D', 4180], ['F', 4912]]
+  return '<div class="fig"><div class="keys">' + keys.map((key) => key ? '<div class="key"><i style="--h:' + Math.max(4, (key[1] / 148210) * 100) + '%"></i><b>' + key[0] + '</b><span class="num">' + f(key[1]) + '</span></div>' : '<span class="space"></span>').join('') + '</div><p class="cap late"><b>One ability every six seconds,</b> for 24 days. Your Q key has seen things.</p></div>' + facts(["4'061", 'times Flash. Most of them forwards, surely'], ["49'880", 'skillshots dodged. Somebody aimed every one of them'], ["61'302", 'of yours that hit'], ['641', 'times Q in one game, as Ryze']) }
+const gold = () => { const top = 46, y = (km) => 330 - (km / top) * 318; const marks = [[0.33, 'Eiffel Tower, 330 m'], [8.85, 'Mount Everest, 8.8 km'], [11, 'Airliner, 11 km'], [39, 'A man jumped down from here in 2012, 39 km']]
+  return '<div class="fig"><div class="canvas"><svg viewBox="0 0 1000 340" role="img" aria-label="A tower of Long Swords, to scale"><path d="M0 ' + y(0) + 'H1000" stroke="#3a4454" stroke-width="2"/><path d="M96 ' + y(0) + 'L150 ' + y(6.1) + 'L172 ' + y(5.2) + 'L210 ' + y(8.85) + 'L246 ' + y(5.6) + 'L268 ' + y(6.4) + 'L330 ' + y(0) + 'Z" fill="#2a3442"/><path d="M196 ' + y(7.5) + 'L210 ' + y(8.85) + 'L222 ' + y(7.6) + 'L210 ' + y(7.9) + 'Z" fill="#dfe6ee"/>' + marks.map(([km, name], i) => '<path d="M' + (i === 1 ? 232 : 350) + ' ' + y(km) + 'H656" stroke="#465264" stroke-dasharray="3 6"/><text x="' + (i === 1 ? 350 : 350) + '" y="' + (y(km) - (i === 1 ? -14 : 6)) + '">' + name + '</text>').join('') + '<rect x="670" y="' + y(43.4) + '" width="14" height="' + (y(0) - y(43.4)) + '" fill="var(--page)"/><path d="M662 ' + (y(43.4) + 1) + 'L677 ' + (y(43.4) - 20) + 'L692 ' + (y(43.4) + 1) + 'Z" fill="var(--page)"/><text class="big" x="708" y="' + (y(43.4) + 6) + '" style="font-size:26px">43.4 km of Long Swords</text><text x="708" y="' + (y(43.4) + 28) + '">one metre each, all you could have bought</text></svg></div></div>' + facts(["183'600", "minions and monsters: 30'600 waves of six"], ["2'110", 'control wards, small pink lamps in the dark'], ["1'240", 'turrets: 112 teams left without one'], ['17', 'dragons, Barons and heralds stolen. Allegedly']) }
+const people = () => { const n = 1026, cols = 54; return '<div class="split"><div class="fig"><div class="canvas"><svg viewBox="0 0 ' + cols * 12 + ' ' + Math.ceil(n / cols) * 14 + '" preserveAspectRatio="xMinYMid" role="img" aria-label="People met">' + Array.from({ length: n }, (_, i) => { const x = (i % cols) * 12 + 6, y = Math.floor(i / cols) * 14 + 4; return '<g class="pop" style="--n:' + i * .7 + '" fill="' + (i < 30 ? 'var(--page)' : '#46546a') + '"><circle cx="' + x + '" cy="' + y + '" r="2.7"/><path d="M' + (x - 4) + ' ' + (y + 8.6) + 'a4 4.8 0 0 1 8 0Z"/></g>' }).join('') + '</svg></div><p class="cap"><b>One figure is ten people.</b> The green ones you met more than once.</p></div><div class="aside"><div class="loud">' + facts(['203', 'games with the same person. You know who it is']) + '</div>' + facts(['297', 'people you met again'], ['14', 'you met ten times or more']) + '</div></div>' }
+const pings = () => { const cols = 62, rows = 25; return '<div class="split"><div class="fig"><div class="canvas"><svg viewBox="0 0 ' + cols * 11 + ' ' + rows * 15 + '" preserveAspectRatio="xMinYMid" aria-hidden="true">' + Array.from({ length: 1304 }, (_, i) => '<text class="pop" style="--n:' + i * .6 + ';font-size:15px;font-weight:600;fill:color-mix(in srgb, var(--page) ' + (45 + Math.round(seed(i) * 55)) + '%, #10141b)" x="' + (i % cols) * 11 + '" y="' + (Math.floor(i / cols) * 15 + 13) + '">?</text>').join('') + '</svg></div><p class="cap"><b>One question mark is three pings.</b></p></div><div class="aside">' + facts(["7'450", '"On my way"'], ["3'310", '"Get back"'], ["1'890", '"Assist me"'], ['31', 'question marks in one single game']) + '</div></div>' }
+const when = () => { const by = [18, 9, 3, 1, 0, 0, 0, 1, 3, 6, 10, 15, 24, 29, 25, 22, 30, 38, 52, 74, 88, 70, 47, 31], week = [['Monday', 71], ['Tuesday', 64], ['Wednesday', 78], ['Thursday', 102], ['Friday', 55], ['Saturday', 96], ['Sunday', 113]]
+  return '<div class="fig"><div class="canvas"><svg viewBox="0 0 1000 300" role="img" aria-label="Hours by weekday and time">' + week.map(([day, h], d) => '<text x="0" y="' + (d * 38 + 24) + '">' + day + '</text>' + by.map((v, i) => { const k = d === 6 && i === 20 ? 1 : Math.min(.86, (v / 88) * (h / 113) * (.75 + seed(d * 31 + i) * .5)); return '<rect class="pop" style="--n:' + (d + i) * 22 + '" x="' + (96 + i * 37.6) + '" y="' + d * 38 + '" width="34" height="34" rx="4" fill="' + (k < .02 ? '#151a22' : 'color-mix(in srgb, var(--page) ' + (10 + k * 90) + '%, #151a22)') + '"/>' }).join('')).join('') + [0, 6, 12, 18, 23].map((h) => '<text x="' + (113 + h * 37.6) + '" y="286" text-anchor="middle">' + h + ':00</text>').join('') + '</svg></div><p class="cap"><b>The brighter, the more hours.</b></p></div>' + facts(['14 games', 'on your biggest day, 6 June: 6 h 52 min'], ['12 days', 'in a row, your longest streak'], ['163 games', 'on the night shift'], ['288 days', 'with at least one game']) }
+const records = () => '<div class="fig"><div class="cards">' + [['Galio', '56 min', 'longest game', '3 Feb 2026'], ['Sylas', '21 kills', 'in one game', '17 Aug 2026'], ['Azir', "68'310", 'damage to champions', '9 Nov 2026'], ['Orianna', '391', 'minions and monsters', '30 May 2026'], ['Jayce', '12 deaths', 'and still won', '2 Apr 2026'], ['Ryze', "1'094", 'abilities in one game', '21 Oct 2026']].map(([id, n, what, day], i) => '<div class="card pop" style="--n:' + i * 110 + ';background-image:url(' + art(id) + ')"><b>' + n + '</b><span>' + what + '</span><small>' + id + ', ' + day + '</small></div>').join('') + '</div></div>'
+const origin = () => { const all = 4136, cols = 118, rows = Math.ceil(all / cols); const path = (from, to) => { let d = ''; for (let i = from; i < to; i++) d += 'M' + Math.floor(i / rows) * 7 + ' ' + (i % rows) * 7 + 'h5.6v5.6h-5.6z'; return d }
+  let n = 0; const known = MODES.map(([, c, h]) => '<path d="' + path(n, n += h) + '" fill="' + color(c) + '"/>').join('')
+  return '<div class="fig"><div class="canvas"><svg viewBox="0 0 ' + cols * 7 + ' ' + rows * 7 + '" preserveAspectRatio="xMinYMid" role="img" aria-label="Known hours beside the guess">' + known + '<path class="late" d="' + path(n, all) + '" fill="#34402a"/></svg></div><p class="cap late"><b>The bright squares are what you just went through. Everything else came before.</b> A guess: 5\'204\'000 mastery points, at about 600 a game and 29 minutes each. Mastery is counted since 2015, so your first years are not even in it.</p></div>' + facts(["≈ 4'100 hours", 'in all'], ["≈ 8'700 games", 'since 2015'], ["20'000 km", 'on foot in that time: half the way around the Earth']) }
+
+const CHAPTERS = [
+  ['time', 'Your time', '24 days', '24 days <small>3 hours</small>', 'Time in the game, all modes and accounts', 'In a 40-hour job that is 14 weeks. Job title: Fill.', time, '#199e70'],
+  ['champs', 'Your champions', 'Orianna', '121 hours <small>of Orianna</small>', 'The one you spent the most time with', 'She knows your habits by now.', champs, '#d55181'],
+  ['kills', 'Kills', "7'846", "7'846 <small>kills</small>", 'Honestly earned, for the most part', 'The announcer has put in for some leave.', kills, '#c98500'],
+  ['hands', 'Your hands', "342'110", "342'110 <small>abilities</small>", 'Pressed by you', 'The keyboard asks to remain anonymous.', hands, '#86a51c'],
+  ['gold', 'Gold', '15.2 M', '15.2 million <small>gold</small>', 'Earned and well spent', 'None of it can be paid out. It was in the small print.', gold, '#c98500'],
+  ['people', 'People', "10'260", "10'260 <small>people</small>", 'Played with you or against you', 'A small town, and everybody was sure it was the jungler.', people, '#8f7df0'],
+  ['pings', 'Question marks', "3'912", "3'912 <small>question marks</small>", '"Enemy missing"', 'At least one of them was really about a missing enemy.', pings, '#86a51c'],
+  ['when', 'Your hour', 'Sunday, 20:00', 'Sunday, 20:00', 'The time that belongs to you', 'The Rift knows where to find you.', when, '#3987e5'],
+  ['records', 'Best of', '56 min', 'Your best of', 'One game each', 'Frame them.', records, '#3987e5'],
+  ['origin', 'Since the beginning', '≈ 172 days', '≈ 172 days', 'And if we count everything?', "Veteran. It's official.", origin, '#a9d15e'],
+]
+const seen = new Set()
+const nav = document.querySelector('.chapters'), stage = document.querySelector('.stage')
+
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Counts the first number of the title up, once. */
+function countUp(at) { const node = at.firstChild, text = node.data, found = text.match(/\d[\d'.]*/); if (still || !found) return; const raw = found[0], end = +raw.replaceAll("'", ''), digits = raw.split('.')[1]?.length ?? 0, begin = performance.now()
+  requestAnimationFrame(function step(now) { const k = Math.min(1, (now - begin) / 900), v = end * (1 - (1 - k) ** 3); node.data = text.replace(raw, k === 1 ? raw : digits ? v.toFixed(digits) : f(v)); if (k < 1 && node.isConnected) requestAnimationFrame(step) }) }
+function show(i) {
+  const [id, , , hero, kicker, joke, draw, glow] = CHAPTERS[i], next = CHAPTERS[i + 1]; const fresh = !seen.has(id); seen.add(id)
+  nav.innerHTML = CHAPTERS.map(([each, name, n], j) => '<button data-i="' + j + '" data-n="' + (j + 1) + '" data-id="' + each + '"' + (j === i ? ' aria-current="page"' : '') + '><b>' + name + '</b><span class="num' + (seen.has(each) ? '' : ' hid') + '">' + (seen.has(each) ? n : '?') + '</span></button>').join('')
+  stage.style.setProperty('--glow', glow)
+  stage.innerHTML = '<article class="chapter"><header><p class="kicker">' + kicker + '</p><h2 class="hero">' + hero + '</h2><p class="joke late">' + joke + '</p></header>' + draw() + '<footer class="foot"><button class="next" data-i="' + (next ? i + 1 : 0) + '">' + (next ? next[1] + ' →' : 'Once more') + '</button><p>' + (i + 1) + ' of ' + CHAPTERS.length + '</p>' + (id === 'time' || id === 'origin' ? '<div class="get"><span>Riot has <b>about two years</b> of your games.</span><button>Get them all</button></div>' : '') + '</footer></article>'
+  stage.scrollTop = 0; if (fresh) countUp(stage.querySelector('.hero'))
+}
+document.addEventListener('click', (event) => { const at = event.target.closest('[data-i]'); if (at) show(+at.dataset.i) })
+show(0)
+</script>
+</body>
+</html>

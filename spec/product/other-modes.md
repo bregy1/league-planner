@@ -45,11 +45,11 @@ The boss, 2026-12-30: an overview of normals, ARAM and Arena at the end, now tha
 
 ### MODE-002 They count nowhere else
 - **Status:** draft · **Priority:** later · **Since:** —
-- **Requirement:** THE SYSTEM SHALL leave games in normals, ARAM and Arena out of every number, list and advice outside of SCR-modes, except for the list of games with "Show normals" and the one line in the reality check.
+- **Requirement:** THE SYSTEM SHALL leave games in normals, ARAM and Arena out of every number, list and advice outside of SCR-modes, except for the list of games with "Show normals" and the reality check.
 - **Rationale:** The boss, 2026-12-30: "never count in the statistics by default".
 - **Scenarios:**
   - **S1** Given the profile, the champion pool, matchups and advice, when such games are loaded, then none of their numbers changes.
-  - **S2** Given SCR-reality, then a line of its own says how much time came in addition in these modes and from how many loaded games; the large number and all sums stay ranked only.
+  - **S2** Given SCR-reality, then it counts all modes and shows the time of each (REAL-002, REAL-006).
   - **S3** Given SCR-modes, then it says at the top that these games count in no statistic.
 - **Depends on:** STAT-034, REAL-002
 

@@ -189,11 +189,15 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 ### SCR-reality Reality check
 - **Purpose:** how much of my life went into this game?
 - **Reached from:** the sidebar, area Solo, last entry
-- **Requirements:** REAL-001 to REAL-004
+- **Goal:** a fun and very eye-opening experience: in every chapter one thinks "no way!" and laughs. Nothing judges, nothing is red
+- **Requirements:** REAL-001 to REAL-012
+- **Mockup:** `mockups/reality-check.html`
 - **States:**
   - **before the first click:** what the page does, and the button "Work it out"
   - **working:** how far it is; the last result stays visible
-  - **default:** when it was worked out, from how many games and since when; the time in the game first and largest, then the other numbers, each with its sentence; the button to do it again
+  - **default:** in the head whose games, how many, since when, and the button to do it again. At the left the list of the chapters, with "?" for each that was not opened yet; at the right one chapter: a very large number, a sentence, a picture that fills the rest, a few numbers, the way to the next chapter. In a narrow window the list is a row of numbers above
+  - **getting every game:** at the foot of the first and the last chapter: how many are there and when it is done, with "Stop"
+  - **few games:** smaller units, four parts of a day, no mountain beside the tower; chapters without anything to show are left out
   - **empty:** no stored game, with the way to the accounts
   - **loading, offline:** as default, it never asks a source
 
