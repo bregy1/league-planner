@@ -8,6 +8,7 @@ import { stays } from '../stays'
 export const POINTS: Record<'solo' | 'team', { id: string; pages: Page[] }[]> = {
   solo: [
     { id: 'accounts', pages: ['overview'] },
+    { id: 'guests', pages: ['guests'] },
     { id: 'statistics', pages: ['strengths'] },
     { id: 'counters', pages: ['counter', 'blind'] },
     { id: 'pool', pages: ['pool'] },

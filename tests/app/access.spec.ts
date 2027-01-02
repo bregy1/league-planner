@@ -430,7 +430,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   const { page, stop } = await withGames(Array.from({ length: 12 }, () => ({ championId: 103, role: 'MIDDLE' })))
   const main = page.getByRole('main')
   const side = page.getByRole('navigation')
-  await expect(side.locator('.nav')).toHaveCount(11)
+  await expect(side.locator('.nav')).toHaveCount(12)
   const marked = page.locator('[aria-current=page]')
   /** What is drawn, and in which colours. */
   const drawn = (place: Locator) =>
@@ -463,7 +463,7 @@ test('@spec SET-012.S1 SET-012.S2 SET-012.S3 every page says at its top where I 
   }
   const pages = Object.keys(seen)
   expect(pages).toEqual([
-    ...['Solo: Profile', 'Solo: Strengths', 'Solo: Unranked', 'Solo: Reality check', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Live game', 'Solo: Ask AI', 'Solo: Docs', 'Solo: About'],
+    ...['Solo: Profile', 'Solo: Guests', 'Solo: Strengths', 'Solo: Unranked', 'Solo: Reality check', 'Solo: Champion pool', 'Solo: Counter pick', 'Solo: Blind pick', 'Solo: Live game', 'Solo: Ask AI', 'Solo: Docs', 'Solo: About'],
     ...['Team: Teams', 'Team: Face-off', 'Team: Synergies', 'Team: Matches', 'Team: Ask AI', 'Team: Champion labels', 'Team: Docs', 'Team: About', 'Settings: Settings'],
   ])
   // Without any colour: no symbol twice.

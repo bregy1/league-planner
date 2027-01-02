@@ -115,6 +115,11 @@ code,
   --page: #35d07f;
   --page-ground: #123d28;
 }
+/* Of its own, so that nobody takes these numbers for the own ones. spec: LOOK-002 */
+[data-page='guests'] {
+  --page: #d9b48c;
+  --page-ground: #45321d;
+}
 [data-page='ai'] {
   --page: var(--ai);
   --page-ground: #14413a;
@@ -274,8 +279,21 @@ input[type='checkbox'] {
 }
 /* In the lowest window the accounts need the room. */
 @media (max-height: 640px) {
+  .side {
+    gap: 6px;
+    padding-block: 6px;
+  }
   .nav {
-    height: 25px;
+    height: 24px;
+  }
+  .navGroup + .navGroup {
+    margin-top: 2px;
+    padding-top: 2px;
+  }
+  /* The line around it is enough here. Screen readers still get its name. */
+  .sideBox.library > h2 {
+    position: absolute;
+    clip-path: inset(50%);
   }
 }
 /* The same sign as at the top of the page. */

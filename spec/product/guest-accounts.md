@@ -50,7 +50,7 @@ On the PC 100 games take about 2 MB (ADR-0006: 18 KB each).
 - **Requirement:** THE SYSTEM SHALL leave guests and their games out of every number, list and advice outside of SCR-guests and the profiles opened from it.
 - **Rationale:** The boss, 2026-12-28.
 - **Scenarios:**
-  - **S1** Given my accounts and teams, when guests are added, updated or deleted, then every other page and the number of stored matches are the same as without them.
+  - **S1** Given my accounts and teams, when guests are added, updated or deleted, then every other page and the number of stored matches are the same as without them, also when a guest played with a player of a team.
   - **S2** Given a game in which I played with or against a guest, then it counts once for me as always, and also stands on the profile of the guest.
   - **S3** Given a guest whose account is added to my own ones, then it is no guest any more, and no stored game is loaded again.
   - **S4** Given the app shares with the team, then nothing about a guest leaves this PC: not the name, not the list, and no game that is stored only for a guest.
@@ -64,7 +64,7 @@ On the PC 100 games take about 2 MB (ADR-0006: 18 KB each).
   - **S1** Given the field on SCR-guests, then it asks which of the two, with "Delete by itself" chosen; it can be changed at any time, in the list and on the profile.
   - **S2** Given a guest that is not kept, then the list and the profile name the day it goes and how many days are left; opening the profile starts the 14 days anew.
   - **S3** Given the app was closed on that day, then the guest is deleted after the next start, and SCR-guests says who is gone, with "Look up again", until that line is closed.
-  - **S4** Given a guest is deleted, then rank, mastery and games go; games in which an own account, a player of a team or another guest took part stay.
+  - **S4** Given a guest is deleted, then rank, mastery and games go; games that also count for an own account, a player of a team or another guest stay.
   - **S5** Given "Delete now", then the app asks once and says what will be gone.
 - **Depends on:** ACC-013
 

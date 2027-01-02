@@ -39,4 +39,5 @@ The boss, 2026-12-28: other people's accounts with the same numbers and the same
 
 ## History
 
+- 2027-01-02 wording of LOOK-003.S1 and LOOK-004.S4 made exact after the review: a game that is loaded only for a guest does not count for a player of a team who was in it, until the team loads it; A-490 to A-492 added
 - 2027-01-02 opened and approved: the boss asked for it, and wants the work to go on

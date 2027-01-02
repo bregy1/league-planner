@@ -16,7 +16,7 @@ import { UpdateReady } from './Updates'
 /** spec: SCOUT-021 */
 export const TEAM_PAGES = ['teams', 'facts', 'synergies', 'matches', 'labels', 'ai', 'docs', 'about'] as const
 export type TeamPage = (typeof TEAM_PAGES)[number]
-export type SoloPage = 'overview' | 'strengths' | 'pool' | 'counter' | 'blind' | 'live' | 'modes' | 'reality'
+export type SoloPage = 'overview' | 'guests' | 'strengths' | 'pool' | 'counter' | 'blind' | 'live' | 'modes' | 'reality'
 export type Page = SoloPage | TeamPage | 'settings'
 export type Area = 'solo' | 'team'
 const LIBRARY: readonly Page[] = ['docs', 'about']
@@ -28,7 +28,7 @@ export const areaOf = (page: Page, now: Area): Area => (IN_BOTH.includes(page) ?
 /** The pages of each area, with a thin line between two groups. */
 const GROUPS: Record<Area, readonly (readonly Page[])[]> = {
   solo: [
-    ['overview', 'strengths', 'modes', 'reality'],
+    ['overview', 'guests', 'strengths', 'modes', 'reality'],
     ['pool', 'counter', 'blind', 'live'],
     ['ai'],
   ],
@@ -41,6 +41,8 @@ interface Props {
   page: Page
   /** A player in a tab or the live match has taken its place, so no page is the open one. */
   inTab: boolean
+  /** A guest is in front: the sidebar has their accounts, and the page their colour. spec: LOOK-002.S3 */
+  ofGuest: boolean
   /** A page was chosen here, and not by a button inside a page. */
   onPage(page: Page): void
   area: Area
@@ -81,7 +83,7 @@ interface Props {
 
 /** SCR-shell. spec: SET-003, SET-005, SET-012, SET-028, SET-030, SCOUT-021, ASK-008 */
 export function Shell(props: Props) {
-  const { page, inTab, onPage, area, onArea, live, status, fetching, onSources, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, alwaysAskKey, sharing, onKey, onSelect, onAdd, notice, main, profileAccounts, children } = props
+  const { page, inTab, ofGuest, onPage, area, onArea, live, status, fetching, onSources, sync, update, aiWriting, locale, accounts, queue, highlighted, keyRejected, alwaysAskKey, sharing, onKey, onSelect, onAdd, notice, main, profileAccounts, children } = props
   const { t } = useTranslation()
   // Held here, because the sign changes its place with the progress it stands beside.
   const shown = useSteady(fetching)
@@ -117,7 +119,7 @@ export function Shell(props: Props) {
             </div>
           ))}
         </div>
-        {area === 'team' ? (
+        {area === 'team' || ofGuest ? (
           // spec: SCOUT-021.S2
           <div ref={profileAccounts} className="profileAccounts" />
         ) : (
@@ -128,7 +130,7 @@ export function Shell(props: Props) {
           {(area === 'team' ? (['labels', ...LIBRARY] as const) : LIBRARY).map((each) => entry(each, 'nav'))}
         </div>
       </nav>
-      <main ref={main} className="page" data-page={page}>
+      <main ref={main} className="page" data-page={ofGuest ? 'guests' : page}>
         {keyRejected && alwaysAskKey && (
           <section className="panel ended">
             <h2 role="alert">{t('key.expired')}</h2>

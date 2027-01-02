@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { regionOf } from '../../core/regions'
 import { shownName } from '../../core/rules'
 import type { Account } from '../../core/types'
+import { focusTitle } from '../comparison/focus'
 import { PlayerIcon } from '../PlayerIcon'
 import { wholeNumber } from '../time'
 import { ViewSwitch, type StrengthsView } from './AllAccounts'
@@ -25,8 +26,7 @@ interface Props {
 /** The name that was clicked goes, so the keyboard goes on from the title. */
 export function toTitle() {
   document.querySelector('.page')?.scrollTo({ top: 0 })
-  const titles = [...document.querySelectorAll<HTMLElement>('.page h1')]
-  titles.find((title) => title.checkVisibility())?.focus({ preventScroll: true })
+  focusTitle()
 }
 
 /** Who a profile is about: one account with its level, or several of them together, and what there is about them. spec: STAT-028, STAT-037.S1, STAT-037.S6, STAT-038 */

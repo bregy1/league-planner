@@ -176,7 +176,13 @@ it('@spec LOOK-002.S1 LOOK-002.S2 the pages of a profile have the numbers of the
   const flex = await world.service.getOverview({ ...ALL_GAMES, queue: 'flex' }, 20, { player: id, off: [] })
   expect(flex).toMatchObject({ games: 2, wins: 0 })
   expect(await world.service.getChampion(ALL_GAMES, 103, 'lane', 20, { player: id, off: [] })).toMatchObject({ games: 4 })
-  expect(await world.strengths.getStrengths(ALL_GAMES, { player: id, off: [] })).toBeTruthy()
+  const strengths = (player: string) => world.strengths.getStrengths(ALL_GAMES, { player, off: [] })
+  const ofGuest = await strengths(id)
+  // The same as on the profile of a player of a team.
+  await saveTeam('enemy', 'Fern')
+  const { players } = (await world.store.teams.list())[0]!
+  expect(ofGuest).toEqual(await strengths(players[0]!.id))
+  expect(ofGuest).toMatchObject({ role: 'MIDDLE', games: 4, champions: [{ champion: { id: 103 }, games: 4 }] })
 })
 
 it('@spec LOOK-002.S4 asks for the gold at 15 minutes only after a click, and says how many games it is about', async () => {
@@ -450,6 +456,33 @@ it('@spec LOOK-003.S1 a team says nothing about a guest who loads, and is not ke
   world.answered = undefined
   expect(await world.teamLoad.state()).toMatchObject({ running: false, waiting: null, guests: { running: true } })
   await world.idle()
+})
+
+it('@spec LOOK-003.S1 a game with a guest counts for a player of a team only once the team has loaded it, and then without a request', async () => {
+  const [fern, ash] = [person('Fern', 2), person('Ash', 3)]
+  await saveTeam('enemy', 'Ash')
+  world.teamLoad.start()
+  await world.idle()
+  const team = (await world.store.teams.list())[0]!
+  const player = team.players[0]!.id
+  // The last look at the team was just before.
+  const shared = world.riot.play([fern, ash], { startedAt: world.now() - MINUTE, minutes: 1 })
+  const sums = JSON.stringify([table('damage_stat'), table('lane_stat')])
+  const id = await guest('Fern')
+  expect((await overviewOf(id)).games).toBe(3)
+  expect((await overviewOf(player)).games).toBe(3)
+  expect(JSON.stringify([table('damage_stat'), table('lane_stat')])).toBe(sums)
+
+  world.pass(2 * HOUR)
+  ask()
+  await world.refresh.show([team.id], [])
+  await world.idle()
+  expect((await overviewOf(player)).games).toBe(4)
+  expect(world.riot.matchRequests()).toEqual([])
+  // Now it counts there, so it stays without the guest.
+  await world.guests.removeGuest(id)
+  expect(table('match').map(({ riot_id }) => riot_id)).toContain(shared)
+  expect((await overviewOf(player)).games).toBe(4)
 })
 
 it('@spec LOOK-003.S3 a guest in the sidebar who is removed there is a guest no more, and can be looked up again', async () => {

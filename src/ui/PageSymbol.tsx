@@ -18,6 +18,15 @@ const DRAWN: Record<Page, ReactNode> = {
       <circle cx="10" cy="13.4" r="1.5" fill="currentColor" />
     </>
   ),
+  // Somebody, looked up.
+  guests: (
+    <>
+      <circle cx="8" cy="6.6" r="3" />
+      <path d="M2.5 16.4c0-3.4 2.3-5.2 5.4-5.2" />
+      <circle cx="13" cy="13" r="3.1" />
+      <path d="M15.3 15.3l2.4 2.4" />
+    </>
+  ),
   // Bars.
   strengths: <path d="M4 16.5v-5M8 16.5V7M12 16.5v-7M16 16.5v-13" strokeWidth="2.4" />,
   // A few of many.

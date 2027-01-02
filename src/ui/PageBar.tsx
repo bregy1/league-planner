@@ -48,6 +48,8 @@ export interface OfProfile {
   other: boolean
   /** An enemy, who gets no advice. spec: STAT-046.S11 */
   enemy: boolean
+  /** At the last games. */
+  gameTools?: ReactNode
   /** Profile or strengths. spec: STAT-039.S4 */
   strengths: StrengthsView
   /** The numbers stand on the page, at first or again after it was hidden. */
@@ -55,7 +57,7 @@ export interface OfProfile {
 }
 
 /** What a profile changes at the head of a page. */
-export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus' | 'of'>
+export type BarOfProfile = Pick<Props, 'page' | 'name' | 'inside' | 'onBack' | 'hints' | 'ownFilter' | 'ownProgress' | 'takesFocus' | 'of' | 'below'>
 
 interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale' | 'filters' | 'onFilters'> {
   page: Page
@@ -83,13 +85,15 @@ interface Props extends Pick<PageProps, 'accounts' | 'sync' | 'status' | 'locale
   takesFocus?: boolean
   /** Whose numbers these are, or the key numbers. */
   children?: ReactNode
+  /** Between the head and the tabs. */
+  below?: ReactNode
   /** Directly below the head. */
   tabs?: ReactNode
 }
 
 /** Name, whose games, and the filters this page uses. spec: STAT-001.S3, STAT-007, STAT-021 */
 export function PageBar(props: Props) {
-  const { page, name, ownProgress = true, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children, tabs } = props
+  const { page, name, ownProgress = true, inside, onBack, scope, hints = [], counted, sync, status, locale, filters, onFilters, picture, takesFocus = false, children, below, tabs } = props
   const { filterBy = ['period', 'queue'], ownFilter, accounts, of } = props
   const dated = filterBy.includes('period')
   /** spec: STAT-032 */
@@ -152,6 +156,7 @@ export function PageBar(props: Props) {
           {children}
         </div>
       )}
+      {below}
       {tabs}
       {dated && <SeasonOffer {...period} player={of?.player ?? ''} />}
     </>

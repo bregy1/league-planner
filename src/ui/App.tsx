@@ -21,7 +21,9 @@ import { AskAi } from './pages/AskAi'
 import { Docs } from './pages/Docs'
 import { Matches } from './pages/Matches'
 import { LiveGame } from './pages/LiveGame'
+import { Guests } from './pages/Guests'
 import { Overview } from './pages/Overview'
+import { Profile } from './pages/Profile'
 import { Pool } from './pages/Pool'
 import { Modes } from './pages/Modes'
 import { Reality } from './pages/Reality'
@@ -35,7 +37,7 @@ import { Teams } from './pages/Teams'
 import { Strengths } from './pages/Strengths'
 import { areaOf, Shell, TEAM_PAGES, type Area, type Page, type SoloPage } from './Shell'
 import { Unsaved } from './Unsaved'
-import { opened as withOpened } from './comparison/openPlayers'
+import { keyOf, opened as withOpened, withoutTab } from './comparison/openPlayers'
 import { FIRST_TEAM_VIEW, isChat, isGame, isProfile, profileOf, type OpenPage, type TabView } from './teams'
 import { useEntries } from './useEntries'
 import { useWayBack } from './useWayBack'
@@ -75,7 +77,9 @@ export function App() {
   /** The page with the button that opened the counter pick. It stays behind it. spec: SET-034.S3 */
   const [counterFrom, setCounterFrom] = useState<Page | null>(null)
   const counterBack = useWayBack(counterFrom !== null)
-  /** The games that are open in the area Solo. spec: GAME-001 */
+  /** The guest whose strengths led to the counter pick, by their tab. */
+  const counterTab = useRef<string | null>(null)
+  /** The games and guests that are open in the area Solo. spec: GAME-001, LOOK-001.S1 */
   const [soloView, setSoloView] = useState<TabView>({ tabs: [], tab: null })
   const [adding, setAdding] = useState(false)
   /** What the settings are to show when an entry of the status bar opened them. spec: SET-003.S2, SET-005.S5 */
@@ -161,6 +165,21 @@ export function App() {
     onSelectAll: () => select(accounts.map(({ id }) => id)),
     onSelectOnly: (id: string) => select([id]),
   }
+  const inFront = isSolo && soloView.tab !== null ? soloView.tabs[soloView.tab] : undefined
+  const ofGuest = inFront !== undefined && (isProfile(inFront) || (isGame(inFront) && inFront.of !== null))
+  /** To where a counter pick was opened, also into the tab of a guest. spec: SET-034.S3 */
+  function fromCounter() {
+    go(counterFrom!)
+    setSoloView((now) => {
+      const tab = now.tabs.findIndex((each) => keyOf(each) === counterTab.current)
+      return tab === -1 ? now : { ...now, tab }
+    })
+  }
+  const closeGuest = (id: string) =>
+    setSoloView((now) => {
+      const tab = now.tabs.findIndex((each) => isProfile(each) && each.player === id)
+      return tab === -1 ? now : withoutTab(now, tab)
+    })
   const forTeams = {
     ...{ status, sync, locale },
     view: teamView,
@@ -201,6 +220,7 @@ export function App() {
   function toCounter() {
     counterBack.main.current = wayBack.main.current
     counterBack.leave()
+    counterTab.current = inFront ? keyOf(inFront) : null
     setSoloView((now) => ({ ...now, tab: null }))
     go('counter')
     setCounterFrom(page)
@@ -231,6 +251,7 @@ export function App() {
     <Shell
       page={page}
       inTab={liveOpen || (teamPage !== undefined && teamView.tab !== null) || (isSolo && soloView.tab !== null)}
+      ofGuest={ofGuest}
       live={<LiveEntry live={live} current={liveOpen} onOpen={openLive} locale={locale} />}
       onPage={choose}
       area={area}
@@ -259,7 +280,20 @@ export function App() {
       profileAccounts={setProfileAccounts}
     >
       {ready.crashed && <CrashNotice />}
-      <PageTabs {...{ accounts, status, sync, locale }} page={isSolo ? page : last.solo} view={soloView} onView={setSoloView} shown={isSolo} onOwnAi={toOwnAi}>
+      <PageTabs
+        {...{ accounts, status, sync, locale }}
+        page={isSolo ? page : last.solo}
+        view={soloView}
+        onView={setSoloView}
+        shown={isSolo}
+        onOwnAi={toOwnAi}
+        // spec: LOOK-002
+        render={(open, does) =>
+          isProfile(open) && (
+            <Profile key={keyOf(open)} {...{ status, sync, locale, open }} {...does} page="guests" sidebar={profileAccounts} onCounter={(role, enemy) => openCounter('general', role, enemy)} />
+          )
+        }
+      >
         {opened && page === opened.from && (
           <ChampionPage
             key={opened.champion.id}
@@ -294,7 +328,7 @@ export function App() {
         {/* spec: CNTR-006.S5 — with an enemy it stays behind the other pages. Without one it begins anew, with the keyboard in the search. */}
         {(page === 'counter' || counterView.enemy !== null) && (
           <Activity mode={page === 'counter' ? 'visible' : 'hidden'}>
-            <CounterPick {...forPage} view={counterView} onView={setCounterView} onBack={counterFrom ? () => go(counterFrom) : undefined} entries={entries} onPool={() => go('pool')} />
+            <CounterPick {...forPage} view={counterView} onView={setCounterView} onBack={counterFrom ? fromCounter : undefined} entries={entries} onPool={() => go('pool')} />
           </Activity>
         )}
         {(page === 'blind' || counterFrom === 'blind') && (
@@ -318,6 +352,7 @@ export function App() {
           </Activity>
         )}
         {/* A game opened from it is in a tab, and the page is as it was when that closes. */}
+        {page === 'guests' && <Guests {...{ accounts, sync, status, locale }} onOwn={() => choose('overview')} onDeleted={closeGuest} />}
         {page === 'modes' && <Modes {...forPage} />}
         {page === 'reality' && <Reality accounts={accounts} sync={sync} status={status} locale={locale} onAdd={add} />}
         {isSolo && page === 'ai' && askAi}

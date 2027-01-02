@@ -68,7 +68,7 @@ test('@spec SET-031.S1 SET-031.S3 SET-031.S4 SET-031.S6 what the app is for, las
   expect(intro.length).toBeLessThanOrEqual(3)
   const solo = page.getByRole('region', { name: 'Solo', exact: true })
   const team = page.getByRole('region', { name: 'Team', exact: true })
-  await expect(solo.getByRole('listitem')).toHaveCount(7)
+  await expect(solo.getByRole('listitem')).toHaveCount(8)
   await expect(team.getByRole('listitem')).toHaveCount(5)
   await resize(app, 1366, 768)
   expect((await solo.boundingBox())!.y).toBe((await team.boundingBox())!.y)
@@ -90,7 +90,7 @@ test('@spec SET-031.S2 a point opens its page, also in the other area', async ()
   const point = (id: string) => page.locator(`[data-point=${id}]`)
   const pressed = (name: string) => side(page).getByRole('group', { name: say('nav.area') }).getByRole('button', { name, exact: true })
   await about()
-  for (const [id, name] of [['accounts', 'overview'], ['statistics', 'strengths'], ['counters', 'counter'], ['pool', 'pool'], ['live', 'live'], ['modes', 'modes'], ['hours', 'reality']] as const) {
+  for (const [id, name] of [['accounts', 'overview'], ['guests', 'guests'], ['statistics', 'strengths'], ['counters', 'counter'], ['pool', 'pool'], ['live', 'live'], ['modes', 'modes'], ['hours', 'reality']] as const) {
     // A click on the line itself, beside the name of the page.
     await point(id).click({ position: { x: 300, y: 10 } })
     await expect(title(page, say(`nav.${name}`))).toBeVisible()
@@ -233,7 +233,7 @@ test('@spec SET-032.S6 SET-031.S5 on the first start: "Why a key?" and "About", 
 
   await page.getByRole('button', { name: say('about.link'), exact: true }).click()
   await expect(title(page, say('nav.about'))).toBeVisible()
-  await expect(page.locator('[data-point]')).toHaveCount(12)
+  await expect(page.locator('[data-point]')).toHaveCount(13)
   await expect(page.locator('.aboutApp').getByRole('button')).toHaveCount(0)
   await page.locator('[data-point=pool]').click()
   await expect(title(page, say('nav.about'))).toBeVisible()
@@ -298,7 +298,8 @@ test('@spec SET-031 SET-032 German, and three accounts beside the longer sidebar
   await expect(boxes).toHaveCount(3)
   for (const box of await boxes.all()) {
     await box.scrollIntoViewIfNeeded()
-    await expect(box).toBeInViewport({ ratio: 1 })
+    // All but a part of a pixel, because the boxes are no whole pixels high.
+    await expect(box).toBeInViewport({ ratio: 0.99 })
     expect(await box.evaluate((element) => {
       const { left, top, height } = element.getBoundingClientRect()
       return element.contains(document.elementFromPoint(left + 20, top + height / 2))

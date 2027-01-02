@@ -679,6 +679,7 @@
   text-align: center;
   border-radius: 3px;
 }
+.tabRow > span:has([aria-current]) > :last-child,
 .tabRow > span > :last-child:hover {
   color: var(--ink);
 }

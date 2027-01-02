@@ -1,9 +1,11 @@
-import { Activity, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../core/match'
 import type { Champion, Profile as PlayerProfile } from '../../core/types'
 import { Accounts } from '../Accounts'
+import { AddGuestAccount } from '../guests/Dialogs'
+import { GuestBar, LoadGold } from '../guests/GuestBar'
 import type { BarOfProfile, PageProps } from '../PageBar'
 import { PageName } from '../PageName'
 import type { TeamPage } from '../Shell'
@@ -17,9 +19,9 @@ import { ChampionPage } from './ChampionPage'
 import { Overview } from './Overview'
 import { Strengths } from './Strengths'
 
-interface Props extends TeamProps {
-  /** The page the tab stands beside. */
-  page: TeamPage
+interface Props extends Pick<TeamProps, 'status' | 'sync' | 'locale'> {
+  /** The page the tab stands beside. A guest always looks like the page of the guests. spec: LOOK-002 */
+  page: TeamPage | 'guests'
   open: OpenProfile
   /** It waits, as it was left, while a game that was opened from it is shown. spec: GAME-001.S2 */
   behind: boolean
@@ -33,13 +35,13 @@ interface Props extends TeamProps {
   onCounter(role: Role, enemy: number): void
 }
 
-/** SCR-profile: a player of a team, in the form of SCR-overview or of SCR-strengths. spec: SCOUT-037, STAT-039.S4 */
+/** SCR-profile: a player of a team or a guest, in the form of SCR-overview or of SCR-strengths. spec: SCOUT-037, STAT-039.S4, LOOK-002 */
 export function Profile({ onClose, ...props }: Props) {
   const { open, behind, status, sync } = props
   const { t } = useTranslation()
   const found = useAnswer(() => window.api.getProfile(open.player), [status, sync])
-  // spec: SCOUT-008.S1
-  useShowing([], [open.player])
+  // spec: SCOUT-008.S1. A guest is not open while a game or chat is in front, else they would never be deleted. spec: LOOK-004.S2
+  useShowing([], behind && props.page === 'guests' ? [] : [open.player])
   useLayoutEffect(() => {
     if (!behind) document.querySelector('.page')?.scrollTo({ top: 0 })
   }, [])
@@ -48,19 +50,21 @@ export function Profile({ onClose, ...props }: Props) {
     return behind ? null : (
       <section className="panel">
         <h2>{t('player.gone.title')}</h2>
-        <p>{t('profile.gone')}</p>
+        <p>{t(props.page === 'guests' ? 'guests.goneNow' : 'profile.gone')}</p>
         <button className="primary" type="button" onClick={onClose}>
           {t('player.close')}
         </button>
       </section>
     )
   }
-  return <Shown {...props} found={found} />
+  return <Shown {...props} onClose={onClose} found={found} />
 }
 
-function Shown({ found, page, open, behind, onChange, sidebar, onCounter, status, sync, locale }: Omit<Props, 'onClose'> & { found: PlayerProfile }) {
+function Shown({ found, page, open, behind, onChange, onClose, sidebar, onCounter, status, sync, locale }: Props & { found: PlayerProfile }) {
   const { t } = useTranslation()
   const now = useNow()
+  const { guest } = found
+  const [adding, setAdding] = useState(false)
   const { off, filters, champion } = open
   // The same list as long as nothing changes, because the pages ask anew for another one.
   const accounts = useMemo(() => found.accounts.map((account) => ({ ...account, selected: !off.includes(account.id) })), [found, off])
@@ -89,16 +93,20 @@ function Shown({ found, page, open, behind, onChange, sidebar, onCounter, status
     onSelectOnly: (id) => select([id]),
   }
   const of = { player: open.player, off }
-  const [other, enemy] = [!found.me, !found.me && !found.ours]
+  const [other, enemy] = [!found.me, !found.me && !found.ours && !guest]
   const bar: BarOfProfile = { page, name: found.name, ownProgress: found.me, of }
   /** In a tab, so without a way back. spec: SCOUT-037.S8, SET-034.S1 */
   const top: BarOfProfile = {
     ...{ ...bar, takesFocus: true },
     // spec: SCOUT-008.S6 — how old what is shown is.
     hints: found.lookedAt === null ? [] : [t('teams.box.checked', { ago: ago(t, found.lookedAt, now) })],
+    below: guest && <GuestBar id={open.player} name={found.name} guest={guest} locale={locale} onDeleted={onClose} />,
   }
   const strengths = { shown: open.view === 'strengths', show: (shown: boolean) => onChange({ ...open, view: shown ? 'strengths' : 'profile' }) }
-  const shown = { of, bar: top, other, enemy, strengths, onShown: () => restore(scrollTo) }
+  const gameTools = guest && <LoadGold id={open.player} gold={guest.gold} locale={locale} />
+  const shown = { of, bar: top, other, enemy, strengths, gameTools, onShown: () => restore(scrollTo) }
+  /** spec: LOOK-006 */
+  const ofGuest = guest ? { onAdd: () => setAdding(true), onTakeOut: (id: string) => void window.api.removeGuestAccount(open.player, id) } : undefined
   /** spec: SCOUT-037.S3 */
   function openChampion(next: Champion, first = filters) {
     wayBack.main.current = document.querySelector('.page')
@@ -107,7 +115,8 @@ function Shown({ found, page, open, behind, onChange, sidebar, onCounter, status
   }
   return (
     <>
-      {sidebar && !behind && createPortal(<Accounts accounts={accounts} queue={(champion ?? open).filters.queue} onSelect={select} />, sidebar)}
+      {sidebar && !behind && createPortal(<Accounts accounts={accounts} queue={(champion ?? open).filters.queue} onSelect={select} ofGuest={ofGuest} />, sidebar)}
+      {adding && !behind && <AddGuestAccount guest={{ id: open.player, name: found.name }} region={found.accounts[0]!.region} onClose={() => setAdding(false)} />}
       {champion && (
         <Activity mode={behind ? 'hidden' : 'visible'}>
           <ChampionPage

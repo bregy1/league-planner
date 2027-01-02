@@ -281,8 +281,8 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
 - **Requirements:** LOOK-001 to LOOK-006
 - **Mockup:** `mockups/guest-accounts.html`
 - **States:**
-  - **default:** on top the field for a Riot ID with its region, "Delete by itself" or "Keep", and how long the loading takes; below it one row for each guest: name, rank in Solo and Flex, main role, the three champions played most, games, win rate, last game, "Kept" or the day until which it stays, and the menu with the links, "Keep", "Add account" and "Delete now"; in the sidebar no accounts, because mine filter nothing here
-  - **a guest is open:** SCR-profile in a tab beside "Guests", without "Back" (SET-034); below the picture a line in the colour of the page with "Guest", "Not in your numbers", the day it goes or "Kept", and the button that changes it; the accounts of the guest at the left bottom
+  - **default:** on top the field for a Riot ID with its region, "Delete by itself" or "Keep", and how long the loading takes; below it one row for each guest: name, rank in Solo and Flex, main role, the three champions played most, games, win rate, last game, the tick "Keep" with the day until which it stays, and the menu with the links, "Add account" and "Delete now"; "Update guests" looks at all of them; in the sidebar no accounts, because mine filter nothing here
+  - **a guest is open:** SCR-profile in a tab beside "Guests", without "Back" (SET-034); below the picture a line in the colour of the page with "Guest", "Not in your numbers", the day it goes or that it stays, the tick "Keep" and "Delete now"; the accounts of the guest at the left bottom
   - **games are loading:** "66 of 100 games loaded" with a bar and the time left; rank, past seasons and mastery are there already
   - **GD@15 not loaded:** "–" in its column, and "Load GD@15" with the time at the last games
   - **looking up, not found, offline, no key:** as on SCR-add-account
@@ -290,7 +290,7 @@ A page appears in the sidebar once it is built; there are no dead entries. Each 
   - **one was deleted by itself:** a line with its name and "Look up again", until it is closed
   - **deleting:** asks once what will be gone
   - **nobody yet:** a sentence below the field
-  - **small window:** the columns go in this order: opened; Flex; main role; games and last game
+  - **small window:** the columns go in this order: opened; Flex; main role; last game and the third champion
 
 ### SCR-teams Teams
 - **Purpose:** who is our team, who is the next opponent, and is their data there?

@@ -678,7 +678,8 @@ export function createTeamLoad({ store, riot, sync, clock, changed, ready, loade
   async function loadMatch(current: Run, matchId: string, wantedBy: AccountRow[]): Promise<boolean> {
     // spec: SCOUT-010.S1 — never an account in the sidebar: the own update links it later, without a request.
     const linksIn = async (match: ReturnType<typeof readMatch>) => {
-      const links = linksTo(match, await store.teams.followed())
+      // spec: LOOK-003.S1 — loaded only for a guest, it is no news for a player of a team. Their own load links it later.
+      const links = linksTo(match, current.ofTeam ? await store.teams.followed() : wantedBy)
       return wantedBy.every(({ id }) => links.some((link) => link.accountId === id)) ? links : null
     }
     const stored = await store.rawMatch(matchId)

@@ -143,7 +143,12 @@ export function Overview({ folder, restored, profile, ...page }: Props) {
               <GameList
                 title={t('stat.recent')}
                 mark={mark}
-                tools={canShowNormals && <NormalsSwitch />}
+                tools={
+                  <>
+                    {profile?.gameTools}
+                    {canShowNormals && <NormalsSwitch />}
+                  </>
+                }
                 note={
                   withNormals &&
                   data.normals && (

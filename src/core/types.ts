@@ -803,7 +803,7 @@ export type Language = (typeof LANGUAGES)[number]
 
 /** The pages, as the log names them. spec: SET-015 */
 export const SCREENS = [
-  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'game', 'pool', 'counter', 'blind', 'live', 'modes', 'reality',
+  'setup', 'dataProblem', 'overview', 'strengths', 'champion', 'game', 'pool', 'counter', 'blind', 'live', 'modes', 'reality', 'guests',
   'teams', 'facts', 'matches', 'match', 'player', 'profile', 'labels', 'docs', 'about', 'synergies', 'ai', 'settings',
 ] as const
 export type Screen = (typeof SCREENS)[number]

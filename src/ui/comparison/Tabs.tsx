@@ -129,6 +129,12 @@ export function PageTabs<View extends TabView>({ page, view, onView, shown = tru
     say(behind ? t('tabs.said', { name: isGame(next) || isChat(next) ? nameOf(next) : next.name }) : '')
     onView(behind ? withTab(view, next) : opened(leave(), next))
   }
+  // Whoever had to wait for an answer first still opens it beside the tabs that are there by then.
+  const latest = useRef(openTab)
+  useLayoutEffect(() => {
+    latest.current = openTab
+  })
+  const [opens] = useState(() => (asked: OpenPage, behind: boolean) => latest.current(asked, behind))
   const current = (is: boolean) => ({ type: 'button' as const, 'aria-current': is ? ('page' as const) : undefined })
   function close(closed: number) {
     setGone(undefined)
@@ -144,7 +150,7 @@ export function PageTabs<View extends TabView>({ page, view, onView, shown = tru
   /** With an open game or chat that leads back to it. spec: GAME-001.S2 */
   const waits = (each: OpenPage) => tabs.some((other) => 'from' in other && other.from === keyOf(each))
   return (
-    <OpensTabs value={openTab}>
+    <OpensTabs value={opens}>
       {shown && tabs.length > 0 && (
         <nav ref={attach} className="tabRow" aria-label={t('tabs.label')}>
           <button {...current(open === undefined)} title={t(`nav.${page}`)} onClick={() => show(null)}>

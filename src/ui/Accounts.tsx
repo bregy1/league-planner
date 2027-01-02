@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RANK_QUEUES, type QueueName } from '../core/match'
 import { shownRank } from '../core/rank'
@@ -7,6 +7,7 @@ import { rankShort } from '../core/rules'
 import { smurfOf } from '../core/smurf'
 import type { Account, AddResult, Rank } from '../core/types'
 import { ADD_PROBLEM, type AddProblem } from './AddAccount'
+import { isFocusLost } from './comparison/focus'
 import { Dialog } from './Dialog'
 import { LinkMenu } from './LinkMenu'
 import { OldYear } from './RankName'
@@ -22,21 +23,32 @@ interface Props {
   onSelect(ids: string[]): void
   /** Only for the own accounts. Without it they cannot be added, removed or moved, as those of a profile (SCOUT-037). */
   onAdd?(): void
+  /** Those of a guest, which can be added and taken out again. spec: LOOK-006 */
+  ofGuest?: { onAdd(): void; onTakeOut(id: string): void }
 }
 
 /** The account boxes in the sidebar. spec: ACC-002 to ACC-007 */
-export function Accounts({ accounts, queue, highlighted, onSelect, onAdd }: Props) {
+export function Accounts({ accounts, queue, highlighted, onSelect, onAdd, ofGuest }: Props) {
   const { t } = useTranslation()
   const [dragged, setDragged] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const [removing, setRemoving] = useState<Account | null>(null)
   const ticked = accounts.filter((account) => account.selected).map(({ id }) => id)
+  const title = t(ofGuest ? 'guests.account.list' : 'account.list')
+  // The box whose menu was used is gone.
+  const adds = useRef<HTMLButtonElement>(null)
+  const before = useRef(accounts.length)
+  useEffect(() => {
+    const fewer = accounts.length < before.current
+    before.current = accounts.length
+    if (fewer && isFocusLost()) adds.current?.focus({ preventScroll: true })
+  }, [accounts.length])
   const again = accounts.find(({ id }) => id === highlighted)
 
   return (
-    <section className="people" aria-label={t('account.list')}>
+    <section className="people" aria-label={title}>
       <header>
-        <h2>{t('account.list')}</h2>
+        <h2>{title}</h2>
         {accounts.length > 0 && (
           <button className="quiet" type="button" onClick={() => onSelect(accounts.map(({ id }) => id))}>
             {t('account.all')}
@@ -70,12 +82,21 @@ export function Accounts({ accounts, queue, highlighted, onSelect, onAdd }: Prop
             <Box
               account={account}
               queue={queue}
-              index={index}
-              count={accounts.length}
               onTick={(on) => onSelect(on ? [...ticked, account.id] : ticked.filter((id) => id !== account.id))}
               // spec: ACC-005
               onOnly={() => onSelect([account.id])}
-              onRemove={onAdd && (() => setRemoving(account))}
+              reconnect={onAdd ? window.api.reconnectAccount : ofGuest && window.api.correctRiotId}
+              more={
+                onAdd
+                  ? [
+                      { text: t('account.up'), onClick: () => void window.api.moveAccount(account.id, index - 1), disabled: index === 0 },
+                      { text: t('account.down'), onClick: () => void window.api.moveAccount(account.id, index + 1), disabled: index === accounts.length - 1 },
+                      { text: t('account.remove'), onClick: () => setRemoving(account) },
+                    ]
+                  : ofGuest && accounts.length > 1
+                    ? [{ text: t('guests.account.remove'), onClick: () => ofGuest.onTakeOut(account.id) }]
+                    : undefined
+              }
             />
           </li>
         ))}
@@ -89,6 +110,11 @@ export function Accounts({ accounts, queue, highlighted, onSelect, onAdd }: Prop
             {t('account.add')}
           </button>
         </>
+      )}
+      {ofGuest && (
+        <button ref={adds} className="quiet" type="button" onClick={ofGuest.onAdd}>
+          {t('account.add')}
+        </button>
       )}
       {removing && (
         <Dialog title={t('account.remove.title', { name: removing.name })} onClose={() => setRemoving(null)}>
@@ -121,15 +147,15 @@ export function Accounts({ accounts, queue, highlighted, onSelect, onAdd }: Prop
 interface BoxProps {
   account: Account
   queue: QueueName | null
-  index: number
-  count: number
   onTick(on: boolean): void
   onOnly(): void
-  /** Only for an own account. */
-  onRemove?(): void
+  /** In its menu, below the links. */
+  more: Parameters<typeof LinkMenu>[0]['more']
+  /** Takes the current Riot ID of an account that Riot does not find any more. */
+  reconnect?(id: string, riotId: string): Promise<AddResult>
 }
 
-function Box({ account, queue, index, count, onTick, onOnly, onRemove }: BoxProps) {
+function Box({ account, queue, onTick, onOnly, more, reconnect }: BoxProps) {
   const { t } = useTranslation()
   const { id, name, tag, ranks } = account
   const region = REGIONS.find((each) => each.id === account.region)!.name
@@ -161,17 +187,7 @@ function Box({ account, queue, index, count, onTick, onOnly, onRemove }: BoxProp
         {name}
       </Tip>
       <span className="mono">{rank ? short.text : t('source.none')}</span>
-      <LinkMenu
-        accountId={id}
-        label={t('account.menu', { name })}
-        more={
-          onRemove && [
-            { text: t('account.up'), onClick: () => void window.api.moveAccount(id, index - 1), disabled: index === 0 },
-            { text: t('account.down'), onClick: () => void window.api.moveAccount(id, index + 1), disabled: index === count - 1 },
-            { text: t('account.remove'), onClick: onRemove },
-          ]
-        }
-      />
+      <LinkMenu accountId={id} label={t('account.menu', { name })} more={more} />
       {/* spec: STAT-028 */}
       <span className="level" title={account.level === null ? t('profile.level.unknown') : undefined}>
         {t('profile.level', { level: account.level ?? t('source.none') })}
@@ -183,13 +199,13 @@ function Box({ account, queue, index, count, onTick, onOnly, onRemove }: BoxProp
         </span>
       )}
       <SmurfLabel smurf={smurfOf(account)} />
-      {onRemove && account.notFound && <Reconnect id={id} name={`${name}#${tag}`} />}
+      {reconnect && account.notFound && <Reconnect id={id} name={`${name}#${tag}`} reconnect={reconnect} />}
     </>
   )
 }
 
 /** spec: SET-004.S2 */
-function Reconnect({ id, name }: { id: string; name: string }) {
+function Reconnect({ id, name, reconnect }: { id: string; name: string; reconnect: NonNullable<BoxProps['reconnect']> }) {
   const { t } = useTranslation()
   const field = useId()
   const [riotId, setRiotId] = useState('')
@@ -200,7 +216,7 @@ function Reconnect({ id, name }: { id: string; name: string }) {
     event.preventDefault()
     if (busy) return
     setBusy(true)
-    const result = await window.api.reconnectAccount(id, riotId).catch((): AddResult => ({ ok: false, reason: 'fault' }))
+    const result = await reconnect(id, riotId).catch((): AddResult => ({ ok: false, reason: 'fault' }))
     setBusy(false)
     setProblem(result.ok ? undefined : result)
   }
